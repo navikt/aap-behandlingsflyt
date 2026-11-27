@@ -425,7 +425,7 @@ private fun lagProsessering(
         )
     })
 
-private fun utledVisning(
+internal fun utledVisning(
     aktivtSteg: StegType,
     flyt: BehandlingFlyt,
     avklaringsbehovene: Avklaringsbehovene,
@@ -447,16 +447,18 @@ private fun utledVisning(
     val erTilKvalitetssikring =
         avklaringsbehovene.erÅpent(Definisjon.KVALITETSSIKRING) && aktivtSteg == StegType.KVALITETSSIKRING
 
+    // Flyter uten beslutter (f.eks. utenlandsopphold) passerer aldri FATTE_VEDTAK, så vedtatt må sjekkes på status.
+    val erVedtatt = behandlingStatus.erVedtatt()
     val saksbehandlerReadOnly = if (brukerHarIngenValidering) {
         erTilKvalitetssikring || erEtterBeslutterstegetHvisEksisterer(
             flyt,
             aktivtSteg
-        ) || behandlingStatus == Status.AVSLUTTET
+        ) || erVedtatt
     } else {
         erTilKvalitetssikring || erEtterBeslutterstegetHvisEksisterer(
             flyt,
             aktivtSteg
-        ) || brukerHarKvalitetssikret || brukerHarBesluttet || behandlingStatus == Status.AVSLUTTET
+        ) || brukerHarKvalitetssikret || brukerHarBesluttet || erVedtatt
     }
 
     val visBeslutterKort =
