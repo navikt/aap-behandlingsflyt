@@ -1,0 +1,154 @@
+package no.nav.aap.utenlandsopphold
+
+import com.fasterxml.jackson.databind.JsonNode
+import io.ktor.client.call.body
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.get
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.testing.testApplication
+import no.nav.aap.behandlingsflyt.BaseApiTest
+import no.nav.aap.behandlingsflyt.help.opprettInMemorySak
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
+import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.StegTilstand
+import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
+import no.nav.aap.behandlingsflyt.test.AzureTokenGen
+import no.nav.aap.behandlingsflyt.test.Fakes
+import no.nav.aap.behandlingsflyt.test.MockDataSource
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadUtenlandsoppholdRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryRegistry
+import no.nav.aap.behandlingsflyt.test.testGatewayProvider
+import no.nav.aap.komponenter.type.Periode
+import no.nav.aap.komponenter.verdityper.Bruker
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+@Fakes
+class SøknadUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
+
+    @Test
+    fun `skiller vedtatte opphold fra nye opphold og begrunnelsen i denne behandlingen`() {
+        val sak = opprettInMemorySak()
+        val forrige = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
+        val behandling = opprettBehandling(sak, TypeBehandling.Utenlandsopphold, forrigeBehandlingId = forrige.id)
+        val vedtatt = SøknadUtenlandsoppholdGrunnlag(
+            godkjente = listOf(opphold("SWE", 1, 10, forrige.id)),
+            underkjente = emptyList(),
+            begrunnelser = listOf(begrunnelse("Vedtatt", forrige.id)),
+        )
+        InMemorySøknadUtenlandsoppholdRepository.lagre(forrige.id, vedtatt)
+        InMemorySøknadUtenlandsoppholdRepository.lagre(
+            behandling.id,
+            vedtatt.copy(
+                underkjente = listOf(opphold("DNK", 20, 25, behandling.id)),
+                begrunnelser = vedtatt.begrunnelser + begrunnelse("Ny", behandling.id),
+            )
+        )
+
+        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
+
+        assertThat(respons.at("/vedtatteGodkjente/0/land").asText()).isEqualTo("SWE")
+        assertThat(respons.at("/vedtatteBegrunnelser").map { it.at("/begrunnelse").asText() }).containsExactly("Vedtatt")
+        assertThat(respons.at("/nyeGodkjente").size()).isZero
+        assertThat(respons.at("/nyeUnderkjente/0/land").asText()).isEqualTo("DNK")
+        assertThat(respons.at("/nyeUnderkjente/0/fom").asText()).isEqualTo("2026-01-20")
+        assertThat(respons.at("/begrunnelse/begrunnelse").asText()).isEqualTo("Ny")
+        assertThat(respons.at("/begrunnelse/utfall").asText()).isEqualTo("UNDERKJENT")
+    }
+
+    @Test
+    fun `uten grunnlag er listene tomme og begrunnelsen null`() {
+        val behandling = opprettBehandling(opprettInMemorySak(), TypeBehandling.Utenlandsopphold)
+
+        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
+
+        assertThat(respons.at("/vedtatteGodkjente").size()).isZero
+        assertThat(respons.at("/nyeGodkjente").size()).isZero
+        assertThat(respons.get("begrunnelse").isNull).isTrue
+    }
+
+    @Test
+    fun `saksbehandler har tilgang til å saksbehandle når aktivt steg er vurder søknad om utenlandsopphold`() {
+        val behandling = opprettBehandling(opprettInMemorySak(), TypeBehandling.Utenlandsopphold)
+        InMemoryBehandlingRepository.leggTilNyttAktivtSteg(
+            behandling.id,
+            StegTilstand(
+                stegType = StegType.VURDER_SØKNAD_UTENLANDSOPPHOLD,
+                stegStatus = StegStatus.AVKLARINGSPUNKT
+            )
+        )
+
+        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
+
+        assertThat(respons.at("/harTilgangTilÅSaksbehandle").asBoolean()).isTrue
+    }
+
+    @Test
+    fun `saksbehandler har ikke tilgang til å saksbehandle når behandlingen er vedtatt`() {
+        val behandling = opprettBehandling(opprettInMemorySak(), TypeBehandling.Utenlandsopphold)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.IVERKSETTES)
+
+        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
+
+        assertThat(respons.at("/harTilgangTilÅSaksbehandle").asBoolean()).isFalse
+    }
+
+    @Test
+    fun `kall uten token gir 401`() {
+        val behandling = opprettBehandling(opprettInMemorySak(), TypeBehandling.Utenlandsopphold)
+
+        testApplication {
+            installApplication { api() }
+
+            val response = createClient().get(url(behandling.referanse.referanse.toString()))
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.Unauthorized)
+        }
+    }
+
+    private fun hentGrunnlag(referanse: String): JsonNode {
+        lateinit var respons: JsonNode
+        testApplication {
+            installApplication { api() }
+
+            val response = createClient().get(url(referanse)) {
+                bearerAuth(AzureTokenGen("behandlingsflyt").generate(false, "behandlingsflyt", "Z123456"))
+            }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+            respons = response.body()
+        }
+        return respons
+    }
+
+    private fun com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute.api() =
+        søknadUtenlandsoppholdGrunnlagApi(
+            dataSource = MockDataSource(),
+            repositoryRegistry = inMemoryRepositoryRegistry,
+            gatewayProvider = testGatewayProvider(),
+        )
+
+    private fun url(referanse: String) = "/api/behandling/$referanse/grunnlag/soknad-utenlandsopphold"
+
+    private fun opphold(land: String, fraDag: Int, tilDag: Int, behandlingId: BehandlingId) = Opphold(
+        land,
+        Periode(LocalDate.of(2026, 1, fraDag), LocalDate.of(2026, 1, tilDag)),
+        Bruker("Z123456"),
+        LocalDateTime.now(),
+        behandlingId,
+    )
+
+    private fun begrunnelse(tekst: String, behandlingId: BehandlingId) =
+        SøknadUtenlandsoppholdBegrunnelse(
+            SøknadUtenlandsoppholdUtfall.UNDERKJENT,
+            tekst,
+            Bruker("Z123456"),
+            LocalDateTime.now(),
+            behandlingId,
+        )
+}
