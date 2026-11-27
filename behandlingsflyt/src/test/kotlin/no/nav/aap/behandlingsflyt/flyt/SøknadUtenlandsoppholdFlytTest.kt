@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.flyt
 
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SøknadUtenlandsoppholdLøsning
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.UtenlandsoppholdDto
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
@@ -8,6 +9,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.repository.postgresRepositoryRegistry
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
@@ -15,10 +17,15 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
+import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall
+import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.GODKJENT
+import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.UNDERKJENT
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 
 class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(AlleAvskruddUnleash::class) {
 
@@ -42,7 +49,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .containsOnly(Definisjon.VURDER_SØKNAD_UTENLANDSOPPHOLD)
             }
-            .løsAvklaringsBehov(SøknadUtenlandsoppholdLøsning())
+            .løsAvklaringsBehov(løsning(godkjente = listOf(opphold("SWE", 1, 10))))
             .medKontekst {
                 assertThat(behandling.aktivtSteg()).isEqualTo(StegType.BREV)
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
@@ -91,7 +98,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         sak.sendInnSøknadUtenlandsopphold(referanse = førsteReferanse)
         assertThat(hentUtenlandsoppholdbehandlinger().map { it.id }).containsExactly(første.id)
 
-        første.løsAvklaringsBehov(SøknadUtenlandsoppholdLøsning())
+        første.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("SWE", 1, 10))))
             .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
 
         val behandlinger = hentUtenlandsoppholdbehandlinger()
@@ -101,10 +108,40 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         assertThat(andre.status()).isEqualTo(Status.UTREDES)
         assertThat(andre.aktivtSteg()).isEqualTo(StegType.VURDER_SØKNAD_UTENLANDSOPPHOLD)
 
-        andre.løsAvklaringsBehov(SøknadUtenlandsoppholdLøsning())
+        assertThatThrownBy { andre.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("ESP", 10, 20)))) }
+            .isInstanceOf(UgyldigForespørselException::class.java)
+
+        andre.løsAvklaringsBehov(løsning(underkjente = listOf(opphold("ESP", 11, 20)), utfall = UNDERKJENT))
             .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
             .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }
         assertThat(hentUtenlandsoppholdbehandlinger()).hasSize(2)
+
+        val vedtatt = hentGrunnlag(første.id)
+        val grunnlag = hentGrunnlag(andre.id)
+        assertThat(grunnlag.godkjente).isEqualTo(vedtatt.godkjente)
+        assertThat(grunnlag.godkjente.single().vurdertIBehandling).isEqualTo(første.id)
+        assertThat(grunnlag.underkjente.single().vurdertIBehandling).isEqualTo(andre.id)
+        assertThat(grunnlag.begrunnelser.map { it.vurdertIBehandling }).containsExactly(første.id, andre.id)
+        assertThat(grunnlag.begrunnelser.map { it.utfall }).containsExactly(GODKJENT, UNDERKJENT)
+    }
+
+    private fun løsning(
+        godkjente: List<UtenlandsoppholdDto> = emptyList(),
+        underkjente: List<UtenlandsoppholdDto> = emptyList(),
+        utfall: SøknadUtenlandsoppholdUtfall = GODKJENT,
+    ) = SøknadUtenlandsoppholdLøsning(
+        nyeGodkjente = godkjente,
+        nyeUnderkjente = underkjente,
+        utfall = utfall,
+        begrunnelse = "Vurdert",
+    )
+
+    private fun opphold(land: String, fraDag: Int, tilDag: Int) =
+        UtenlandsoppholdDto(land, LocalDate.of(2026, 1, fraDag), LocalDate.of(2026, 1, tilDag))
+
+    private fun hentGrunnlag(behandlingId: BehandlingId) = dataSource.transaction(readOnly = true) { connection ->
+        postgresRepositoryRegistry.provider(connection).provide<SøknadUtenlandsoppholdRepository>()
+            .hentHvisEksisterer(behandlingId)!!
     }
 
     private fun opprettManuellUtenlandsoppholdBehandling() = dataSource.transaction { connection ->
