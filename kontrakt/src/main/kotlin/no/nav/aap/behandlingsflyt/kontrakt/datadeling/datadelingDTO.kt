@@ -264,7 +264,9 @@ public sealed interface BehandlingHendelse {
 
         public enum class Status {
             VENTER_PÅ_LEGEERKLÆRING,
+            @Deprecated("Ikke lenger i bruk")
             PURRET_PÅ_LEGERERKLÆRING,
+            PURRET_PÅ_LEGEERKLÆRING,
             MOTTATT_LEGEERKLÆRING,
         }
     }
@@ -278,15 +280,25 @@ public sealed interface BehandlingHendelse {
 
         public enum class Status {
             VENTER_PÅ_INFORMASJON_FRA_UTENLANDSKE_MYNDIGHETER,
+            @Deprecated("Ikke lenger i bruk")
             MOTTATT_INFORMASJON_FRA_UTENLANDSKE_MYNDIGHETER,
+            VENTER_PÅ_LEDIG_SAKSBEHANDLER,
+            UNDER_BEHANDLING,
         }
     }
 
     public data class FerdigBehandlet(
         override val sistEndret: LocalDateTime?,
-        override val progresjon: BehandlingHendelseProgresjon
+        override val progresjon: BehandlingHendelseProgresjon,
+        val status: Status? = null,
     ) : BehandlingHendelse {
         override val navn: BehandlingHendelseNavn = BehandlingHendelseNavn.FERDIG_BEHANDLET
+
+        public enum class Status {
+            INNVILGELSE,
+            AVSLAG,
+            SØKNAD_TRUKKET,
+        }
     }
 }
 
@@ -294,6 +306,7 @@ public data class BehandlingVisningDto(
     val behandlingReferanse: BehandlingReferanse,
     val avsluttet: Boolean,
     val behandlingType: BehandlingHendelseType,
+    val opprettet: LocalDateTime,
     val hendelser: List<BehandlingHendelse>
 )
 

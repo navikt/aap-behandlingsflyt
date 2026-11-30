@@ -13,9 +13,9 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.gjeldendeVurderinger
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Klage
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravVurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.MigrertKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantMigrertKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.OverstyrMuligRettFraÅrsak
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Tilleggsopplysning
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.TrukketSøknad
@@ -24,6 +24,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.Re
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.utils.Diff
 import no.nav.aap.behandlingsflyt.utils.Endret
 import no.nav.aap.behandlingsflyt.utils.Fjernet
@@ -39,6 +40,11 @@ internal fun vilkårsvurderingOppsummeringTittel(
     vedtaksdato: String,
 ) = "Oppsummering av vilkårsvurderinger for sak $saksnummer – $vedtaksdato"
 
+internal fun vilkårsvurderingOppsummeringTittelForMigrertSak(
+    saksnummer: Saksnummer,
+    vedtaksdato: String,
+) = "Oppsummering av vedtaksfakta innhentet fra gammelt fagsystem (Arena) til nytt fagsystem (Kelvin) for sak $saksnummer – $vedtaksdato"
+
 internal object VedtakDokumentRenderer {
     fun render(grunnlag: VedtakDokumentGrunnlag): PdfDokument = grunnlag.tilDokument()
 
@@ -48,15 +54,17 @@ internal object VedtakDokumentRenderer {
             vedtak = behandlinger,
         )
         val vedtaksdato = formaterVedtaksdato(behandling.id, kontekst)
+        val tittel = if(erMigrertVedtak()) vilkårsvurderingOppsummeringTittelForMigrertSak(saksnummer, vedtaksdato) else vilkårsvurderingOppsummeringTittel(saksnummer, vedtaksdato)
+
         return PdfDokument(
-            tittel = vilkårsvurderingOppsummeringTittel(saksnummer, vedtaksdato),
+            tittel = tittel,
             body = tilSeksjon().render(kontekst),
         )
     }
 
     private fun VedtakDokumentGrunnlag.tilSeksjon(): Seksjon {
         return Seksjon(
-            tittel = Tekst("Vedtak"),
+            tittel = Tekst(if(erMigrertVedtak()) "Migreringsbehandling" else "Vedtak"),
             subseksjoner = listOfNotNull(
                 opplysningerOmBehandlingenSub(),
                 kravSub(),
@@ -145,7 +153,7 @@ internal object VedtakDokumentRenderer {
         return Seksjon(
             tittel = Tekst("Krav"),
             subseksjoner = vurderinger.map { vurdering ->
-                val overstyring = (vurdering as? RelevantKrav)?.overstyrMuligRettFra
+                val overstyring = (vurdering as? RelevantSøknadKrav)?.overstyrMuligRettFra
                 Seksjon(
                     tittel = Span(
                         Tekst(vurdering.typeTekst()),
@@ -153,7 +161,7 @@ internal object VedtakDokumentRenderer {
                     ),
                     Fritekstfelt("Begrunnelse", vurdering.begrunnelse),
                     when (vurdering) {
-                        is RelevantKrav -> Dict(
+                        is RelevantSøknadKrav -> Dict(
                             "Søknadsdato" to Dato(vurdering.søknadsdato.dato),
                             "Årsak til søknadsdato" to Tekst(vurdering.søknadsdato.årsak.visningsnavn()),
                             "Mulig rett fra" to Dato(vurdering.muligRettFra),
@@ -163,7 +171,7 @@ internal object VedtakDokumentRenderer {
                                     (overstyring?.årsak?.visningsnavn()?.let(::Tekst) ?: Tekst("Ikke overstyrt")),
                         )
 
-                        is MigrertKrav,
+                        is RelevantMigrertKrav,
                         is Klage,
                         is Tilleggsopplysning,
                         is TrukketSøknad -> null
@@ -174,11 +182,11 @@ internal object VedtakDokumentRenderer {
     }
 
     private fun KravVurdering.typeTekst(): String = when (this) {
-        is RelevantKrav -> "Relevant krav"
+        is RelevantSøknadKrav -> "Relevant krav"
         is TrukketSøknad -> "Trukket søknad"
         is Klage -> "Klage"
         is Tilleggsopplysning -> "Tilleggsopplysning"
-        is MigrertKrav -> "Migrert krav"
+        is RelevantMigrertKrav -> "Migrert krav"
     }
 
     private fun SøknadsdatoÅrsak.visningsnavn(): String = when (this) {
@@ -1258,26 +1266,37 @@ internal object VedtakDokumentRenderer {
         )
     }
 
-    private fun VedtakDokumentGrunnlag.opplysningerOmBehandlingenSub(): Seksjon = Seksjon(
-        tittel = Tekst("Opplysninger om behandlingen"),
-        blokker = listOf(
-            Dict(
-                "Referanse" to Tekst(behandling.referanse.toString()),
-                "Opprettet" to Tidspunkt(behandling.opprettetTidspunkt),
-                "Årsak til opprettelse" to PrettyEnum(behandling.årsakTilOpprettelse),
-                "Vurderingsbehov" to
-                        behandling.vurderingsbehov().join(separator = " ") {
-                            Span(
-                                PrettyEnum(it.type),
-                                Tekst(", sist oppdatert "),
-                                Tidspunkt(it.oppdatertTid),
-                                Tekst("."),
-                            )
-                        },
-                "Vedtakstidspunkt" to Tidspunkt(behandlinger.single { it.id == behandling.id }.vedtakstidspunkt),
-            )
-        ),
-    )
+    private fun VedtakDokumentGrunnlag.opplysningerOmBehandlingenSub(): Seksjon {
+        val vedtakEllerMigreringstidspunkt = if (erMigrertVedtak()) {
+            val muligRettFra = requireNotNull(kravGrunnlag?.gjeldendeMigrertKrav()?.muligRettFra) {
+                "Migrert vedtak mangler migrert krav med muligRettFra"
+            }
+            "Migreringstidspunkt" to Dato(muligRettFra)
+        } else {
+            "Vedtakstidspunkt" to Tidspunkt(behandlinger.single { it.id == behandling.id }.vedtakstidspunkt)
+        }
+
+        return Seksjon(
+            tittel = Tekst("Opplysninger om behandlingen"),
+            blokker = listOf(
+                Dict(
+                    "Referanse" to Tekst(behandling.referanse.toString()),
+                    "Opprettet" to Tidspunkt(behandling.opprettetTidspunkt),
+                    "Årsak til opprettelse" to PrettyEnum(behandling.årsakTilOpprettelse),
+                    "Vurderingsbehov" to
+                            behandling.vurderingsbehov().join(separator = " ") {
+                                Span(
+                                    PrettyEnum(it.type),
+                                    Tekst(", sist oppdatert "),
+                                    Tidspunkt(it.oppdatertTid),
+                                    Tekst("."),
+                                )
+                            },
+                    vedtakEllerMigreringstidspunkt
+                )
+            ),
+        )
+    }
 
     private fun VedtakDokumentGrunnlag.vedleggTidligereBehandlingerSub(): Seksjon {
         val tidligereBehandlinger = behandlinger.filter { it.id != behandling.id }
@@ -1389,4 +1408,8 @@ internal object VedtakDokumentRenderer {
         ),
         yrkesskadeBegrunnelse?.let { Fritekstfelt("Begrunnelse for vurdering av yrkesskade", it) }
     )
+}
+
+private fun VedtakDokumentGrunnlag.erMigrertVedtak(): Boolean {
+    return behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA
 }

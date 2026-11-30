@@ -1,7 +1,5 @@
 package no.nav.aap.behandlingsflyt.repository.faktagrunnlag
 
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ArbeidINorgeGrunnlag
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.Arbeidsforholdtype
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.EnhetGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterINorgeRegisterGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.LovvalgMedlemskapRegisterGrunnlag
@@ -18,7 +16,6 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.KildesystemK
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.KildesystemMedl
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.MedlemskapDataIntern
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.MedlemskapUnntakGrunnlag
-import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.tilDomene as tilMedlemskapDomene
 import no.nav.aap.behandlingsflyt.help.finnEllerOpprettBehandling
 import no.nav.aap.behandlingsflyt.help.opprettSak
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
@@ -43,12 +40,15 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.tilDomene as tilMedlemskapDomene
 
+@Tag("db")
 internal class LovvalgMedlemskapRepositoryImplTest {
     companion object {
         private val periode = Periode(LocalDate.now(), LocalDate.now().plusYears(3))
@@ -162,8 +162,8 @@ internal class LovvalgMedlemskapRepositoryImplTest {
                             enhetsGrunnlag()
                         )
                     ),
-                    arbeiderINorgeGrunnlag = arbeidGrunnlag()
-                ),
+
+                    ),
                 medlId = medlId,
             )
 
@@ -209,7 +209,6 @@ internal class LovvalgMedlemskapRepositoryImplTest {
                             enhetsGrunnlag()
                         )
                     ),
-                    arbeiderINorgeGrunnlag = arbeidGrunnlag()
                 ),
                 medlId = medlId,
             )
@@ -259,7 +258,6 @@ internal class LovvalgMedlemskapRepositoryImplTest {
             assertThat(lovvalgMedlemskapGrunnlag?.registerGrunnlag?.inntekterINorgeGrunnlag?.inntekterForKrav?.first()?.inntekter?.size).isEqualTo(
                 2
             )
-            assertThat(lovvalgMedlemskapGrunnlag?.registerGrunnlag?.arbeiderINorgeGrunnlag?.size).isEqualTo(1)
             assertThat(lovvalgMedlemskapGrunnlag?.registerGrunnlag?.medlemskapUnntakGrunnlag).isNotNull
             assertThat(lovvalgMedlemskapGrunnlag?.vurderinger?.size).isEqualTo(3)
         }
@@ -282,7 +280,6 @@ internal class LovvalgMedlemskapRepositoryImplTest {
                 registerGrunnlag = LovvalgMedlemskapRegisterGrunnlag(
                     medlemskapUnntakGrunnlag = null,
                     inntekterINorgeGrunnlag = forventetInntektGrunnlag,
-                    arbeiderINorgeGrunnlag = emptyList()
                 ),
                 medlId = null,
             )
@@ -336,9 +333,13 @@ internal class LovvalgMedlemskapRepositoryImplTest {
                 behandlingId = behandling.id,
                 registerGrunnlag = LovvalgMedlemskapRegisterGrunnlag(
                     medlemskapUnntakGrunnlag = null,
-                    inntekterINorgeGrunnlag = InntekterINorgeRegisterGrunnlag(mapOf(sak.rettighetsperiode.fom to inntektGrunnlag()).tilDomene(enhetsGrunnlag())),
-                    arbeiderINorgeGrunnlag = arbeidGrunnlag()
-                ),
+                    inntekterINorgeGrunnlag = InntekterINorgeRegisterGrunnlag(
+                        mapOf(sak.rettighetsperiode.fom to inntektGrunnlag()).tilDomene(
+                            enhetsGrunnlag()
+                        )
+                    ),
+
+                    ),
                 medlId = medlId,
             )
 
@@ -362,8 +363,11 @@ internal class LovvalgMedlemskapRepositoryImplTest {
             behandlingId = behandlingId,
             registerGrunnlag = LovvalgMedlemskapRegisterGrunnlag(
                 medlemskapUnntakGrunnlag = null,
-                inntekterINorgeGrunnlag = InntekterINorgeRegisterGrunnlag(mapOf(periode.fom to inntektGrunnlag()).tilDomene(enhetsGrunnlag())),
-                arbeiderINorgeGrunnlag = emptyList()
+                inntekterINorgeGrunnlag = InntekterINorgeRegisterGrunnlag(
+                    mapOf(periode.fom to inntektGrunnlag()).tilDomene(
+                        enhetsGrunnlag()
+                    )
+                ),
             ),
             medlId = null,
         )
@@ -397,15 +401,6 @@ internal class LovvalgMedlemskapRepositoryImplTest {
             vurdertDato = LocalDateTime.now(),
             vurdertIBehandling = vurdertIBehandling
         )
-
-    private fun arbeidGrunnlag(): List<ArbeidINorgeGrunnlag> = listOf(
-        ArbeidINorgeGrunnlag(
-            identifikator = "1234",
-            arbeidsforholdKode = Arbeidsforholdtype.ORDINAERT_ARBEIDSFORHOLD,
-            startdato = 1 mai 2020,
-            sluttdato = null
-        )
-    )
 
     private fun inntektGrunnlag(): List<ArbeidsInntektMåned> = listOf(
         ArbeidsInntektMåned(

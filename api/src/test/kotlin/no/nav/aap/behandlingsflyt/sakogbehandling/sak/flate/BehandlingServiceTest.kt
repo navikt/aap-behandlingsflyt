@@ -23,12 +23,14 @@ import no.nav.aap.komponenter.verdityper.Beløp
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.net.URI
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
 
+@Tag("db")
 class BehandlingServiceTest {
 
     @Test
@@ -46,7 +48,7 @@ class BehandlingServiceTest {
         dataSource.transaction { connection ->
             val sakOgBehandlingService = SakOgBehandlingService(postgresRepositoryRegistry.provider(connection), minimalGatewayProvider())
             val sak = sak(connection)
-            val behandlingId1 = behandling(connection, sak)
+            behandling(connection, sak)
             val resultat = sakOgBehandlingService.finnSakOgBehandlinger(sak.saksnummer)
             assertThat(resultat.behandlinger).hasSize(1)
         }

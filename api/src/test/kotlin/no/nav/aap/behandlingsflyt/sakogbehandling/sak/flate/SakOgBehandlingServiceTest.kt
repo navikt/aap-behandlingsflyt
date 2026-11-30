@@ -23,11 +23,13 @@ import no.nav.aap.verdityper.dokument.JournalpostId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+@Tag("db")
 class SakOgBehandlingServiceTest {
 
     @Test
@@ -175,7 +177,7 @@ class SakOgBehandlingServiceTest {
         val sak = dataSource.transaction { connection -> opprettSak(connection, LocalDate.now()) }
 
         // Opprett og avslutt førstegangsbehandling med vedtak - dette gjør den til gjeldende vedtatt behandling
-        val førstegangsbehandling = dataSource.transaction { connection ->
+        dataSource.transaction { connection ->
             val behandling = finnEllerOpprettBehandling(connection, sak)
             BehandlingRepositoryImpl(connection).oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)
             VedtakRepositoryImpl(connection).lagre(behandling.id, LocalDateTime.now(), LocalDate.now())
