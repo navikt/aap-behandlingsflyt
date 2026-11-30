@@ -1,5 +1,6 @@
 package no.nav.aap.behandlingsflyt.forretningsflyt.steg
 
+import no.nav.aap.behandlingsflyt.behandling.simulering.SimuleringRepository
 import no.nav.aap.behandlingsflyt.behandling.utbetaling.UtbetalingGateway
 import no.nav.aap.behandlingsflyt.behandling.utbetaling.UtbetalingService
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
@@ -14,7 +15,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.VurderingType
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
-import no.nav.aap.komponenter.log.SECURE_LOGGER
 import no.nav.aap.lookup.repository.RepositoryProvider
 import org.slf4j.LoggerFactory
 
@@ -22,11 +22,12 @@ private val VURDERINGSTYPER_FOR_SIMULERING = listOf(
     VurderingType.FØRSTEGANGSBEHANDLING, VurderingType.REVURDERING, VurderingType.OVERGANG_UFORE_STANS, VurderingType.EFFEKTUER_AKTIVITETSPLIKT
 )
 
-class SimulerUtbetalingSteg private constructor(
+class SimulerUtbetalingSteg internal constructor(
     private val utbetalingService: UtbetalingService,
     private val utbetalingGateway: UtbetalingGateway,
     private val tidligereVurderinger: TidligereVurderinger,
     private val unleashGateway: UnleashGateway,
+    private val simuleringRepository: SimuleringRepository
 ) : BehandlingSteg {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -35,24 +36,26 @@ class SimulerUtbetalingSteg private constructor(
         if (unleashGateway.isDisabled(BehandlingsflytFeature.SimuleringStegForNyttUtbetalingsgrensesnitt)) {
             return Fullført
         }
-        if (tidligereVurderinger.girIngenBehandlingsgrunnlag(kontekst, type())) {
+        if (tidligereVurderinger.girIngenBehandlingsgrunnlag(kontekst, type()) ||
+            kontekst.vurderingType !in VURDERINGSTYPER_FOR_SIMULERING
+        ) {
+            simuleringRepository.deaktiver(kontekst.behandlingId)
             return Fullført
         }
-        if (kontekst.vurderingType in VURDERINGSTYPER_FOR_SIMULERING) {
-            val behandlingId = kontekst.behandlingId
-            val sakId = kontekst.sakId
+        val behandlingId = kontekst.behandlingId
+        val sakId = kontekst.sakId
 
-            val tilkjentYtelseDto = utbetalingService.lagTilkjentYtelseForUtbetaling(sakId, behandlingId, simulering = true)
-                ?: throw IllegalStateException("Ingen tilkjent ytelse på for siste utbetalingsjobb")
+        val tilkjentYtelseDto = utbetalingService.lagTilkjentYtelseForUtbetaling(sakId, behandlingId, simulering = true)
+            ?: throw IllegalStateException("Ingen tilkjent ytelse på for siste utbetalingsjobb")
 
-            val migrertTilNyUtbetalingsløsning = utbetalingGateway.erMigrert(tilkjentYtelseDto.personIdent, tilkjentYtelseDto.saksnummer)
-            if (migrertTilNyUtbetalingsløsning) {
-                log.info("Henter simulering for sakId $sakId og behandlingId $behandlingId")
-                val simulering = utbetalingGateway.simuleringV2(tilkjentYtelseDto)
-
-                // Forløpig logger vi bare innholdet av simulering
-                SECURE_LOGGER.info("Simulering for sakId $sakId og behandlingId $behandlingId: $simulering")
-            }
+        val migrertTilNyUtbetalingsløsning =
+            utbetalingGateway.erMigrert(tilkjentYtelseDto.personIdent, tilkjentYtelseDto.saksnummer)
+        if (migrertTilNyUtbetalingsløsning) {
+            log.info("Henter simulering for sakId $sakId og behandlingId $behandlingId")
+            val simulering = utbetalingGateway.simuleringV2(tilkjentYtelseDto)
+            simuleringRepository.lagre(behandlingId, simulering)
+        } else {
+            simuleringRepository.deaktiver(behandlingId)
         }
         return Fullført
     }
@@ -64,6 +67,7 @@ class SimulerUtbetalingSteg private constructor(
                 utbetalingGateway = gatewayProvider.provide(),
                 tidligereVurderinger = TidligereVurderingerImpl(repositoryProvider, gatewayProvider),
                 unleashGateway = gatewayProvider.provide(),
+                simuleringRepository = repositoryProvider.provide()
             )
         }
 
