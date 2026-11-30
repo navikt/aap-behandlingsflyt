@@ -152,12 +152,7 @@ class EtableringEgenVirksomhetServiceTest {
         val utvikling = fasevurdering(EtableringFase.UTVIKLING, fom.plusDays(6), fom.plusDays(10))
             .copy(vurdertIBehandling = behandling.id)
         val vurderinger = listOf(oppstart, utvikling)
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository,
-        )
+        val service = etableringEgenVirksomhetService()
 
         assertThat(vurderinger.somFasetidslinje().perioderForFase(EtableringFase.UTVIKLING))
             .containsExactly(Periode(utvikling.fom, requireNotNull(utvikling.tom)))
@@ -173,12 +168,7 @@ class EtableringEgenVirksomhetServiceTest {
             .copy(vurdertIBehandling = behandling.id)
         val neste = fasevurdering(EtableringFase.UTVIKLING, 2 februar 2026, null)
             .copy(vurdertIBehandling = behandling.id)
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository,
-        )
+        val service = etableringEgenVirksomhetService()
 
         assertThat(service.beregnOgValider(behandling.id, listOf(første, neste)))
             .isEqualTo(
@@ -200,18 +190,13 @@ class EtableringEgenVirksomhetServiceTest {
             .copy(vurdertIBehandling = behandling.id)
         val neste = fasevurdering(EtableringFase.UTVIKLING, 3 august 2026, null)
             .copy(vurdertIBehandling = behandling.id)
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository,
-        )
+        val service = etableringEgenVirksomhetService()
 
         assertThat(service.beregnOgValider(behandling.id, listOf(første, neste)))
             .isEqualTo(
                 VirksomhetEtableringResultat.Ugyldig.OverstigerKvoter(
                     EtableringFase.UTVIKLING,
-                    brukteDager = 131, // blir 151
+                    brukteDager = 151,
                 )
             )
     }
@@ -221,12 +206,7 @@ class EtableringEgenVirksomhetServiceTest {
         val (_, behandling) = opprettInMemorySakOgBehandling(LocalDate.now())
         oppfyllSykdomOgBistand(behandling)
 
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository
-        )
+        val service = etableringEgenVirksomhetService()
 
         val res = service.beregnOgValider(behandling.id, emptyList())
 
@@ -237,12 +217,7 @@ class EtableringEgenVirksomhetServiceTest {
     fun `tom liste av vurderinger gyldig, også når sykdom og bistand ikke er oppfylt`() {
         val (_, behandling) = opprettInMemorySakOgBehandling(LocalDate.now())
 
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository
-        )
+        val service = etableringEgenVirksomhetService()
 
         val res = service.beregnOgValider(behandling.id, emptyList())
 
@@ -304,12 +279,7 @@ class EtableringEgenVirksomhetServiceTest {
             )
         )
 
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository
-        )
+        val service = etableringEgenVirksomhetService()
 
         val ikkeVurderbarePerioder = service.utledIkkeVurderbarePerioder(behandling.id)
 
@@ -381,3 +351,11 @@ class EtableringEgenVirksomhetServiceTest {
     }
 
 }
+
+
+private fun etableringEgenVirksomhetService(): EtableringEgenVirksomhetService = EtableringEgenVirksomhetService(
+    InMemoryEtableringEgenVirksomRepository,
+    InMemoryBehandlingRepository,
+    InMemoryBistandRepository,
+    InMemorySykdomRepository,
+)
