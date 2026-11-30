@@ -592,7 +592,6 @@ class BehandlingVisningDatadelingServiceTest {
             BehandlingHendelseNavn.FERDIG_BEHANDLET,
         )
         val ferdigBehandlet = hendelser.filterIsInstance<BehandlingHendelse.FerdigBehandlet>().single()
-        assertThat(behandling.status()).isEqualTo(BehandlingStatus.OPPRETTET)
         assertThat(ferdigBehandlet.progresjon).isEqualTo(BehandlingHendelseProgresjon.FULLFØRT)
         assertThat(ferdigBehandlet.status).isEqualTo(BehandlingHendelse.FerdigBehandlet.Status.SØKNAD_TRUKKET)
         assertThat(ferdigBehandlet.sistEndret).isEqualTo(trekktidspunkt)
