@@ -69,31 +69,33 @@ class EtableringEgenVirksomhetService(
             nyeVurderinger.any { ny -> ny.fase == gammel.fase && ny.fom == gammel.fom }
         }
 
-        val beregnedeVurderinger = (gamleVurderingerUtenOverstyrte + nyeVurderinger).toMutableList()
-        val vurderingerSomSkalBeregnes = beregnedeVurderinger.indices
-            .filter { index ->
-                val vurdering = beregnedeVurderinger[index]
-                vurdering.vurdertIBehandling == behandlingId && vurdering.fase != null
-                        && vurdering.evaluerVirksomhetVurdering()
-            }
-            .sortedBy { beregnedeVurderinger[it].fom }
+        val gamleOgNyeVurderinger = (gamleVurderingerUtenOverstyrte + nyeVurderinger)
 
-        for (index in vurderingerSomSkalBeregnes) {
-            val vurdering = beregnedeVurderinger[index]
-            val tom = when (val resultat = beregnTomForSistePeriode(
-                vurderinger = beregnedeVurderinger,
-                sisteVurdering = vurdering
-            )) {
-                is TilOgMedBeregning.Beregnet -> resultat.tom
-                is TilOgMedBeregning.Feil -> return resultat.feilObjekt
+        val beregnedeVurderinger = gamleOgNyeVurderinger
+            .map { vurdering ->
+                val skalBeregneVurderingen = (vurdering.vurdertIBehandling == behandlingId && vurdering.fase != null
+                        && vurdering.evaluerVirksomhetVurdering())
+                Pair(skalBeregneVurderingen, vurdering)
             }
-            val nesteVurderingFom = nyeVurderinger
-                .filter { it.fom.isAfter(vurdering.fom) }
-                .minOfOrNull { it.fom }
-            beregnedeVurderinger[index] = vurdering.copy(
-                tom = nesteVurderingFom?.let { minOf(tom, it.minusDays(1)) } ?: tom
-            )
-        }
+            .sortedBy { it.second.fom }
+            .map { (skalBeregneVurderingen, vurdering) ->
+                if (!skalBeregneVurderingen) return@map vurdering
+
+                val tom = when (val resultat = beregnTomForSistePeriode(
+                    vurderinger = gamleOgNyeVurderinger,
+                    sisteVurdering = vurdering
+                )) {
+                    is TilOgMedBeregning.Beregnet -> resultat.tom
+                    is TilOgMedBeregning.Feil -> return resultat.feilObjekt
+                }
+                val nesteVurderingFom = nyeVurderinger
+                    .filter { it.fom.isAfter(vurdering.fom) }
+                    .minOfOrNull { it.fom }
+
+                vurdering.copy(
+                    tom = nesteVurderingFom?.let { minOf(tom, it.minusDays(1)) } ?: tom
+                )
+            }
 
         return VirksomhetEtableringResultat.Gyldig(
             Beregning(
@@ -150,12 +152,15 @@ class EtableringEgenVirksomhetService(
                 vurdering.versjon == EtableringVersjon.V0 && fase == null &&
                         vurdering.evaluerVirksomhetVurdering() ->
                     VirksomhetEtableringResultat.Ugyldig.KreverPeriodeHvisVilkårOppfylt
+
                 vurdering.versjon == EtableringVersjon.V0 -> null
                 fase == null && !vurdering.erGrunnvilkårOppfylt() -> null
                 vurdering.jobberBrukerAktivMedVirksomheten == null ->
                     VirksomhetEtableringResultat.Ugyldig.MåOppgiOmBrukerJobberAktivt
+
                 fase == null && vurdering.jobberBrukerAktivMedVirksomheten ->
                     VirksomhetEtableringResultat.Ugyldig.KreverPeriodeHvisVilkårOppfylt
+
                 fase == null -> null
                 else -> validerOppstartRegistrering(fase, vurdering)
             }

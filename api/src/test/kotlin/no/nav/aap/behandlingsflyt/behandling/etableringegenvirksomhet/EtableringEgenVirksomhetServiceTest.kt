@@ -13,11 +13,14 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirk
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.somFasetidslinje
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.behandlingsflyt.test.august
+import no.nav.aap.behandlingsflyt.test.februar
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBistandRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryEtableringEgenVirksomRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomRepository
+import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.behandlingsflyt.test.juli
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
@@ -163,6 +166,57 @@ class EtableringEgenVirksomhetServiceTest {
     }
 
     @Test
+    fun `flere nye utviklingsvurderinger uten tom deler samme kvote`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
+        oppfyllSykdomOgBistand(behandling, 1 januar 2026)
+        val første = fasevurdering(EtableringFase.UTVIKLING, 2 januar 2026, null)
+            .copy(vurdertIBehandling = behandling.id)
+        val neste = fasevurdering(EtableringFase.UTVIKLING, 2 februar 2026, null)
+            .copy(vurdertIBehandling = behandling.id)
+        val service = EtableringEgenVirksomhetService(
+            InMemoryEtableringEgenVirksomRepository,
+            InMemoryBehandlingRepository,
+            InMemoryBistandRepository,
+            InMemorySykdomRepository,
+        )
+
+        assertThat(service.beregnOgValider(behandling.id, listOf(første, neste)))
+            .isEqualTo(
+                VirksomhetEtableringResultat.Gyldig(
+                    EtableringEgenVirksomhetService.Beregning(
+                        listOf(
+                            første.copy(tom = 1 februar 2026),
+                            neste.copy(tom = 5 juli 2026),
+                        )
+                    )
+                )
+            )
+    }
+
+    @Test
+    fun `oppbrukt kvote teller bare dagene i den beregnede perioden`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
+        val første = fasevurdering(EtableringFase.UTVIKLING, 2 januar 2026, null)
+            .copy(vurdertIBehandling = behandling.id)
+        val neste = fasevurdering(EtableringFase.UTVIKLING, 3 august 2026, null)
+            .copy(vurdertIBehandling = behandling.id)
+        val service = EtableringEgenVirksomhetService(
+            InMemoryEtableringEgenVirksomRepository,
+            InMemoryBehandlingRepository,
+            InMemoryBistandRepository,
+            InMemorySykdomRepository,
+        )
+
+        assertThat(service.beregnOgValider(behandling.id, listOf(første, neste)))
+            .isEqualTo(
+                VirksomhetEtableringResultat.Ugyldig.OverstigerKvoter(
+                    EtableringFase.UTVIKLING,
+                    brukteDager = 131, // blir 151
+                )
+            )
+    }
+
+    @Test
     fun `tom liste av vurderinger gyldig`() {
         val (_, behandling) = opprettInMemorySakOgBehandling(LocalDate.now())
         oppfyllSykdomOgBistand(behandling)
@@ -287,13 +341,13 @@ class EtableringEgenVirksomhetServiceTest {
         versjon = EtableringVersjon.V1,
     )
 
-    private fun oppfyllSykdomOgBistand(behandling: Behandling) {
+    private fun oppfyllSykdomOgBistand(behandling: Behandling, fom: LocalDate = LocalDate.now()) {
         InMemorySykdomRepository.lagre(
             behandling.id, listOf(
                 Sykdomsvurdering(
                     begrunnelse = "...",
-                    vurderingenGjelderFra = LocalDate.now(),
-                    vurderingenGjelderTil = LocalDate.now().plusMonths(6),
+                    vurderingenGjelderFra = fom,
+                    vurderingenGjelderTil = fom.plusMonths(6),
                     harSkadeSykdomEllerLyte = true,
                     erSkadeSykdomEllerLyteVesentligdel = true,
                     erNedsettelseIArbeidsevneMerEnnHalvparten = true,
@@ -317,8 +371,8 @@ class EtableringEgenVirksomhetServiceTest {
                     overgangBegrunnelse = null,
                     skalVurdereAapIOvergangTilArbeid = false,
                     vurdertAv = Bruker("saks"),
-                    fom = LocalDate.now(),
-                    tom = LocalDate.now().plusMonths(6),
+                    fom = fom,
+                    tom = fom.plusMonths(6),
                     opprettet = Instant.now(),
                     vurdertIBehandling = behandling.id
                 )
