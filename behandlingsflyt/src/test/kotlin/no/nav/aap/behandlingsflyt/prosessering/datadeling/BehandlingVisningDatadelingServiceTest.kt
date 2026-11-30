@@ -1,9 +1,12 @@
 package no.nav.aap.behandlingsflyt.prosessering.datadeling
 
 import no.nav.aap.behandlingsflyt.behandling.Resultat
+import no.nav.aap.behandlingsflyt.behandling.avbrytrevurdering.AvbrytRevurderingVurdering
+import no.nav.aap.behandlingsflyt.behandling.avbrytrevurdering.AvbrytRevurderingÅrsak
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.ÅrsakTilSettPåVent
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
+import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgRevurdering
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status as BehandlingStatus
 import no.nav.aap.behandlingsflyt.kontrakt.datadeling.BehandlingHendelse
@@ -12,7 +15,9 @@ import no.nav.aap.behandlingsflyt.kontrakt.datadeling.BehandlingHendelseProgresj
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.StegTilstand
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvbrytRevurderingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
@@ -595,6 +600,22 @@ class BehandlingVisningDatadelingServiceTest {
         assertThat(ferdigBehandlet.progresjon).isEqualTo(BehandlingHendelseProgresjon.FULLFØRT)
         assertThat(ferdigBehandlet.status).isEqualTo(BehandlingHendelse.FerdigBehandlet.Status.SØKNAD_TRUKKET)
         assertThat(ferdigBehandlet.sistEndret).isEqualTo(trekktidspunkt)
+    }
+
+    @Test
+    fun `avbrutt revurdering opprettet fra søknad gir ingen behandlingsvisning`() {
+        val (_, _, revurdering) = opprettInMemorySakOgRevurdering()
+        InMemoryAvbrytRevurderingRepository.lagre(
+            revurdering.id,
+            AvbrytRevurderingVurdering(
+                årsak = AvbrytRevurderingÅrsak.REVURDERINGEN_BLE_OPPRETTET_VED_EN_FEIL,
+                begrunnelse = "Revurderingen er ikke lenger aktuell",
+                vurdertAv = Bruker("Z999999"),
+            )
+        )
+
+        assertThat(revurdering.årsakTilOpprettelse).isEqualTo(ÅrsakTilOpprettelse.SØKNAD)
+        assertThat(service.utledBehandlingVisning(revurdering)).isNull()
     }
 
     private fun nyBehandling(): Behandling = opprettInMemorySakOgBehandling().second

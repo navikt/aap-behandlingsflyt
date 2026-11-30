@@ -217,7 +217,7 @@ class BehandlingVisningDatadelingService(
     }
 
     fun utledBehandlingVisningHendelser(behandling: Behandling, resultat: Resultat?): List<BehandlingHendelse> {
-        if (resultat == Resultat.TRUKKET) {
+        if(resultat == Resultat.TRUKKET) {
             return listOf(
                 hendelseSøknadMottatt(behandling),
                 hendelseFerdigBehandlet(behandling, resultat)
@@ -236,9 +236,12 @@ class BehandlingVisningDatadelingService(
     fun utledBehandlingVisning(behandling: Behandling): BehandlingVisningDto? {
         if (behandling.erYtelsesbehandling() && behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.SØKNAD) {
             val resultat = resultatUtleder.utledResultat(behandling)
+            if(resultat == Resultat.AVBRUTT) {
+                return null
+            }
             return BehandlingVisningDto(
                 behandlingReferanse = behandling.referanse,
-                avsluttet = resultat == Resultat.TRUKKET || behandling.status().erAvsluttet(),
+                avsluttet =  resultat == Resultat.TRUKKET || behandling.status().erAvsluttet(),
                 behandlingType = BehandlingHendelseType.SØKNAD,
                 hendelser = utledBehandlingVisningHendelser(behandling, resultat),
                 opprettet = behandling.opprettetTidspunkt,
