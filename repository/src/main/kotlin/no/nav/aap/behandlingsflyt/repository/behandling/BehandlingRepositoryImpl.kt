@@ -291,28 +291,27 @@ class BehandlingRepositoryImpl(private val connection: DBConnection) : Behandlin
     }
 
     override fun leggTilNyttAktivtSteg(behandlingId: BehandlingId, tilstand: StegTilstand) {
-        val updateQuery = """
-            UPDATE STEG_HISTORIKK set aktiv = false WHERE behandling_id = ? and aktiv = true
-        """.trimIndent()
-
-        connection.execute(updateQuery) {
-            setParams {
-                setLong(1, behandlingId.toLong())
-            }
-        }
-
         val query = """
-                INSERT INTO STEG_HISTORIKK (behandling_id, steg, status, aktiv, opprettet_tid) 
-                VALUES (?, ?, ?, ?, ?)
-                """.trimIndent()
+            WITH deaktivert AS (
+                UPDATE STEG_HISTORIKK SET aktiv = false WHERE behandling_id = ? AND aktiv = true
+                RETURNING id
+            )
+            INSERT INTO STEG_HISTORIKK (behandling_id, steg, status, aktiv, opprettet_tid)
+            SELECT ?, ?, ?, ?, ?
+            FROM (SELECT count(*) FROM deaktivert) AS forrige_steg
+        """.trimIndent()
 
         connection.execute(query) {
             setParams {
                 setLong(1, behandlingId.toLong())
-                setEnumName(2, tilstand.steg())
-                setEnumName(3, tilstand.status())
-                setBoolean(4, true)
-                setLocalDateTime(5, LocalDateTime.now())
+                setLong(2, behandlingId.toLong())
+                setEnumName(3, tilstand.steg())
+                setEnumName(4, tilstand.status())
+                setBoolean(5, true)
+                setLocalDateTime(6, LocalDateTime.now())
+            }
+            setResultValidator {
+                require(it == 1)
             }
         }
     }
