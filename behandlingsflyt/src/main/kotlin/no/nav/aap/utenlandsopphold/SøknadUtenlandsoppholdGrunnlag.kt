@@ -49,4 +49,17 @@ data class SøknadUtenlandsoppholdGrunnlag(
     val godkjente: List<Opphold>,
     val underkjente: List<Opphold>,
     val begrunnelser: List<SøknadUtenlandsoppholdBegrunnelse>,
-)
+) {
+    /**
+     * Sann når innholdet er det samme. Rekkefølgen på oppholdene og `vurdertTidspunkt` teller ikke, så en ny
+     * innsending av samme vurdering gir ikke en ny grunnlagsversjon.
+     */
+    fun erSammeVurderingSom(annet: SøknadUtenlandsoppholdGrunnlag?): Boolean =
+        annet != null &&
+            godkjente.utenTidspunkt() == annet.godkjente.utenTidspunkt() &&
+            underkjente.utenTidspunkt() == annet.underkjente.utenTidspunkt() &&
+            begrunnelser.map { it.copy(vurdertTidspunkt = LocalDateTime.MIN) } ==
+            annet.begrunnelser.map { it.copy(vurdertTidspunkt = LocalDateTime.MIN) }
+
+    private fun List<Opphold>.utenTidspunkt() = map { it.copy(vurdertTidspunkt = LocalDateTime.MIN) }.toSet()
+}

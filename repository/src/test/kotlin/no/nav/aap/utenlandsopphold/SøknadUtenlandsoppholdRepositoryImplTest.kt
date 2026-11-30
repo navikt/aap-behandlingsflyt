@@ -74,6 +74,23 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
     }
 
     @Test
+    fun `lagring av samme vurdering i annen rekkefølge og med nytt tidspunkt lager ingen ny rad`() {
+        dataSource.transaction { connection ->
+            val behandling = finnEllerOpprettBehandling(connection, sak(connection))
+            val repository = SøknadUtenlandsoppholdRepositoryImpl(connection)
+            val grunnlag = grunnlag(behandling.id, LocalDateTime.of(2026, 11, 30, 12, 0, 0, 123_456_789))
+            val sammeVurdering = grunnlag(behandling.id, LocalDateTime.of(2026, 11, 30, 13, 0))
+                .let { it.copy(godkjente = it.godkjente.reversed()) }
+
+            repository.lagre(behandling.id, grunnlag)
+            repository.lagre(behandling.id, grunnlag)
+            repository.lagre(behandling.id, sammeVurdering)
+
+            assertThat(antallGrunnlag(connection, behandling.id)).isEqualTo(1 to 1)
+        }
+    }
+
+    @Test
     fun `lagre null deaktiverer grunnlaget`() {
         dataSource.transaction { connection ->
             val behandling = finnEllerOpprettBehandling(connection, sak(connection))
@@ -130,8 +147,10 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
             setRowMapper { it.getInt("ALLE") to it.getInt("AKTIVE") }
         }
 
-    private fun grunnlag(behandlingId: BehandlingId): SøknadUtenlandsoppholdGrunnlag {
-        val tidspunkt = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS)
+    private fun grunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS),
+    ): SøknadUtenlandsoppholdGrunnlag {
         fun opphold(land: String, fom: LocalDate, tom: LocalDate) =
             Opphold(land, Periode(fom, tom), Bruker("Z123456"), tidspunkt, behandlingId)
         return SøknadUtenlandsoppholdGrunnlag(
