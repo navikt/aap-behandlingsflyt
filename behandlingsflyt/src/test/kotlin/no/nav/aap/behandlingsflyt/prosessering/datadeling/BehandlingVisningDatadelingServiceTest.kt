@@ -1,8 +1,12 @@
 package no.nav.aap.behandlingsflyt.prosessering.datadeling
 
+import no.nav.aap.behandlingsflyt.behandling.Resultat
+import no.nav.aap.behandlingsflyt.behandling.avbrytrevurdering.AvbrytRevurderingVurdering
+import no.nav.aap.behandlingsflyt.behandling.avbrytrevurdering.AvbrytRevurderingÅrsak
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.ÅrsakTilSettPåVent
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
+import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgRevurdering
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status as BehandlingStatus
 import no.nav.aap.behandlingsflyt.kontrakt.datadeling.BehandlingHendelse
@@ -11,7 +15,9 @@ import no.nav.aap.behandlingsflyt.kontrakt.datadeling.BehandlingHendelseProgresj
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.StegTilstand
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvbrytRevurderingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
@@ -31,7 +37,7 @@ class BehandlingVisningDatadelingServiceTest {
     fun `hendelseslisten har riktig rekkefølge og progresjon i starttilstanden`() {
         val behandling = nyBehandling()
 
-        val hendelser = service.utledBehandlingVisningHendelser(behandling)
+        val hendelser = service.utledBehandlingVisningHendelser(behandling, null)
 
         assertThat<Class<*>>(hendelser.map { it.javaClass }).containsExactly(
             BehandlingHendelse.SøknadMottatt::class.java,
@@ -168,7 +174,7 @@ class BehandlingVisningDatadelingServiceTest {
         opprettAvklaringsbehov(behandling, Definisjon.KVALITETSSIKRING, avsluttet = true)
         oppdaterBehandlingStatus(behandling, BehandlingStatus.AVSLUTTET)
 
-        val hendelser = service.utledBehandlingVisningHendelser(behandling)
+        val hendelser = service.utledBehandlingVisningHendelser(behandling, null)
 
         assertThat(hendelser.map { it.navn }).containsExactly(
             BehandlingHendelseNavn.SØKNAD_MOTTATT,
@@ -184,7 +190,7 @@ class BehandlingVisningDatadelingServiceTest {
         val behandling = nyBehandling()
         opprettAvklaringsbehov(behandling, Definisjon.FATTE_VEDTAK, avsluttet = true)
 
-        val hendelser = service.utledBehandlingVisningHendelser(behandling)
+        val hendelser = service.utledBehandlingVisningHendelser(behandling, null)
 
         assertThat(hendelser.map { it.navn }).containsExactly(
             BehandlingHendelseNavn.SØKNAD_MOTTATT,
@@ -203,7 +209,7 @@ class BehandlingVisningDatadelingServiceTest {
         )
         opprettAvklaringsbehov(behandling, Definisjon.FASTSETT_BEREGNINGSTIDSPUNKT)
 
-        assertThat(service.utledBehandlingVisningHendelser(behandling).map { it.navn }).containsExactly(
+        assertThat(service.utledBehandlingVisningHendelser(behandling, null).map { it.navn }).containsExactly(
             BehandlingHendelseNavn.SØKNAD_MOTTATT,
             BehandlingHendelseNavn.ALDER_LOVVALG_MEDLEMSKAP,
             BehandlingHendelseNavn.NAY,
@@ -572,6 +578,46 @@ class BehandlingVisningDatadelingServiceTest {
             .isEqualTo(BehandlingHendelseProgresjon.FULLFØRT)
     }
 
+    @Test
+    fun `trukket søknad gir bare søknad mottatt og fullført FerdigBehandlet med trekkstatus`() {
+        val behandling = nyBehandling()
+        leggTilSteghistorikk(behandling, StegType.VURDER_LOVVALG to StegStatus.AVSLUTTER)
+        opprettAvklaringsbehov(behandling, Definisjon.AVKLAR_SYKDOM)
+        opprettAvklaringsbehov(behandling, Definisjon.VURDER_TREKK_AV_SØKNAD, avsluttet = true)
+        val trekktidspunkt = InMemoryAvklaringsbehovRepository
+            .hentAvklaringsbehovene(behandling.id)
+            .alle()
+            .single { it.definisjon == Definisjon.VURDER_TREKK_AV_SØKNAD }
+            .sistEndret()
+
+        val hendelser = service.utledBehandlingVisningHendelser(behandling, Resultat.TRUKKET)
+
+        assertThat(hendelser.map { it.navn }).containsExactly(
+            BehandlingHendelseNavn.SØKNAD_MOTTATT,
+            BehandlingHendelseNavn.FERDIG_BEHANDLET,
+        )
+        val ferdigBehandlet = hendelser.filterIsInstance<BehandlingHendelse.FerdigBehandlet>().single()
+        assertThat(ferdigBehandlet.progresjon).isEqualTo(BehandlingHendelseProgresjon.FULLFØRT)
+        assertThat(ferdigBehandlet.status).isEqualTo(BehandlingHendelse.FerdigBehandlet.Status.SØKNAD_TRUKKET)
+        assertThat(ferdigBehandlet.sistEndret).isEqualTo(trekktidspunkt)
+    }
+
+    @Test
+    fun `avbrutt revurdering opprettet fra søknad gir ingen behandlingsvisning`() {
+        val (_, _, revurdering) = opprettInMemorySakOgRevurdering()
+        InMemoryAvbrytRevurderingRepository.lagre(
+            revurdering.id,
+            AvbrytRevurderingVurdering(
+                årsak = AvbrytRevurderingÅrsak.REVURDERINGEN_BLE_OPPRETTET_VED_EN_FEIL,
+                begrunnelse = "Revurderingen er ikke lenger aktuell",
+                vurdertAv = Bruker("Z999999"),
+            )
+        )
+
+        assertThat(revurdering.årsakTilOpprettelse).isEqualTo(ÅrsakTilOpprettelse.SØKNAD)
+        assertThat(service.utledBehandlingVisning(revurdering)).isNull()
+    }
+
     private fun nyBehandling(): Behandling = opprettInMemorySakOgBehandling().second
 
     private fun leggTilSteghistorikk(
@@ -622,13 +668,13 @@ class BehandlingVisningDatadelingServiceTest {
     }
 
     private fun alleProgresjoner(behandling: Behandling) =
-        service.utledBehandlingVisningHendelser(behandling).map { it.progresjon }
+        service.utledBehandlingVisningHendelser(behandling, null).map { it.progresjon }
 
     private inline fun <reified T : BehandlingHendelse> progresjon(behandling: Behandling) =
         hendelse<T>(behandling).progresjon
 
     private inline fun <reified T : BehandlingHendelse> hendelse(behandling: Behandling) =
-        service.utledBehandlingVisningHendelser(behandling)
+        service.utledBehandlingVisningHendelser(behandling, null)
             .filterIsInstance<T>()
             .single()
 }
