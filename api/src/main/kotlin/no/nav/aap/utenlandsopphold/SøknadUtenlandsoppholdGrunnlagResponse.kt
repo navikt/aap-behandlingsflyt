@@ -5,12 +5,6 @@ import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import java.time.LocalDate
 
-/**
- * Vedtatte opphold og begrunnelser kommer fra forrige behandling.
- * Nye opphold og begrunnelsen er det som er vurdert i denne behandlingen.
- * Slettede opphold er vedtatte opphold som er fjernet i denne behandlingen.
- * Vedtatte opphold kan bare endres i en manuelt opprettet behandling, og bare når det finnes vedtatte opphold.
- */
 data class SøknadUtenlandsoppholdGrunnlagResponse(
     val harTilgangTilÅSaksbehandle: Boolean,
     val kanEndreVedtatte: Boolean,
@@ -19,6 +13,9 @@ data class SøknadUtenlandsoppholdGrunnlagResponse(
     val vedtatteBegrunnelser: List<UtenlandsoppholdBegrunnelseResponse>,
     val nyeGodkjente: List<UtenlandsoppholdResponse>,
     val nyeUnderkjente: List<UtenlandsoppholdResponse>,
+    /**
+     * Slettede opphold er vedtatte opphold som er fjernet i denne behandlingen.
+     */
     val slettedeGodkjente: List<UtenlandsoppholdResponse>,
     val slettedeUnderkjente: List<UtenlandsoppholdResponse>,
     val begrunnelse: UtenlandsoppholdBegrunnelseResponse?,

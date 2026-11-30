@@ -263,14 +263,11 @@ class SøknadUtenlandsoppholdValideringTest {
     }
 
     @Test
-    fun `slettet opphold må finnes blant de vedtatte og kan bare slettes én gang`() {
+    fun `slettet opphold må finnes blant de vedtatte`() {
         val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
 
         assertThrows<UgyldigForespørselException> {
             valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(6))), ENDRET, "b", vedtatt)
-        }
-        assertThrows<UgyldigForespørselException> {
-            valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5), dato(5))), ENDRET, "b", vedtatt)
         }
         assertThrows<UgyldigForespørselException> {
             valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", null)

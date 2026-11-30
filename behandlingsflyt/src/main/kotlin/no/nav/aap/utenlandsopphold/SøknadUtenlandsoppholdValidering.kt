@@ -8,15 +8,7 @@ import java.util.Locale
 object SøknadUtenlandsoppholdValidering {
     private val gyldigeLandkoder: Set<String> = Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA3)
     private val datoformat = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-
-    /**
-     * Etter innsendingen kan ingen opphold overlappe, uansett om de er godkjent eller underkjent.
-     * Slettede vedtatte opphold regnes ikke med, så et vedtatt opphold kan endres ved å slette det og sende inn
-     * en ny versjon blant de nye.
-     * Utfallet bestemmer hvilke lister av nye opphold som kan fylles ut. Vedtatte opphold kan bare slettes ved
-     * endring, og endring er bare lov i manuelt opprettede behandlinger. Backend kan ikke skille en endring fra et
-     * nytt opphold, og stoler på saksbehandlers utfall.
-     */
+    
     fun valider(
         innsending: Innsending,
         utfall: SøknadUtenlandsoppholdUtfall,
@@ -37,13 +29,14 @@ object SøknadUtenlandsoppholdValidering {
 
         val innsendte = innsending.nye.alle()
         innsendte.firstOrNull { it.land !in gyldigeLandkoder }?.let {
-            throw UgyldigForespørselException("Ugyldig landkode '${it.land}'. Land må oppgis med ISO 3166-1 alfa-3.")
+            throw UgyldigForespørselException("Ugyldig landkode '${it.land}'")
         }
 
         val slettede = innsending.slettede.toSet()
         val gjenværendeVedtattePerioder = vedtatt?.alleOpphold().orEmpty()
             .map { it.periode }
             .filterNot { it.fom in slettede }
+        
         finnOverlapp(innsendte.map { it.periode } + gjenværendeVedtattePerioder)?.let { (første, andre) ->
             val gjelderVedtatt = første in gjenværendeVedtattePerioder || andre in gjenværendeVedtattePerioder
             val råd = when {
@@ -90,11 +83,6 @@ object SøknadUtenlandsoppholdValidering {
     }
 
     private fun validerSlettede(innsending: Innsending, vedtatt: SøknadUtenlandsoppholdGrunnlag?) {
-        innsending.slettede.groupingBy { it }.eachCount().entries.firstOrNull { it.value > 1 }?.let {
-            throw UgyldigForespørselException(
-                "Opphold med fra og med-dato ${it.key.format(datoformat)} er slettet flere ganger."
-            )
-        }
         val vedtatteFom = vedtatt?.alleOpphold().orEmpty().map { it.periode.fom }.toSet()
         innsending.slettede.firstOrNull { it !in vedtatteFom }?.let {
             throw UgyldigForespørselException(
@@ -110,7 +98,7 @@ object SøknadUtenlandsoppholdValidering {
     fun finnOverlapp(perioder: List<Periode>): Pair<Periode, Periode>? =
         perioder.sortedBy { it.fom }
             .zipWithNext()
-            .firstOrNull { (forrige, neste) -> !neste.fom.isAfter(forrige.tom) }
+            .firstOrNull { (forrige, neste) -> forrige.overlapper(neste) }
 
     private fun Periode.vis() = "${fom.format(datoformat)}–${tom.format(datoformat)}"
 }

@@ -377,8 +377,6 @@ class BrevUtlederService(
                 return null // TODO
 
             TypeBehandling.Utenlandsopphold -> {
-                // Ved ingen endring er ingenting vurdert i grunnlaget. Endring av vedtatte opphold i en manuelt
-                // opprettet behandling sendes heller ikke brev om.
                 val utfall = søknadUtenlandsoppholdRepository.hentHvisEksisterer(behandlingId)
                     ?.begrunnelser
                     ?.firstOrNull { it.vurdertIBehandling == behandlingId }

@@ -447,7 +447,6 @@ internal fun utledVisning(
     val erTilKvalitetssikring =
         avklaringsbehovene.erÅpent(Definisjon.KVALITETSSIKRING) && aktivtSteg == StegType.KVALITETSSIKRING
 
-    // Flyter uten beslutter (f.eks. utenlandsopphold) passerer aldri FATTE_VEDTAK, så vedtatt må sjekkes på status.
     val erVedtatt = behandlingStatus.erVedtatt()
     val saksbehandlerReadOnly = if (brukerHarIngenValidering) {
         erTilKvalitetssikring || erEtterBeslutterstegetHvisEksisterer(

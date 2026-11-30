@@ -26,12 +26,10 @@ class SøknadUtenlandsoppholdLøser(
         løsning: SøknadUtenlandsoppholdLøsning
     ): LøsningsResultat {
         val behandlingId = kontekst.kontekst.behandlingId
-        // Bygg alltid på forrige behandlings grunnlag, slik at ny innsending erstatter alt som er vurdert
-        // tidligere i denne behandlingen.
+
         val vedtatt = kontekst.kontekst.forrigeBehandlingId?.let { søknadUtenlandsoppholdRepository.hentHvisEksisterer(it) }
         val innsending = løsning.innsending()
 
-        // Vedtatte opphold kan bare endres i en manuelt opprettet behandling. En søknad vurderes uten endringer.
         val kanEndreVedtatte =
             behandlingRepository.hent(behandlingId).årsakTilOpprettelse == ÅrsakTilOpprettelse.MANUELL_OPPRETTELSE
 
@@ -44,7 +42,6 @@ class SøknadUtenlandsoppholdLøser(
         )
 
         if (løsning.utfall == SøknadUtenlandsoppholdUtfall.INGEN_ENDRING) {
-            // Grunnlaget skal være uendret fra forrige behandling. Begrunnelsen lagres på avklaringsbehovet.
             søknadUtenlandsoppholdRepository.lagre(behandlingId, vedtatt)
             return LøsningsResultat(løsning.begrunnelse)
         }

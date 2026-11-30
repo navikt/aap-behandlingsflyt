@@ -24,13 +24,10 @@ data class Opphold(
 enum class SøknadUtenlandsoppholdUtfall {
     GODKJENT,
     UNDERKJENT,
-
-    /** Det eneste utfallet der søknaden har både godkjente og underkjente opphold. */
     DELVIS_GODKJENT,
 
     /**
-     * Behandlingen retter vedtatte opphold. Krever minst én sletting. Nye opphold kan stå i begge listene.
-     * Backend kan ikke skille en endring fra et nytt opphold, så saksbehandler er ansvarlig for at utfallet er riktig.
+     * Behandlingen retter vedtatte opphold.
      */
     ENDRET,
 
@@ -49,10 +46,6 @@ data class SøknadUtenlandsoppholdBegrunnelse(
     val vurdertIBehandling: BehandlingId,
 )
 
-/**
- * Alle vurderte opphold på saken. Vedtatte opphold og begrunnelser følger med fra forrige behandling;
- * nye legges til med `vurdertIBehandling` lik denne behandlingen. Slettede vedtatte opphold er fjernet.
- */
 data class SøknadUtenlandsoppholdGrunnlag(
     val godkjente: List<Opphold>,
     val underkjente: List<Opphold>,
