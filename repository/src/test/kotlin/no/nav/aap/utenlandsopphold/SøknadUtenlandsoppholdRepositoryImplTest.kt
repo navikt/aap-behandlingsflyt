@@ -155,10 +155,10 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
             Opphold(land, Periode(fom, tom), Bruker("Z123456"), tidspunkt, behandlingId)
         return SøknadUtenlandsoppholdGrunnlag(
             godkjente = listOf(
-                opphold("SWE", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10)),
-                opphold("ESP", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 10)),
+                opphold("USA", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10)),
+                opphold("THA", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 10)),
             ),
-            underkjente = listOf(opphold("DNK", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 10))),
+            underkjente = listOf(opphold("AUS", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 10))),
             begrunnelser = listOf(
                 SøknadUtenlandsoppholdBegrunnelse(
                     SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT,

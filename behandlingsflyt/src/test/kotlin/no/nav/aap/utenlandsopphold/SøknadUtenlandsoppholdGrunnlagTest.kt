@@ -48,8 +48,8 @@ class SøknadUtenlandsoppholdGrunnlagTest {
             behandlingId,
         )
         return SøknadUtenlandsoppholdGrunnlag(
-            godkjente = listOf(opphold("SWE", 1), opphold("ESP", 3)),
-            underkjente = listOf(opphold("DNK", 2)),
+            godkjente = listOf(opphold("USA", 1), opphold("THA", 3)),
+            underkjente = listOf(opphold("AUS", 2)),
             begrunnelser = listOf(
                 SøknadUtenlandsoppholdBegrunnelse(
                     SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT,
