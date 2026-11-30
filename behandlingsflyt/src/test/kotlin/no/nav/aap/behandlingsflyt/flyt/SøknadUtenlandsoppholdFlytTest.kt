@@ -63,6 +63,24 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
     }
 
     @Test
+    fun `ingen endring avslutter behandlingen uten vedtaksbrev og beholder grunnlaget fra forrige behandling`() {
+        val første = sak.sendInnSøknadUtenlandsopphold()
+        første.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("SWE", 1, 10))))
+            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+
+        val andre = opprettManuellUtenlandsoppholdBehandling()
+        prosesserBehandling(andre)
+        hentBehandling(andre.referanse)
+            .løsAvklaringsBehov(løsning(utfall = SøknadUtenlandsoppholdUtfall.INGEN_ENDRING))
+            .medKontekst {
+                assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET)
+                assertThat(avklaringsbehovSomMåLøses).isEmpty()
+            }
+
+        assertThat(hentGrunnlag(andre.id)).isEqualTo(hentGrunnlag(første.id))
+    }
+
+    @Test
     fun `søknad om opphold i utlandet kan opprettes manuelt`() {
         val behandling = opprettManuellUtenlandsoppholdBehandling()
         prosesserBehandling(behandling)
@@ -125,13 +143,49 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         assertThat(grunnlag.begrunnelser.map { it.utfall }).containsExactly(GODKJENT, UNDERKJENT)
     }
 
+    @Test
+    fun `søknad kan ikke endre vedtatte opphold, men manuell behandling endrer dem uten vedtaksbrev`() {
+        val første = sak.sendInnSøknadUtenlandsopphold()
+        første.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("DNK", 1, 10))))
+            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+
+        val søknad = sak.sendInnSøknadUtenlandsopphold()
+        val endring = løsning(
+            underkjente = listOf(opphold("DNK", 1, 7)),
+            slettede = listOf(LocalDate.of(2026, 1, 1)),
+            utfall = SøknadUtenlandsoppholdUtfall.ENDRET,
+        )
+        assertThatThrownBy { søknad.løsAvklaringsBehov(endring) }
+            .isInstanceOf(UgyldigForespørselException::class.java)
+        søknad.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("SWE", 20, 25))))
+            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+
+        val manuell = opprettManuellUtenlandsoppholdBehandling()
+        prosesserBehandling(manuell)
+        hentBehandling(manuell.referanse)
+            .løsAvklaringsBehov(endring)
+            .medKontekst {
+                assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET)
+                assertThat(avklaringsbehovSomMåLøses).isEmpty()
+            }
+
+        val grunnlag = hentGrunnlag(manuell.id)
+        assertThat(grunnlag.godkjente.map { it.land }).containsExactly("SWE")
+        val endret = grunnlag.underkjente.single()
+        assertThat(endret.periode.tom).isEqualTo(LocalDate.of(2026, 1, 7))
+        assertThat(endret.vurdertIBehandling).isEqualTo(manuell.id)
+        assertThat(hentGrunnlag(første.id).godkjente.single().periode.tom).isEqualTo(LocalDate.of(2026, 1, 10))
+    }
+
     private fun løsning(
         godkjente: List<UtenlandsoppholdDto> = emptyList(),
         underkjente: List<UtenlandsoppholdDto> = emptyList(),
+        slettede: List<LocalDate> = emptyList(),
         utfall: SøknadUtenlandsoppholdUtfall = GODKJENT,
     ) = SøknadUtenlandsoppholdLøsning(
         nyeGodkjente = godkjente,
         nyeUnderkjente = underkjente,
+        slettede = slettede,
         utfall = utfall,
         begrunnelse = "Vurdert",
     )
