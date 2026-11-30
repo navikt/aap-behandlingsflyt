@@ -3,6 +3,7 @@ package no.nav.aap.utenlandsopphold
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -24,8 +25,20 @@ enum class SøknadUtenlandsoppholdUtfall {
     GODKJENT,
     UNDERKJENT,
 
-    /** Det eneste utfallet der både godkjente og underkjente opphold kan fylles ut. */
+    /** Det eneste utfallet der søknaden har både godkjente og underkjente opphold. */
     DELVIS_GODKJENT,
+
+    /**
+     * Behandlingen retter vedtatte opphold. Krever minst én sletting. Nye opphold kan stå i begge listene.
+     * Backend kan ikke skille en endring fra et nytt opphold, så saksbehandler er ansvarlig for at utfallet er riktig.
+     */
+    ENDRET,
+
+    /**
+     * Behandlingen endrer ingenting og sender ikke brev. Lagres ikke i grunnlaget. Begrunnelsen står bare på
+     * avklaringsbehovet.
+     */
+    INGEN_ENDRING,
 }
 
 data class SøknadUtenlandsoppholdBegrunnelse(
@@ -38,7 +51,7 @@ data class SøknadUtenlandsoppholdBegrunnelse(
 
 /**
  * Alle vurderte opphold på saken. Vedtatte opphold og begrunnelser følger med fra forrige behandling;
- * nye legges til med `vurdertIBehandling` lik denne behandlingen.
+ * nye legges til med `vurdertIBehandling` lik denne behandlingen. Slettede vedtatte opphold er fjernet.
  */
 data class SøknadUtenlandsoppholdGrunnlag(
     val godkjente: List<Opphold>,
@@ -52,25 +65,33 @@ data class SøknadUtenlandsoppholdGrunnlag(
 
     companion object {
         /**
-         * Bygger grunnlaget for denne behandlingen fra forrige behandlings grunnlag og de nye vurderingene.
-         * Alt som er vurdert tidligere i denne behandlingen, erstattes.
+         * Bygger grunnlaget for denne behandlingen fra forrige behandlings grunnlag og innsendingen:
+         * vedtatte opphold minus slettede, pluss nye. Vedtatte opphold som ikke slettes, beholder
+         * `vurdertAv`. Alt som er vurdert tidligere i denne behandlingen, erstattes.
          */
         fun medNyVurdering(
             vedtatt: SøknadUtenlandsoppholdGrunnlag?,
-            nye: NyeOpphold,
+            innsending: Innsending,
             utfall: SøknadUtenlandsoppholdUtfall,
             begrunnelse: String,
             vurdertAv: Bruker,
             vurdertTidspunkt: LocalDateTime,
             behandlingId: BehandlingId,
         ): SøknadUtenlandsoppholdGrunnlag {
+            require(utfall != SøknadUtenlandsoppholdUtfall.INGEN_ENDRING) {
+                "Ingen endring skal ikke lagres i grunnlaget"
+            }
+            val slettede = innsending.slettede.toSet()
+            fun List<Opphold>.utenSlettede() = filterNot { it.periode.fom in slettede }
             fun List<NyttOpphold>.tilOpphold() = map {
                 Opphold(it.land, it.periode, vurdertAv, vurdertTidspunkt, behandlingId)
             }
 
             return SøknadUtenlandsoppholdGrunnlag(
-                godkjente = (vedtatt?.godkjente.orEmpty() + nye.godkjente.tilOpphold()).sortedBy { it.periode.fom },
-                underkjente = (vedtatt?.underkjente.orEmpty() + nye.underkjente.tilOpphold()).sortedBy { it.periode.fom },
+                godkjente = (vedtatt?.godkjente.orEmpty().utenSlettede() + innsending.nye.godkjente.tilOpphold())
+                    .sortedBy { it.periode.fom },
+                underkjente = (vedtatt?.underkjente.orEmpty().utenSlettede() + innsending.nye.underkjente.tilOpphold())
+                    .sortedBy { it.periode.fom },
                 begrunnelser = vedtatt?.begrunnelser.orEmpty() + SøknadUtenlandsoppholdBegrunnelse(
                     utfall = utfall,
                     begrunnelse = begrunnelse,
@@ -85,4 +106,23 @@ data class SøknadUtenlandsoppholdGrunnlag(
 
 data class NyttOpphold(val land: String, val periode: Periode)
 
-data class NyeOpphold(val godkjente: List<NyttOpphold>, val underkjente: List<NyttOpphold>)
+data class NyeOpphold(val godkjente: List<NyttOpphold>, val underkjente: List<NyttOpphold>) {
+    fun alle(): List<NyttOpphold> = godkjente + underkjente
+    fun erTom(): Boolean = godkjente.isEmpty() && underkjente.isEmpty()
+
+    companion object {
+        val INGEN = NyeOpphold(emptyList(), emptyList())
+    }
+}
+
+/**
+ * Det veileder sender inn i én behandling.
+ *
+ * @param nye opphold fra søknaden og erstatninger for slettede opphold. Utfallet bestemmer hvilke lister som kan
+ *   fylles ut.
+ * @param slettede `fom` på vedtatte opphold som fjernes. Vedtatte opphold overlapper ikke, så `fom` er unik.
+ */
+data class Innsending(
+    val nye: NyeOpphold,
+    val slettede: List<LocalDate> = emptyList(),
+)

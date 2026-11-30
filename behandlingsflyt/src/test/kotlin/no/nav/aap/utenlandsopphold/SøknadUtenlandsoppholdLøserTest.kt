@@ -1,13 +1,20 @@
 package no.nav.aap.utenlandsopphold
 
+import java.time.LocalDate
+import kotlin.random.Random
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKontekst
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.SøknadUtenlandsoppholdLøser
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SøknadUtenlandsoppholdLøsning
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.UtenlandsoppholdDto
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovMedPeriode
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekst
+import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadUtenlandsoppholdRepository
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.type.Periode
@@ -15,15 +22,13 @@ import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import java.time.LocalDate
-import kotlin.random.Random
 
 class SøknadUtenlandsoppholdLøserTest {
     private val repository = InMemorySøknadUtenlandsoppholdRepository
-    private val løser = SøknadUtenlandsoppholdLøser(repository)
+    private val løser = SøknadUtenlandsoppholdLøser(repository, InMemoryBehandlingRepository)
     private val sakId = SakId(Random.nextLong())
-    private val behandling1 = BehandlingId(Random.nextLong())
-    private val behandling2 = BehandlingId(Random.nextLong())
+    private val behandling1 = opprettBehandling(null, ÅrsakTilOpprettelse.SØKNAD_UTENLANDSOPPHOLD)
+    private val behandling2 = opprettBehandling(behandling1, ÅrsakTilOpprettelse.MANUELL_OPPRETTELSE)
 
     @Test
     fun `første vurdering lagrer opphold og begrunnelse med saksbehandler og behandling`() {
@@ -93,11 +98,79 @@ class SøknadUtenlandsoppholdLøserTest {
     }
 
     @Test
-    fun `tom vurdering med begrunnelse markerer behandlingen som vurdert`() {
-        løs(behandling1, null, "Z1")
+    fun `ingen endring tilbakestiller grunnlaget til forrige behandling uten å vurdere det i behandlingen`() {
+        løs(behandling1, null, "Z1", godkjente = listOf(opphold("SWE", 1, 10)))
+        val vedtatt = repository.hentHvisEksisterer(behandling1)!!
+        repository.kopier(behandling1, behandling2)
+        løs(behandling2, behandling1, "Z2", godkjente = listOf(opphold("DNK", 20, 25)))
 
-        assertThat(repository.hentHvisEksisterer(behandling1)!!.erVurdertI(behandling1)).isTrue
+        val resultat = løs(behandling2, behandling1, "Z2", utfall = SøknadUtenlandsoppholdUtfall.INGEN_ENDRING)
+
+        val grunnlag = repository.hentHvisEksisterer(behandling2)!!
+        assertThat(grunnlag).isEqualTo(vedtatt)
+        assertThat(grunnlag.erVurdertI(behandling2)).isFalse
+        assertThat(resultat.begrunnelse).isEqualTo("begrunnelse Z2")
     }
+
+    @Test
+    fun `endring sletter vedtatt opphold, legger til ny versjon og beholder uendrede vedtatte opphold`() {
+        løs(behandling1, null, "Z1", godkjente = listOf(opphold("SWE", 1, 10), opphold("DNK", 20, 25)))
+        val uendret = repository.hentHvisEksisterer(behandling1)!!.godkjente.first()
+        repository.kopier(behandling1, behandling2)
+
+        løs(
+            behandling2,
+            behandling1,
+            "Z2",
+            underkjente = listOf(opphold("DNK", 21, 26)),
+            slettede = listOf(dato(20)),
+            utfall = SøknadUtenlandsoppholdUtfall.ENDRET,
+        )
+
+        val grunnlag = repository.hentHvisEksisterer(behandling2)!!
+        assertThat(grunnlag.godkjente).containsExactly(uendret)
+        val endret = grunnlag.underkjente.single()
+        assertThat(endret.periode).isEqualTo(periode(21, 26))
+        assertThat(endret.vurdertAv).isEqualTo(Bruker("Z2"))
+        assertThat(endret.vurdertIBehandling).isEqualTo(behandling2)
+        assertThat(grunnlag.begrunnelser.last().utfall).isEqualTo(SøknadUtenlandsoppholdUtfall.ENDRET)
+    }
+
+    @Test
+    fun `ny innsending i samme behandling kan angre en sletting`() {
+        løs(behandling1, null, "Z1", godkjente = listOf(opphold("SWE", 1, 10)))
+        val vedtatt = repository.hentHvisEksisterer(behandling1)!!
+        repository.kopier(behandling1, behandling2)
+        løs(behandling2, behandling1, "Z2", slettede = listOf(dato(1)), utfall = SøknadUtenlandsoppholdUtfall.ENDRET)
+        assertThat(repository.hentHvisEksisterer(behandling2)!!.godkjente).isEmpty()
+
+        løs(behandling2, behandling1, "Z2", godkjente = listOf(opphold("ESP", 15, 20)))
+
+        assertThat(repository.hentHvisEksisterer(behandling2)!!.godkjente.first()).isEqualTo(vedtatt.godkjente.single())
+    }
+
+    @Test
+    fun `endring avvises i behandling opprettet fra søknad`() {
+        løs(behandling1, null, "Z1", godkjente = listOf(opphold("SWE", 1, 10)))
+        val søknad = opprettBehandling(behandling1, ÅrsakTilOpprettelse.SØKNAD_UTENLANDSOPPHOLD)
+        repository.kopier(behandling1, søknad)
+
+        assertThrows<UgyldigForespørselException> {
+            løs(søknad, behandling1, "Z2", slettede = listOf(dato(1)), utfall = SøknadUtenlandsoppholdUtfall.ENDRET)
+        }
+        assertThat(repository.hentHvisEksisterer(søknad)!!.erVurdertI(søknad)).isFalse
+    }
+
+    private fun opprettBehandling(forrige: BehandlingId?, årsak: ÅrsakTilOpprettelse) =
+        InMemoryBehandlingRepository.opprettBehandling(
+            sakId,
+            TypeBehandling.Utenlandsopphold,
+            forrige,
+            VurderingsbehovOgÅrsak(
+                vurderingsbehov = listOf(VurderingsbehovMedPeriode(Vurderingsbehov.SØKNAD_UTENLANDSOPPHOLD)),
+                årsak = årsak,
+            ),
+        ).id
 
     private fun løs(
         behandlingId: BehandlingId,
@@ -105,6 +178,7 @@ class SøknadUtenlandsoppholdLøserTest {
         saksbehandler: String,
         godkjente: List<UtenlandsoppholdDto> = emptyList(),
         underkjente: List<UtenlandsoppholdDto> = emptyList(),
+        slettede: List<LocalDate> = emptyList(),
         utfall: SøknadUtenlandsoppholdUtfall = when {
             godkjente.isNotEmpty() && underkjente.isNotEmpty() -> SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT
             underkjente.isNotEmpty() -> SøknadUtenlandsoppholdUtfall.UNDERKJENT
@@ -118,6 +192,7 @@ class SøknadUtenlandsoppholdLøserTest {
         SøknadUtenlandsoppholdLøsning(
             nyeGodkjente = godkjente,
             nyeUnderkjente = underkjente,
+            slettede = slettede,
             utfall = utfall,
             begrunnelse = "begrunnelse $saksbehandler",
         )

@@ -53,15 +53,17 @@ class VurderSøknadUtenlandsoppholdStegTest {
     }
 
     @Test
-    fun `lukket behov uten vurdering i behandlingen åpnes igjen`() {
-        val (_, _, behandling) = opprettInMemorySakOgRevurdering()
+    fun `løst behov uten vurdering i grunnlaget forblir lukket, slik at ingen endring kan fullføres`() {
+        val (_, forrige, behandling) = opprettInMemorySakOgRevurdering()
+        repository.lagre(forrige.id, vurdertI(forrige.id, "SWE"))
+        repository.kopier(forrige.id, behandling.id)
         val kontekst = flytKontekstMedPerioder { this.behandling = behandling }
         steg.utfør(kontekst)
         løsBehov(behandling)
 
         steg.utfør(kontekst)
 
-        assertThat(hentBehov(behandling)!!.erÅpent()).isTrue
+        assertThat(hentBehov(behandling)!!.erÅpent()).isFalse
     }
 
     private fun vurdertI(behandlingId: BehandlingId, land: String) = SøknadUtenlandsoppholdGrunnlag(

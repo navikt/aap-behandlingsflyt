@@ -12,20 +12,25 @@ import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.lookup.repository.RepositoryProvider
+import no.nav.aap.utenlandsopphold.Innsending
 import no.nav.aap.utenlandsopphold.NyeOpphold
 import no.nav.aap.utenlandsopphold.NyttOpphold
 import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall
 import java.time.LocalDate
 
 /**
- * Nye opphold som er vurdert i denne behandlingen. Vedtatte opphold sendes ikke med og kan ikke endres.
- * Utfallet og begrunnelsen gjelder hele vurderingen i behandlingen.
+ * Det som er nytt eller slettet i denne behandlingen. Vedtatte opphold som ikke endres, sendes ikke med.
+ * Et vedtatt opphold endres ved å slette det og sende den nye versjonen blant de nye.
+ * Utfallet styrer hvilke lister av nye opphold som kan fylles ut. Begrunnelsen gjelder hele vurderingen.
+ *
+ * @param slettede `fom` på vedtatte opphold som fjernes
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonTypeName(value = VURDER_SØKNAD_UTENLANDSOPPHOLD_KODE)
 class SøknadUtenlandsoppholdLøsning(
     @param:JsonProperty("nyeGodkjente", required = true) val nyeGodkjente: List<UtenlandsoppholdDto>,
     @param:JsonProperty("nyeUnderkjente", required = true) val nyeUnderkjente: List<UtenlandsoppholdDto>,
+    @param:JsonProperty("slettede") val slettede: List<LocalDate> = emptyList(),
     @param:JsonProperty("utfall", required = true) val utfall: SøknadUtenlandsoppholdUtfall,
     @param:JsonProperty("begrunnelse", required = true) val begrunnelse: String,
     @param:JsonProperty(
@@ -42,9 +47,12 @@ class SøknadUtenlandsoppholdLøsning(
         return SøknadUtenlandsoppholdLøser(repositoryProvider).løs(kontekst, this)
     }
 
-    fun nyeOpphold(): NyeOpphold = NyeOpphold(
-        godkjente = nyeGodkjente.map { it.tilNyttOpphold() },
-        underkjente = nyeUnderkjente.map { it.tilNyttOpphold() },
+    fun innsending(): Innsending = Innsending(
+        nye = NyeOpphold(
+            godkjente = nyeGodkjente.map { it.tilNyttOpphold() },
+            underkjente = nyeUnderkjente.map { it.tilNyttOpphold() },
+        ),
+        slettede = slettede,
     )
 }
 

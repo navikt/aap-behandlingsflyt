@@ -5,7 +5,9 @@ import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT
+import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.ENDRET
 import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.GODKJENT
+import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.INGEN_ENDRING
 import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.UNDERKJENT
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -48,16 +50,36 @@ class SøknadUtenlandsoppholdValideringTest {
     }
 
     @Test
-    fun `tom vurdering med begrunnelse er gyldig`() {
-        assertDoesNotThrow {
-            valider(NyeOpphold(emptyList(), emptyList()), GODKJENT, "Ingen opphold", null)
+    fun `godkjenning og underkjenning uten opphold avvises`() {
+        assertThrows<UgyldigForespørselException> {
+            valider(NyeOpphold.INGEN, GODKJENT, "b", null)
+        }
+        assertThrows<UgyldigForespørselException> {
+            valider(NyeOpphold.INGEN, UNDERKJENT, "b", null)
+        }
+    }
+
+    @Test
+    fun `ingen endring er gyldig bare uten nye og slettede opphold`() {
+        val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("SWE", 1, 10)))
+        assertDoesNotThrow { valider(NyeOpphold.INGEN, INGEN_ENDRING, "Ingen endring", vedtatt) }
+        assertThrows<UgyldigForespørselException> {
+            valider(nye(godkjente = listOf(NyttOpphold("DNK", periode(20, 25)))), INGEN_ENDRING, "b", vedtatt)
+        }
+        assertThrows<UgyldigForespørselException> {
+            valider(
+                Innsending(NyeOpphold.INGEN, slettede = listOf(dato(1))),
+                INGEN_ENDRING,
+                "b",
+                vedtatt,
+            )
         }
     }
 
     @Test
     fun `blank begrunnelse avvises`() {
         assertThrows<UgyldigForespørselException> {
-            valider(NyeOpphold(emptyList(), emptyList()), GODKJENT, "  ", null)
+            valider(NyeOpphold.INGEN, INGEN_ENDRING, "  ", null)
         }
     }
 
@@ -115,9 +137,15 @@ class SøknadUtenlandsoppholdValideringTest {
         )
 
         val feil = assertThrows<UgyldigForespørselException> {
-            valider(nye(godkjente = listOf(NyttOpphold("SWE", periode(15, 20)))), GODKJENT, "b", vedtatt)
+            valider(
+                nye(godkjente = listOf(NyttOpphold("SWE", periode(15, 20)))),
+                GODKJENT,
+                "b",
+                vedtatt,
+                kanEndreVedtatte = false,
+            )
         }
-        assertThat(feil.message).contains("Vedtatte opphold kan ikke endres")
+        assertThat(feil.message).endsWith("Vedtatte opphold må endres i en egen, manuelt opprettet behandling.")
 
         assertDoesNotThrow {
             valider(nye(godkjente = listOf(NyttOpphold("SWE", periode(16, 20)))), GODKJENT, "b", vedtatt)
@@ -161,12 +189,146 @@ class SøknadUtenlandsoppholdValideringTest {
         }
     }
 
+    @Test
+    fun `endring av vedtatt opphold kan overlappe det slettede oppholdet`() {
+        val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
+
+        assertDoesNotThrow {
+            valider(
+                Innsending(
+                    nye = nye(godkjente = listOf(NyttOpphold("DNK", periode(6, 16)))),
+                    slettede = listOf(dato(5)),
+                ),
+                ENDRET,
+                "b",
+                vedtatt,
+            )
+        }
+    }
+
+    @Test
+    fun `vedtatte opphold kan bare slettes ved endring`() {
+        val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
+
+        listOf(GODKJENT, UNDERKJENT, DELVIS_GODKJENT).forEach { utfall ->
+            val feil = assertThrows<UgyldigForespørselException> {
+                valider(
+                    Innsending(
+                        nye = nye(
+                            godkjente = listOf(NyttOpphold("SWE", periode(5, 10))),
+                            underkjente = listOf(NyttOpphold("SWE", periode(11, 15))),
+                        ),
+                        slettede = listOf(dato(5)),
+                    ),
+                    utfall,
+                    "b",
+                    vedtatt,
+                )
+            }
+            assertThat(feil.message).isEqualTo("Vedtatte opphold kan bare slettes ved endring.")
+        }
+    }
+
+    @Test
+    fun `endring avvises når behandlingen ikke er manuelt opprettet`() {
+        val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
+
+        val feil = assertThrows<UgyldigForespørselException> {
+            valider(
+                Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5))),
+                ENDRET,
+                "b",
+                vedtatt,
+                kanEndreVedtatte = false,
+            )
+        }
+        assertThat(feil.message).contains("manuelt opprettet")
+    }
+
+    @Test
+    fun `vedtatt opphold som ikke er slettet kan fortsatt ikke overlappes`() {
+        val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15), vedtattOpphold("SWE", 20, 25)))
+
+        assertThrows<UgyldigForespørselException> {
+            valider(
+                Innsending(
+                    nye = nye(godkjente = listOf(NyttOpphold("DNK", periode(5, 20)))),
+                    slettede = listOf(dato(5)),
+                ),
+                ENDRET,
+                "b",
+                vedtatt,
+            )
+        }
+    }
+
+    @Test
+    fun `slettet opphold må finnes blant de vedtatte og kan bare slettes én gang`() {
+        val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
+
+        assertThrows<UgyldigForespørselException> {
+            valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(6))), ENDRET, "b", vedtatt)
+        }
+        assertThrows<UgyldigForespørselException> {
+            valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5), dato(5))), ENDRET, "b", vedtatt)
+        }
+        assertThrows<UgyldigForespørselException> {
+            valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", null)
+        }
+    }
+
+    @Test
+    fun `endret utfall krever sletting og tillater nye opphold i begge listene`() {
+        val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
+
+        assertThrows<UgyldigForespørselException> {
+            valider(Innsending(NyeOpphold.INGEN), ENDRET, "b", vedtatt)
+        }
+        assertThrows<UgyldigForespørselException> {
+            valider(nye(underkjente = listOf(NyttOpphold("SWE", periode(20, 25)))), ENDRET, "b", vedtatt)
+        }
+        assertDoesNotThrow {
+            valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", vedtatt)
+        }
+        assertDoesNotThrow {
+            valider(
+                Innsending(
+                    nye(
+                        godkjente = listOf(NyttOpphold("SWE", periode(20, 25))),
+                        underkjente = listOf(NyttOpphold("ESP", periode(5, 10))),
+                    ),
+                    slettede = listOf(dato(5)),
+                ),
+                ENDRET,
+                "b",
+                vedtatt,
+            )
+        }
+    }
+
     private fun valider(
         nye: NyeOpphold,
         utfall: SøknadUtenlandsoppholdUtfall,
         begrunnelse: String,
         vedtatt: SøknadUtenlandsoppholdGrunnlag?,
-    ) = SøknadUtenlandsoppholdValidering.valider(nye, utfall, begrunnelse, vedtatt)
+        kanEndreVedtatte: Boolean = true,
+    ) = valider(Innsending(nye), utfall, begrunnelse, vedtatt, kanEndreVedtatte)
+
+    private fun valider(
+        innsending: Innsending,
+        utfall: SøknadUtenlandsoppholdUtfall,
+        begrunnelse: String,
+        vedtatt: SøknadUtenlandsoppholdGrunnlag?,
+        kanEndreVedtatte: Boolean = true,
+    ) = SøknadUtenlandsoppholdValidering.valider(innsending, utfall, begrunnelse, vedtatt, kanEndreVedtatte)
+
+    private fun vedtatt(godkjente: List<Opphold> = emptyList(), underkjente: List<Opphold> = emptyList()) =
+        SøknadUtenlandsoppholdGrunnlag(godkjente, underkjente, emptyList())
+
+    private fun vedtattOpphold(land: String, fraDag: Int, tilDag: Int) =
+        Opphold(land, periode(fraDag, tilDag), Bruker("Z1"), LocalDateTime.now(), BehandlingId(1))
+
+    private fun dato(dag: Int) = LocalDate.of(2026, 1, dag)
 
     private fun nye(godkjente: List<NyttOpphold> = emptyList(), underkjente: List<NyttOpphold> = emptyList()) =
         NyeOpphold(godkjente, underkjente)
