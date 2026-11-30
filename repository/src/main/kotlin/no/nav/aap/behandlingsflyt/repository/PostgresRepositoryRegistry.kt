@@ -10,6 +10,7 @@ import no.nav.aap.behandlingsflyt.repository.behandling.BehandlingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.brev.bestilling.BrevbestillingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.mellomlagring.MellomlagretVurderingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.oppfølgingsbehandling.OppfølgingsBehandlingRepositoryImpl
+import no.nav.aap.behandlingsflyt.repository.behandling.simulering.SimuleringRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.tilbakekrevingsbehandling.TilbakekrevingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.tilkjentytelse.Reduksjon11_9RepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.tilkjentytelse.TilkjentYtelseRepositoryImpl
@@ -160,6 +161,7 @@ val postgresRepositoryRegistry = RepositoryRegistry()
     .register<MedlemskapUnntakForutgåendeRepositoryImpl>()
     .register<TjenestepensjonRefusjonskravVurderingRepositoryImpl>()
     .register<BehandlingRepositoryImpl>()
+    .register<SimuleringRepositoryImpl>()
     .register<KlagebehandlingKontorRepositoryImpl>()
     .register<KlagebehandlingNayRepositoryImpl>()
     .register<TrekkKlageRepositoryImpl>()
