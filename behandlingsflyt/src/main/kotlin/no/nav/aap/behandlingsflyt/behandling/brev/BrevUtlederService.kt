@@ -187,10 +187,10 @@ class BrevUtlederService(
 
         return when (behandling.typeBehandling()) {
             TypeBehandling.Førstegangsbehandling ->
-                utledBrevbehovForFørstegangsbehandling(behandling)
+                utledBrevbehovForFørstegangsbehandling(behandling, rettighetsperiode)
 
             TypeBehandling.Revurdering ->
-                utledBrevbehovForRevurdering(behandling)
+                utledBrevbehovForRevurdering(behandling, rettighetsperiode)
 
             TypeBehandling.Klage ->
                 utledBrevbehovForKlage(behandlingId)
@@ -210,7 +210,7 @@ class BrevUtlederService(
         }
     }
 
-    private fun utledBrevbehovForFørstegangsbehandling(behandling: Behandling): BrevBehov? {
+    private fun utledBrevbehovForFørstegangsbehandling(behandling: Behandling, rettighetsperiode: Periode): BrevBehov? {
         if (harNyArbeidsopptrapping(behandling)) {
             return VedtakArbeidsopptrapping11_23SjetteLedd
         }
@@ -246,7 +246,7 @@ class BrevUtlederService(
                 }
             }
 
-    private fun utledBrevbehovForRevurdering(behandling: Behandling): BrevBehov? {
+    private fun utledBrevbehovForRevurdering(behandling: Behandling, rettighetsperiode: Periode): BrevBehov? {
         val resultat = resultatUtleder.utledRevurderingResultat(behandling.id)
         if (resultat == Resultat.AVBRUTT) {
             return null
