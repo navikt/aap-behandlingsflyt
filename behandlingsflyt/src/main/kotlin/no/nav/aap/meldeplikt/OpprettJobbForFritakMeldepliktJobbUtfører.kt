@@ -23,7 +23,7 @@ class OpprettJobbForFritakMeldepliktJobbUtfører(
     private val log = LoggerFactory.getLogger(javaClass)
 
     override fun utfør(input: JobbInput) {
-        if (ingenHelligdagsunntakPåEkstrakjøredager()) return
+        if (erIngenHelligdagsunntakPåEkstrakjøredager()) return
 
         val saker = sakRepository.finnSakerMedFritakMeldeplikt()
 
@@ -33,7 +33,7 @@ class OpprettJobbForFritakMeldepliktJobbUtfører(
         }
     }
 
-    private fun ingenHelligdagsunntakPåEkstrakjøredager(): Boolean {
+    private fun erIngenHelligdagsunntakPåEkstrakjøredager(): Boolean {
         // Skal kun kjøre ekstra dersom det er et helligdagstilfelle
         val idag = LocalDate.now(clock)
         val helligdagsUnntak = erHelligdagsUnntak(idag)
