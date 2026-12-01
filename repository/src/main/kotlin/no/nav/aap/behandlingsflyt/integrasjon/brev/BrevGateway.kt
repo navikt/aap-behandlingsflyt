@@ -12,6 +12,7 @@ import no.nav.aap.behandlingsflyt.behandling.brev.Vedtak11_18OpphørDelvisUfør
 import no.nav.aap.behandlingsflyt.behandling.brev.Vedtak11_18OpphørFullUfør
 import no.nav.aap.behandlingsflyt.behandling.brev.VedtakEndringDødsfall
 import no.nav.aap.behandlingsflyt.behandling.brev.VurderesForUføretrygd
+import no.nav.aap.behandlingsflyt.behandling.brev.VurderesForUføretrygdV2
 import no.nav.aap.behandlingsflyt.behandling.brev.YrkesskadeBeregningBrev
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingGateway
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingReferanse
@@ -19,6 +20,7 @@ import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.HåndterConflictRes
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Avslagsårsak
 import no.nav.aap.barnetillegg.VurderingAvForeldreAnsvar
+import no.nav.aap.behandlingsflyt.behandling.brev.KlageOpprettholdelse
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ÅrsakBeregningstidspunkt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ÅrsakYtterligereNedsatt
 import no.nav.aap.meldeplikt.MeldepliktGrunnlag
@@ -386,6 +388,9 @@ class BrevGateway : BrevbestillingGateway {
         TypeBrev.KLAGE_TRUKKET -> Brevtype.KLAGE_TRUKKET
         TypeBrev.FORHÅNDSVARSEL_KLAGE_FORMKRAV -> Brevtype.FORHÅNDSVARSEL_KLAGE_FORMKRAV
         TypeBrev.FORVALTNINGSMELDING -> Brevtype.FORVALTNINGSMELDING
+        // TODO: Bytt til egen Brevtype når den finnes i aap-brev sin kontrakt. Inntil da får kant i kant-saker
+        //  samme brev som før, så ingen sak blir stående om toggelen er på.
+        TypeBrev.FORVALTNINGSMELDING_KANT_I_KANT -> Brevtype.FORVALTNINGSMELDING_KANT_I_KANT
         TypeBrev.VEDTAK_11_17 -> Brevtype.VEDTAK_11_17
         TypeBrev.VEDTAK_11_18 -> Brevtype.VEDTAK_11_18
         TypeBrev.VEDTAK_11_7 -> Brevtype.VEDTAK_11_7
@@ -434,6 +439,34 @@ class BrevGateway : BrevbestillingGateway {
                 }
             }
 
+            is VurderesForUføretrygdV2 -> {
+                buildSet {
+                    brevBehov.ordinærAAP?.let { ordinær ->
+                        add(Faktagrunnlag.AapFomDato(ordinær.virkningstidspunkt))
+                        add(Faktagrunnlag.SisteDagMedYtelse(ordinær.sisteDagMedYtelse))
+                        ordinær.tilkjentYtelse?.let { add(tilkjentYtelseTilFaktagrunnlag(it)) }
+                        ordinær.grunnlagBeregning?.let { grunnlag ->
+                            add(grunnlagBeregningTilFaktagrunnlag(grunnlag))
+                            aarsakTidspunktVurderingTilFaktagrunnlag(grunnlag)?.let { add(it) }
+                        }
+                        ordinær.sykdomsvurdering?.let { add(Faktagrunnlag.Sykdomsvurdering(it)) }
+                        ordinær.foreldreansvarVurderinger?.let { add(foreldreansvarVurderingerTilFaktaGrunnlag(it)) }
+                        ordinær.forholdTilAndreYtelser?.let { add(forholdTilAndreYtelserTilFaktagrunnlag(it)) }
+                        ordinær.yrkesskadeBeregning?.let { add(yrkesskadeBeregningTilFaktagrunnlag(it)) }
+                        ordinær.yrkesSkadeISøknadIkkeIRegister?.let {
+                            add(
+                                Faktagrunnlag.YrkesskadeISøknadIkkeIRegister(
+                                    it
+                                )
+                            )
+                        }
+                        ordinær.meldepliktGrunnlag?.let { add(fritakmeldepliktTilFaktagrunnlag(it)) }
+                    }
+                    brevBehov.uføreVurdering.sisteDagMedYtelse.let { add(Faktagrunnlag.SisteDagMedYtelse(it)) }
+                    brevBehov.uføreVurdering.kravdatoUføretrygd.let { add(Faktagrunnlag.KravdatoUføretrygd(it)) }
+                }
+            }
+
             is Arbeidssøker -> {
                 buildSet {
                     add(Faktagrunnlag.DatoAvklartForJobbsøk(brevBehov.datoAvklartForJobbsøk))
@@ -474,6 +507,7 @@ class BrevGateway : BrevbestillingGateway {
                     add(
                         Faktagrunnlag.SisteDagMedYtelse(brevBehov.sisteDagMedYtelse)
                     )
+                    brevBehov.tilkjentYtelse?.let { add(tilkjentYtelseTilFaktagrunnlag(it)) }
                 }
             }
 
@@ -495,6 +529,15 @@ class BrevGateway : BrevbestillingGateway {
 
             is VedtakEndringDødsfall ->
                 setOf(Faktagrunnlag.Dødsfall(brevBehov.dødsdato, brevBehov.navn))
+
+            is KlageOpprettholdelse -> setOf(
+                Faktagrunnlag.Klage(
+                    påklagetVedtaksdato = brevBehov.påklagetVedtaksdato,
+                    klagedato = brevBehov.klagedato,
+                    nayVurdering = brevBehov.begrunnelseNay,
+                    navKontorVurdering = brevBehov.begrunnelseNavKontor
+                )
+            )
 
             else -> emptySet()
         }

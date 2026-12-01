@@ -111,7 +111,6 @@ class FormkravStegTest {
                 AvklaringsbehovValidering(inMemoryRepositoryProvider, gatewayProvider)
                 
             ),
-            unleashGateway = gatewayProvider.provide()
         )
 
         steg.utfør(kontekst)
@@ -173,7 +172,6 @@ class FormkravStegTest {
                 AlleAvskruddUnleash,
                 AvklaringsbehovValidering(inMemoryRepositoryProvider, gatewayProvider)
             ),
-            unleashGateway = gatewayProvider.provide()
         )
 
 
@@ -197,7 +195,7 @@ class FormkravStegTest {
 
     @Test
     fun `FormkravSteg-utfører skal gi avklaringsbehov FULLFØRT om fristen ikke er overholdt, selv om man ikke har oppfylt formkravene`() {
-        every { behandlingRepositoryMock.hent(any<BehandlingId>()) } returns tomBehandling(BehandlingId(1L))
+        every { behandlingRepositoryMock.hentReferanse(any()) } returns tomBehandling(BehandlingId(1L)).referanse
         every { formkravRepositoryMock.lagreVarsel(any(), any()) } returns Unit
 
         val kontekst = flytKontekstMedPerioder {
@@ -237,7 +235,6 @@ class FormkravStegTest {
                 AlleAvskruddUnleash,
                 AvklaringsbehovValidering(inMemoryRepositoryProvider, gatewayProvider)
             ),
-            unleashGateway = gatewayProvider.provide()
         )
 
         every { formkravRepositoryMock.hentHvisEksisterer(any()) } returns FormkravGrunnlag(
@@ -263,7 +260,7 @@ class FormkravStegTest {
 
     @Test
     fun `FormkravSteg-utfører skal gi avklaringsbehov SKRIV_FORHÅNDSVARSEL_KLAGE_FORMKRAV_BREV og bestille brev om man har lagret en vurdering med ikke-oppfylte formkrav`() {
-        every { behandlingRepositoryMock.hent(any<BehandlingId>()) } returns tomBehandling(BehandlingId(1L))
+        every { behandlingRepositoryMock.hentReferanse(any()) } returns tomBehandling(BehandlingId(1L)).referanse
         every { brevbestillingServiceMock.bestill(any(), any(), any(), any()) } returns UUID.randomUUID()
         every { formkravRepositoryMock.lagreVarsel(any(), any()) } returns Unit
 
@@ -304,7 +301,6 @@ class FormkravStegTest {
                 AlleAvskruddUnleash,
                 AvklaringsbehovValidering(inMemoryRepositoryProvider, gatewayProvider)
             ),
-            unleashGateway = gatewayProvider.provide()
         )
 
         every { formkravRepositoryMock.hentHvisEksisterer(any()) } returns FormkravGrunnlag(
@@ -413,7 +409,6 @@ class FormkravStegTest {
                 AlleAvskruddUnleash,
                 AvklaringsbehovValidering(inMemoryRepositoryProvider, gatewayProvider)
             ),
-            unleashGateway = gatewayProvider.provide()
         )
 
         steg.utfør(kontekst)
@@ -463,7 +458,6 @@ class FormkravStegTest {
                 AlleAvskruddUnleash,
                 AvklaringsbehovValidering(inMemoryRepositoryProvider, gatewayProvider)
             ),
-            unleashGateway = gatewayProvider.provide()
         )
 
         every { formkravRepositoryMock.hentHvisEksisterer(any()) } returns FormkravGrunnlag(
@@ -539,7 +533,6 @@ class FormkravStegTest {
                 AlleAvskruddUnleash,
                 AvklaringsbehovValidering(inMemoryRepositoryProvider, gatewayProvider)
             ),
-            unleashGateway = gatewayProvider.provide()
         )
 
         every { formkravRepositoryMock.hentHvisEksisterer(any()) } returns FormkravGrunnlag(

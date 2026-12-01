@@ -1,7 +1,6 @@
 package no.nav.aap.behandlingsflyt.sakogbehandling.sak
 
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
-import no.nav.aap.behandlingsflyt.kontrakt.sak.Status
 import no.nav.aap.behandlingsflyt.utils.FarligMutering
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.lookup.repository.Repository
@@ -21,14 +20,14 @@ interface SakRepository : Repository {
 
     fun hent(saksnummer: Saksnummer): Sak
 
+    fun hentSaksnummer(sakId: SakId): Saksnummer
+
     fun hentHvisFinnes(saksnummer: Saksnummer): Sak?
 
     fun finnPersonId(sakId: SakId): PersonId
 
     @FarligMutering
     fun oppdaterRettighetsperiode(sak: Sak, periode: Periode)
-
-    fun oppdaterSakStatus(sakId: SakId, status: Status)
 
     fun finnSakerMedFritakMeldeplikt(): List<SakId>
 

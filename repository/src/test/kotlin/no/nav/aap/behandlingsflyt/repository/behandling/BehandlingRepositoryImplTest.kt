@@ -9,7 +9,6 @@ import no.nav.aap.behandlingsflyt.help.finnEllerOpprettBehandling
 import no.nav.aap.behandlingsflyt.help.opprettRevurdering
 import no.nav.aap.behandlingsflyt.help.opprettSak
 import no.nav.aap.behandlingsflyt.help.sak
-import no.nav.aap.behandlingsflyt.help.tomtTilkjentYtelseGrunnlag
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
@@ -78,11 +77,13 @@ import no.nav.aap.meldeplikt.MeldepliktRepositoryImpl
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
+@Tag("db")
 internal class BehandlingRepositoryImplTest {
     companion object {
         private lateinit var dataSource: TestDataSource
@@ -96,6 +97,19 @@ internal class BehandlingRepositoryImplTest {
         @AfterAll
         @JvmStatic
         fun tearDown() = dataSource.close()
+    }
+
+    @Test
+    fun `Kan hente referanse med behandlingId`() {
+        val behandling = dataSource.transaction { connection ->
+            finnEllerOpprettBehandling(connection, sak(connection))
+        }
+
+        dataSource.transaction(readOnly = true) { connection ->
+            val referanse = BehandlingRepositoryImpl(connection).hentReferanse(behandling.id)
+
+            assertThat(referanse).isEqualTo(behandling.referanse)
+        }
     }
 
     @Test
@@ -304,7 +318,7 @@ internal class BehandlingRepositoryImplTest {
             behandlingRepository.oppdaterBehandlingStatus(behandlingForSakFerdig.id, Status.AVSLUTTET)
 
             val sakÅpen = sak(connection)
-            val behandlingForSakÅpen = finnEllerOpprettBehandling(connection, sakÅpen)
+            finnEllerOpprettBehandling(connection, sakÅpen)
             val sakTrukket = sak(connection)
             val behandlingForSakTrukket = finnEllerOpprettBehandling(connection, sakTrukket)
             behandlingRepository.oppdaterBehandlingStatus(behandlingForSakTrukket.id, Status.AVSLUTTET)
@@ -676,7 +690,7 @@ internal class BehandlingRepositoryImplTest {
                 tilkjent.copy(dagsats = Beløp(999 + index * 100)),
             )
         })
-        TilkjentYtelseRepositoryImpl(connection).lagre(behandlingId, perioder, tomtTilkjentYtelseGrunnlag, "")
+        TilkjentYtelseRepositoryImpl(connection).lagre(behandlingId, perioder)
         if (manglerRedusertDagsats) {
             connection.execute(
                 """

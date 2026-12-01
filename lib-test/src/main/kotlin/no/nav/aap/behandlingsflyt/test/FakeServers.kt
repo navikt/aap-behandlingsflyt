@@ -52,6 +52,7 @@ object FakeServers : AutoCloseable {
     private val statistikk = StatistikkFake()
     private val dokumentinnhenting = DokumentinnhentingFake { fakePersoner }
     private val brev = BrevFake()
+    private val kabal = KabalFake()
 
     // Stateless fakes
     private val texas = TexasFake()
@@ -60,7 +61,6 @@ object FakeServers : AutoCloseable {
     private val gosys = GosysFake()
     private val tilgang = TilgangFake()
     private val unleash = UnleashFake()
-    private val kabal = KabalFake()
     private val aareg = AaregFake()
     private val ereg = EregFake()
     private val datadeling = DatadelingFake()
@@ -101,6 +101,8 @@ object FakeServers : AutoCloseable {
     internal val legeerklæringStatuser: MutableList<Pair<BehandlingsflytToDokumentInnhentingBestillingDto, DialogmeldingStatusTilBehandslingsflytDto>> get() = dokumentinnhenting.statuser
 
     fun hentBrevbestilling(unikReferanse: String): BestillBrevV2Request? = brev.bestillinger[unikReferanse]
+
+    fun hentOversendteKabalHjemler(kildeReferanse: String): List<String>? = kabal.oversendteHjemler[kildeReferanse]
 
     fun start(testPersonService: TestPersonService = FakePersoner) {
         if (!started.compareAndSet(false, true)) {
@@ -213,7 +215,9 @@ object FakeServers : AutoCloseable {
         System.setProperty("INTEGRASJON_UTBETAL_SCOPE", "utbetal")
 
         // Meldekort
-        System.setProperty("INTEGRASJON_MELDEKORT_URL", "http://localhost:${meldekort.port()}")
+        if (System.getenv("INTEGRASJON_MELDEKORT_URL").isNullOrEmpty()) {
+            System.setProperty("INTEGRASJON_MELDEKORT_URL", "http://localhost:${meldekort.port()}")
+        }
         System.setProperty("INTEGRASJON_MELDEKORT_SCOPE", "meldekort")
 
         //tjenestepensjon

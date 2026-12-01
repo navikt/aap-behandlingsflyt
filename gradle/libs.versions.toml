@@ -1,14 +1,15 @@
 [versions]
-komponenter = "2.0.198"
-tilgang = "1.0.244"
-utbetaling = "0.0.140"
-brev = "0.0.293"
-meldekort = "0.0.238"
-apiIntern = "0.0.114"
-dokumentinnhenting = "0.0.8"
-arenaoppslag = "0.7.30"
+komponenter = "3.0.5"
+tilgang = "1.0.247"
+utbetaling = "0.0.143"
+brev = "0.0.299"
+meldekort = "0.0.239"
+apiIntern = "0.0.115"
+dokumentinnhenting = "0.0.13"
+arenaoppslag = "0.7.40"
 
 [libraries]
+archunit = { module = "com.tngtech.archunit:archunit", version = "1.5.1" }
 json = { module = "no.nav.aap.kelvin:json", version.ref = "komponenter" }
 dbconnect = { module = "no.nav.aap.kelvin:dbconnect", version.ref = "komponenter" }
 verdityper = { module = "no.nav.aap.kelvin:verdityper", version.ref = "komponenter" }

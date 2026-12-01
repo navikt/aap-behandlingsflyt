@@ -44,17 +44,13 @@ class Behandling(
         )
     }
 
-    fun harBehandlingenStartet(): Boolean {
-        return stegTilstand != null
-    }
-
     fun oppdaterSteg(nyStegTilstand: StegTilstand) {
         stegTilstand = nyStegTilstand
         status = nyStegTilstand.steg().status
     }
 
     fun vurderingsbehov(): List<VurderingsbehovMedPeriode> {
-        return vurderingsbehov.toList()
+        return vurderingsbehov
     }
 
     fun status(): Status = status

@@ -81,6 +81,18 @@ object InMemoryBehandlingRepository : BehandlingRepository {
         }
     }
 
+    internal fun alle(): List<Behandling> = synchronized(lock) { memory.values.toList() }
+
+    fun hentHvisEksisterer(behandlingId: BehandlingId): Behandling? {
+        synchronized(lock) {
+            return memory[behandlingId]
+        }
+    }
+
+    override fun hentReferanse(behandlingId: BehandlingId): BehandlingReferanse {
+        return hent(behandlingId).referanse
+    }
+
     override fun hentStegHistorikk(behandlingId: BehandlingId): List<StegTilstand> {
         synchronized(lock) {
             return memoryStegHistorikk[behandlingId].orEmpty()
@@ -97,6 +109,12 @@ object InMemoryBehandlingRepository : BehandlingRepository {
         synchronized(lock) {
             log.info("Henter behandling med referanse $referanse.")
             return memory.values.single { behandling -> behandling.referanse == referanse }
+        }
+    }
+
+    override fun hentSiste(antall: Int): List<Behandling> {
+        synchronized(lock) {
+            return memory.values.take(antall).toList()
         }
     }
 
@@ -214,7 +232,10 @@ object InMemoryBehandlingRepository : BehandlingRepository {
     }
 
     override fun finnGjeldendeVedtattBehandlingForSak(sakId: SakId): SakOgBehandling? {
-        TODO("Not yet implemented")
+        return hentAlleMedVedtakFor(sakId, TypeBehandling.ytelseBehandlingstyper())
+            .filter { it.status.erAvsluttet() }
+            .maxByOrNull { it.vedtakstidspunkt }
+            ?.let { SakOgBehandling(sakId, it.id) }
     }
 
     override fun finnBehandlingerSomManglerRedusertDagsats(sakId: SakId): List<BehandlingId> {

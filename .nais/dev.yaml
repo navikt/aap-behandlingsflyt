@@ -37,9 +37,13 @@ spec:
         pointInTimeRecovery: true
         databases:
           - name: behandlingsflyt
+            users:
+              - name: datastream
         flags:
           - name: cloudsql.enable_pgaudit
             value: "true"
+          - name: cloudsql.logical_decoding
+            value: "on"
   terminationGracePeriodSeconds: 30
   startup:
     path: /actuator/live
@@ -100,7 +104,7 @@ spec:
               - "finn-kandidater-for-paaminnelse"
         - application: paw-patrol
         - application: api-intern
-        - application: saksbehandling-lokal # For lokal utvikling. IKKE kopier denne til prod.yaml
+        - application: localauth # For lokal utvikling. IKKE kopier denne til prod.yaml
         - application: azure-token-generator # Ikke i prod :)
           namespace: nais
           cluster: dev-gcp

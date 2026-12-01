@@ -3,7 +3,6 @@ package no.nav.aap.behandlingsflyt.repository.sak
 import io.opentelemetry.instrumentation.annotations.WithSpan
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
-import no.nav.aap.behandlingsflyt.kontrakt.sak.Status
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Person
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersonId
@@ -53,32 +52,16 @@ class SakRepositoryImpl(private val connection: DBConnection) : SakRepository {
         val saksnummer = Saksnummer.valueOf(sakId)
         val periode = Periode(søknadsdato, Tid.MAKS)
         val keys = connection.executeReturnKey(
-            """INSERT INTO SAK (saksnummer, person_id, rettighetsperiode, status) VALUES (?, ?, ?::daterange, ?)"""
+            """INSERT INTO SAK (saksnummer, person_id, rettighetsperiode) VALUES (?, ?, ?::daterange)"""
         ) {
             setParams {
                 setString(1, saksnummer.toString())
                 setLong(2, person.id.id)
                 setPeriode(3, periode)
-                setEnumName(4, Status.OPPRETTET)
             }
         }
         log.info("Opprettet sak med ID: $keys. Saksnummer: $saksnummer")
         return Sak(SakId(keys), saksnummer, person, periode)
-    }
-
-    @WithSpan
-    override fun oppdaterSakStatus(sakId: SakId, status: Status) {
-        val query = """UPDATE sak SET status = ? WHERE ID = ?"""
-
-        return connection.execute(query) {
-            setParams {
-                setEnumName(1, status)
-                setLong(2, sakId.toLong())
-            }
-            setResultValidator {
-                require(it == 1)
-            }
-        }
     }
 
     override fun finnAlleSakIder(): List<SakId> {
@@ -158,6 +141,19 @@ class SakRepositoryImpl(private val connection: DBConnection) : SakRepository {
         }
     }
 
+    override fun hentSaksnummer(sakId: SakId): Saksnummer {
+        return connection.queryFirst(
+            "SELECT saksnummer FROM SAK WHERE id = ?"
+        ) {
+            setParams {
+                setLong(1, sakId.toLong())
+            }
+            setRowMapper { row ->
+                Saksnummer(row.getString("saksnummer"))
+            }
+        }
+    }
+
     override fun hent(saksnummer: Saksnummer): Sak {
         return connection.queryFirst("SELECT * FROM SAK WHERE saksnummer = ?") {
             setParams {
@@ -202,7 +198,6 @@ class SakRepositoryImpl(private val connection: DBConnection) : SakRepository {
         person = personRepository.hent(row.getLong("person_id").let(::PersonId)),
         rettighetsperiode = row.getPeriode("rettighetsperiode"),
         saksnummer = Saksnummer(row.getString("saksnummer")),
-        status = row.getEnum("status"),
         opprettetTidspunkt = row.getLocalDateTime("opprettet_tid")
     )
 
@@ -298,19 +293,9 @@ where not exists (
 
     override fun finnSakerMedBarnetillegg(påDato: LocalDate): List<SakId> {
         val sql = """
-with gjeldende_behandlinger as (SELECT *
-                                FROM (SELECT s.id as s_sak_id,
-                                             ROW_NUMBER()
-                                             OVER (PARTITION BY b.sak_id ORDER BY v.vedtakstidspunkt DESC) rn,
-                                             b.id as behandling_id
-                                      FROM behandling b
-                                               JOIN sak s ON b.sak_id = s.id
-                                               join vedtak v on b.id = v.behandling_id
-                                      WHERE b.status in ('AVSLUTTET', 'IVERKSETTES')) q
-                                WHERE rn = 1)
-select distinct b.s_sak_id as id
+select distinct b.sak_id as id
 from tilkjent_ytelse ty
-         join gjeldende_behandlinger b on ty.behandling_id = b.behandling_id
+         join gjeldende_vedtatte_behandlinger b on ty.behandling_id = b.behandling_id
          join public.tilkjent_periode tp on ty.id = tp.tilkjent_ytelse_id
 where aktiv = true
   and tp.barnetillegg > 0

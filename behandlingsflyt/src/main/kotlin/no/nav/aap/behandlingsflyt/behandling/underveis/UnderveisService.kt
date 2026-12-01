@@ -62,7 +62,6 @@ class UnderveisService(
     private val vedtakService: VedtakService,
     private val vedtakslengdeRepository: VedtakslengdeRepository,
     private val behandlingRepository: BehandlingRepository,
-    private val unleashGateway: UnleashGateway,
     private val rettighetstypeRepository: RettighetstypeRepository,
     private val virkningstidspunktService: VirkningstidspunktService,
     private val kvoteService: KvoteService,
@@ -72,7 +71,7 @@ class UnderveisService(
         vilkårsresultatRepository = repositoryProvider.provide(),
         meldekortRepository = repositoryProvider.provide(),
         underveisRepository = repositoryProvider.provide(),
-        institusjonsoppholdUtlederService = InstitusjonsoppholdUtlederService(repositoryProvider,gatewayProvider),
+        institusjonsoppholdUtlederService = InstitusjonsoppholdUtlederService(repositoryProvider),
         arbeidsevneRepository = repositoryProvider.provide(),
         meldepliktRepository = repositoryProvider.provide(),
         meldeperiodeRepository = repositoryProvider.provide(),
@@ -81,7 +80,6 @@ class UnderveisService(
         vedtakService = VedtakService(repositoryProvider, gatewayProvider),
         vedtakslengdeRepository = repositoryProvider.provide(),
         behandlingRepository = repositoryProvider.provide(),
-        unleashGateway = gatewayProvider.provide(),
         rettighetstypeRepository = repositoryProvider.provide(),
         virkningstidspunktService = VirkningstidspunktService(repositoryProvider, gatewayProvider),
         kvoteService = KvoteService(repositoryProvider, gatewayProvider)
@@ -134,6 +132,7 @@ class UnderveisService(
                         brukerAvKvoter = it.verdi.varighetVurdering?.brukerAvKvoter.orEmpty(),
                         institusjonsoppholdReduksjon = if (it.verdi.institusjonVurdering?.skalReduseres == true) Prosent.`50_PROSENT` else Prosent.`0_PROSENT`,
                         meldepliktStatus = it.verdi.meldepliktVurdering?.status,
+                        meldedato = it.verdi.meldepliktVurdering?.meldedato,
                         meldepliktGradering = if (it.verdi.meldepliktVurdering?.utfall == Utfall.OPPFYLT)
                             Prosent.`0_PROSENT`
                         else

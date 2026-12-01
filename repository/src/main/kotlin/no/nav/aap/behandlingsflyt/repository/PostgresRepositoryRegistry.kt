@@ -24,6 +24,7 @@ import no.nav.aap.meldeplikt.MeldeperiodeRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.rettighetstype.RettighetstypeRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.samordning.SamordningAndreStatligeYtelserRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.samordning.SamordningRepositoryImpl
+import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.samordning.GjenståendeSykedagerRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.samordning.SamordningUføreRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.samordning.SamordningYtelseRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.samordning.refusjonskrav.TjenestepensjonRefusjonskravVurderingRepositoryImpl
@@ -73,6 +74,7 @@ import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.inntekt
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.krav.KravRepositoryImpl
 import no.nav.aap.meldeplikt.MeldepliktRepositoryImpl
 import no.nav.aap.meldeplikt.OverstyringMeldepliktRepositoryImpl
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.overganguføre.OvergangUføreRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.refusjonkrav.RefusjonkravRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.rettighetsperiode.VurderRettighetsperiodeRepositoryImpl
@@ -133,11 +135,13 @@ val postgresRepositoryRegistry = RepositoryRegistry()
     .register<SykepengerErstatningRepositoryImpl>()
     .register<SamordningVurderingRepositoryImpl>()
     .register<SamordningYtelseRepositoryImpl>()
+    .register<GjenståendeSykedagerRepositoryImpl>()
     .register<SamordningUføreRepositoryImpl>()
     .register<SamordningAndreStatligeYtelserRepositoryImpl>()
     .register<SamordningArbeidsgiverRepositoryImpl>()
     .register<StudentRepositoryImpl>()
     .register<MeldepliktRepositoryImpl>()
+    .register<SøknadOmUtenlandsoppholdRepositoryImpl>()
     .register<ForutgåendeMedlemskapRepositoryImpl>()
     .register<PersonopplysningForutgåendeRepositoryImpl>()
     .register<BarnRepositoryImpl>()

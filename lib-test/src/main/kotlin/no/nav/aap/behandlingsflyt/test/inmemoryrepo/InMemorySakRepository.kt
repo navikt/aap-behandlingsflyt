@@ -1,7 +1,6 @@
 package no.nav.aap.behandlingsflyt.test.inmemoryrepo
 
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
-import no.nav.aap.behandlingsflyt.kontrakt.sak.Status
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Person
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersonId
@@ -82,6 +81,12 @@ object InMemorySakRepository : SakRepository {
         }
     }
 
+    override fun hentSaksnummer(sakId: SakId): Saksnummer {
+        synchronized(lock) {
+            return memory.getValue(sakId).saksnummer
+        }
+    }
+
     override fun hentHvisFinnes(saksnummer: Saksnummer): Sak? {
         TODO("Not yet implemented")
     }
@@ -105,26 +110,6 @@ object InMemorySakRepository : SakRepository {
 
     override fun slett(behandlingId: BehandlingId) {
         // Sletter ikke saker.
-    }
-
-    override fun oppdaterSakStatus(
-        sakId: SakId,
-        status: Status
-    ) {
-        synchronized(lock) {
-            // ** Disclainer **
-            // Benytter reflection her for å ikke kompromitere produksjonskode
-            // Anser det som bedre enn å tilpasse produksjonskode til testing
-            // da tilpassing av koden vil tilgjengliggjøre funksjonalitet på saken
-            // som ikke er tiltenkt at man skal manipulere på.
-            //
-            // Før du vurderer å gjøre noe tilsvarende, ta en prat med tech-lead.
-
-            val sak = memory.getValue(sakId)
-            val field = sak::class.java.getDeclaredField("status")
-            field.trySetAccessible()
-            field.set(sak, status)
-        }
     }
 
     override fun finnSakerMedFritakMeldeplikt(): List<SakId> {

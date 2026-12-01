@@ -64,7 +64,7 @@ class MeldingOmVedtakBrevSteg(
         val behandlingErAvbrutt =
             avbrytAktivitetspliktbehandlingService.behandlingErAvbrutt(kontekst.behandlingId)
                     || trekkKlageService.klageErTrukket(kontekst.behandlingId)
-        val brevBehov = brevUtlederService.utledBehovForMeldingOmVedtak(kontekst.behandlingId)
+        val brevBehov = brevUtlederService.utledBehovForMeldingOmVedtak(kontekst.behandlingId, kontekst.rettighetsperiode)
         log.info("Har brevbehov " + brevBehov?.typeBrev)
         val harBestillingOmVedtakBrev = brevbestillingService.harBestillingOmVedtak(kontekst.behandlingId)
 
@@ -91,7 +91,6 @@ class MeldingOmVedtakBrevSteg(
             )
         }
 
-        log.info("Skal bestille brev? $brevBehov avbrutt? $behandlingErAvbrutt bestilling om vedtak? $harBestillingOmVedtakBrev er migering? ${kontekst.erMigreringFraArena()}")
         if (brevBehov != null && !behandlingErAvbrutt && !harBestillingOmVedtakBrev && !kontekst.erMigreringFraArena()) {
             bestillBrev(kontekst, brevBehov)
         }
@@ -158,7 +157,7 @@ class MeldingOmVedtakBrevSteg(
     }
 
     private fun unikReferanse(brevBehov: BrevBehov, kontekst: FlytKontekstMedPerioder): String {
-        val behandling = behandlingRepository.hent(kontekst.behandlingId)
+        val referanse = behandlingRepository.hentReferanse(kontekst.behandlingId)
 
         return when (brevBehov) {
             is BarnetilleggSatsRegulering -> {
@@ -172,14 +171,17 @@ class MeldingOmVedtakBrevSteg(
             }
 
             else -> {
-                "${behandling.referanse}-${brevBehov.typeBrev}"
+                "$referanse-${brevBehov.typeBrev}"
             }
         }
     }
 
     private fun brukApiV3(behandlingId: BehandlingId, typeBrev: TypeBrev): Boolean {
         val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandlingId)
-        if (typeBrev != TypeBrev.VEDTAK_AVSLAG_11_5 &&
+
+        if (typeBrev == TypeBrev.VEDTAK_AVSLAG_11_5) {
+          return true
+        } else if (typeBrev != TypeBrev.KLAGE_OPPRETTHOLDELSE &&
             avklaringsbehovene.hentBehovForDefinisjon(Definisjon.FATTE_VEDTAK) == null
         ) {
             return false
@@ -210,7 +212,7 @@ class MeldingOmVedtakBrevSteg(
             "Z990265"
         )
         val brevtyperSomSkalBrukeBrevbygger = listOf(TypeBrev.VEDTAK_INNVILGELSE)
-        return typeBrev in brevtyperSomSkalBrukeBrevbygger && bruker.ident in brukereSomSkalBrukeBrevbygger
+        return typeBrev in brevtyperSomSkalBrukeBrevbygger && (bruker.ident in brukereSomSkalBrukeBrevbygger || Miljø.erDev())
     }
 
     companion object : FlytSteg {

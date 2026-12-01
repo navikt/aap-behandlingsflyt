@@ -94,7 +94,7 @@ fun NormalOpenAPIRoute.medlemskapTilhørighetsvurderingApi(
                                 sak.id
                             )
 
-                    ForutgåendeMedlemskapVurderingService().vurderTilhørighet(
+                    ForutgåendeMedlemskapVurderingService.vurderTilhørighet(
                         ForutgåendeMedlemskapFaktaGrunnlag(
                             medlemskapArbeidInntektGrunnlag, personopplysningGrunnlag, oppgittUtenlandsOppholdGrunnlag
                         ),
@@ -133,7 +133,7 @@ private fun utledFallbackKanBehandlesAutomatiskVurdering(
                 sak.id
             )
 
-    return LovvalgMedlemskapVurderingService().vurderTilhørighet(
+    return LovvalgMedlemskapVurderingService.vurderTilhørighet(
         MedlemskapLovvalgRegisterGrunnlag.fra(
             medlemskapArbeidInntektGrunnlag,
             brukerPersonopplysning,

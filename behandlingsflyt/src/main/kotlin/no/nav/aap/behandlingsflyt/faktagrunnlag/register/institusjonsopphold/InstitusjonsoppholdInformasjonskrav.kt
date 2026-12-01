@@ -20,8 +20,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
-import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
-import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Tid
@@ -34,7 +32,6 @@ class InstitusjonsoppholdInformasjonskrav private constructor(
     private val institusjonsoppholdRepository: InstitusjonsoppholdRepository,
     private val institusjonsoppholdRegisterGateway: IInstitusjonsoppholdGateway,
     private val tidligereVurderinger: TidligereVurderinger,
-    private val unleashGateway: UnleashGateway
 ) : Informasjonskrav<InstitusjonsoppholdInformasjonskrav.Input, InstitusjonsoppholdInformasjonskrav.InstitusjonsoppholdRegisterdata>,
     KanTriggeRevurdering {
 
@@ -86,24 +83,21 @@ class InstitusjonsoppholdInformasjonskrav private constructor(
     private fun hentInstitusjonsopphold(sak: Sak): List<Institusjonsopphold> {
         val gyldigeOpphold = institusjonsoppholdRegisterGateway
             .innhent(sak.person)
+            .filter { it.institusjonstype == Institusjonstype.HS || it.institusjonstype == Institusjonstype.FO }
             .filter {
                 try {
                     it.periode()
                     true
-                } catch (e: IllegalArgumentException) {
+                } catch (_: IllegalArgumentException) {
                     logger.error(
-                        "Ugyldig periode for institusjonsopphold funnet i sak ${sak.id} og ignoreres (startdato=${it.startdato}, sluttdato=${it.sluttdato}",
-                        e
+                        "Ugyldig periode for institusjonsopphold funnet i sak {} og ignoreres",
+                        sak.id
                     )
                     false
                 }
             }
 
-        return if (unleashGateway.isEnabled(BehandlingsflytFeature.SammenhengendeInstitusjonsopphold)) {
-            finnRelevanteOpphold(gyldigeOpphold, sak.rettighetsperiode)
-        } else {
-            gyldigeOpphold.filter { it.periode().overlapper(sak.rettighetsperiode) }
-        }
+        return finnRelevanteOpphold(gyldigeOpphold, sak.rettighetsperiode)
     }
 
     fun hentHvisEksisterer(behandlingId: BehandlingId): InstitusjonsoppholdGrunnlag? {
@@ -114,8 +108,14 @@ class InstitusjonsoppholdInformasjonskrav private constructor(
         val eksisterendeGrunnlag = hentHvisEksisterer(behandlingId)
         val sak = sakService.hentSakFor(behandlingId)
         val institusjonsopphold = hentInstitusjonsopphold(sak)
+        val eksisterendeRelevantGrunnlag = InstitusjonsoppholdGrunnlag(
+            oppholdene = Oppholdene(
+                eksisterendeGrunnlag?.oppholdene?.opphold.orEmpty()
+                    .filter { it.verdi.type == Institusjonstype.HS || it.verdi.type == Institusjonstype.FO }
+            )
+        )
 
-        return if (erEndret(eksisterendeGrunnlag, institusjonsopphold))
+        return if (erEndret(eksisterendeRelevantGrunnlag, institusjonsopphold))
             listOf(VurderingsbehovMedPeriode(Vurderingsbehov.INSTITUSJONSOPPHOLD))
         else
             emptyList()
@@ -133,7 +133,6 @@ class InstitusjonsoppholdInformasjonskrav private constructor(
                 institusjonsoppholdRepository = repositoryProvider.provide(),
                 institusjonsoppholdRegisterGateway = gatewayProvider.provide(),
                 tidligereVurderinger = TidligereVurderingerImpl(repositoryProvider, gatewayProvider),
-                unleashGateway = gatewayProvider.provide<UnleashGateway>()
             )
         }
 

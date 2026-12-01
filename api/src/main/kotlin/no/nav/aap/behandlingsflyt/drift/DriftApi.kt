@@ -15,6 +15,7 @@ import no.nav.aap.behandlingsflyt.behandling.tidligerevurderinger.TidligereVurde
 import no.nav.aap.behandlingsflyt.behandling.tidligerevurderinger.TidligereVurderingerReq
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.TilkjentYtelse2Dto
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.TilkjentYtelseService
+import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.VirkningstidspunktService
 import no.nav.aap.behandlingsflyt.behandling.vedtak.VedtakId
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderingerImpl
@@ -36,11 +37,15 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.YrkesskadeRe
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Klage
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravType
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.MigrertKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantMigrertKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Tilleggsopplysning
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.TrukketSøknad
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Yrkesskadevurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.GradBehov
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
@@ -263,33 +268,33 @@ fun NormalOpenAPIRoute.driftApi(
                             KravDto(
                                 referanse = krav.referanse.verdi.toString(),
                                 type = when (krav) {
-                                    is RelevantKrav -> KravType.RELEVANT_KRAV
+                                    is RelevantSøknadKrav -> KravType.RELEVANT_KRAV
                                     is Tilleggsopplysning -> KravType.TILLEGGSOPPLYSNING
                                     is TrukketSøknad -> KravType.TRUKKET_SØKNAD
-                                    is MigrertKrav -> KravType.MIGRERT_KRAV
+                                    is RelevantMigrertKrav -> KravType.MIGRERT_KRAV
                                     is Klage -> KravType.KLAGE
                                 },
                                 journalpostId = krav.journalpostId?.identifikator,
                                 opprettet = krav.opprettet,
                                 vurdertAv = krav.vurdertAv.ident,
                                 søknadsdato = when {
-                                    krav is RelevantKrav -> krav.søknadsdato.dato
+                                    krav is RelevantSøknadKrav -> krav.søknadsdato.dato
                                     else -> null
                                 },
                                 søknadsdatoÅrsak = when (krav) {
-                                    is RelevantKrav -> krav.søknadsdato.årsak.toString()
+                                    is RelevantSøknadKrav -> krav.søknadsdato.årsak.toString()
                                     else -> null
                                 },
-                                muligRettFra = when {
-                                    krav is RelevantKrav -> krav.muligRettFra
+                                muligRettFra = when (krav) {
+                                    is RelevantKrav -> krav.muligRettFra
                                     else -> null
                                 },
                                 overstyrMuligRettFra = when (krav) {
-                                    is RelevantKrav -> krav.overstyrMuligRettFra?.dato
+                                    is RelevantSøknadKrav -> krav.overstyrMuligRettFra?.dato
                                     else -> null
                                 },
                                 overstyrMuligRettFraÅrsak = when (krav) {
-                                    is RelevantKrav -> krav.overstyrMuligRettFra?.årsak?.toString()
+                                    is RelevantSøknadKrav -> krav.overstyrMuligRettFra?.årsak?.toString()
                                     else -> null
                                 },
                                 erNy = krav.vurdertIBehandling == behandling.id
@@ -382,20 +387,50 @@ fun NormalOpenAPIRoute.driftApi(
             }
         }
 
+        route("/behandling/{referanse}/vedtakslengde") {
+            authorizedGet<BehandlingReferanse, List<VedtakslengdeVurderingDriftsinfoDto>>(
+                AuthorizationParamPathConfig(
+                    behandlingPathParam = BehandlingPathParam("referanse"),
+                    relevanteIdenterResolver = relevanteIdenterForBehandlingResolver(repositoryRegistry, dataSource),
+                    operasjon = Operasjon.DRIFT_LES
+                )
+            ) { referanse ->
+                val vurderinger = dataSource.transaction(readOnly = true) { connection ->
+                    val repositoryProvider = repositoryRegistry.provider(connection)
+                    val sakRepository = repositoryProvider.provide<SakRepository>()
+                    val behandlingRepository = repositoryProvider.provide<BehandlingRepository>()
+                    val vedtakslengdeRepository = repositoryProvider.provide<VedtakslengdeRepository>()
+
+                    val behandling = BehandlingReferanseService(behandlingRepository).behandling(referanse)
+                    val virkningstidspunktService = VirkningstidspunktService(repositoryProvider, gatewayProvider)
+                    val grunnlag = vedtakslengdeRepository.hentHvisEksisterer(behandling.id)
+                    val startdato = virkningstidspunktService.finnVirkningstidspunkt(behandling)
+                        ?: sakRepository.hent(behandling.sakId).rettighetsperiode.fom
+
+                    grunnlag?.gjeldendeVurderinger(startdato)
+                        ?.segmenter()
+                        ?.map { it.tilDriftsinfoDto(behandling.id) } ?: emptyList()
+                }
+
+                krevDtoErUtenFødselsnummer(vurderinger)
+                respond(vurderinger)
+            }
+        }
+
         route("/behandling/{referanse}/yrkesskade") {
-            authorizedGet<BehandlingReferanse, List<YrkesskadeDriftsinfoDto>>(
+            authorizedGet<BehandlingReferanse, YrkesskadeGrunnlagDriftsinfoDto>(
                 AuthorizationParamPathConfig(
                     behandlingPathParam = BehandlingPathParam("referanse"),
                     operasjon = Operasjon.DRIFT_LES
                 )
             ) { behandlingReferanse ->
-                val yrkesskader = dataSource.transaction(readOnly = true) { connection ->
+                val grunnlag = dataSource.transaction(readOnly = true) { connection ->
                     val repositoryProvider = repositoryRegistry.provider(connection)
 
                     val behandling = repositoryProvider.provide<BehandlingRepository>()
                         .hent(behandlingReferanse)
 
-                    repositoryProvider.provide<YrkesskadeRepository>()
+                    val yrkesskader = repositoryProvider.provide<YrkesskadeRepository>()
                         .hentHvisEksisterer(behandling.id)
                         ?.yrkesskader
                         ?.yrkesskader
@@ -408,11 +443,20 @@ fun NormalOpenAPIRoute.driftApi(
                                 vedtaksdato = it.vedtaksdato,
                             )
                         }
-                        ?.also { krevDtoErUtenFødselsnummer(it) }
                         .orEmpty()
+                    val skadereferanser = yrkesskader.map { it.ref }.toSet()
+                    val vurdering = repositoryProvider.provide<SykdomRepository>()
+                        .hentHvisEksisterer(behandling.id)
+                        ?.yrkesskadevurdering
+
+                    YrkesskadeGrunnlagDriftsinfoDto(
+                        yrkesskader = yrkesskader,
+                        vurdering = vurdering?.tilDriftsinfoDto(skadereferanser),
+                    )
                 }
 
-                respond(yrkesskader)
+                krevDtoErUtenFødselsnummer(grunnlag)
+                respond(grunnlag)
             }
         }
 
@@ -574,6 +618,7 @@ fun NormalOpenAPIRoute.driftApi(
                                             fristSettPåVent = endring.frist,
                                             perioderUgyldigVurdering = endring.perioderSomIkkeErTilstrekkeligVurdert,
                                             perioderKreverVurdering = endring.perioderVedtaketBehøverVurdering,
+                                            perioderVilkåretErRelevant = endring.perioderVilkåretErRelevant,
                                             tidsstempel = endring.tidsstempel,
                                             endretAv = endring.endretAv
                                         )
@@ -596,7 +641,7 @@ fun NormalOpenAPIRoute.driftApi(
                             personId = sak.person.id.id,
                             antallIdenter = sak.person.identer().size,
                         ),
-                        status = sak.status(),
+                        status = SakStatus.UTREDES,
                         rettighetsperiode = sak.rettighetsperiode,
                         opprettetTidspunkt = sak.opprettetTidspunkt,
                         behandlinger = behandlinger,
@@ -635,7 +680,7 @@ fun NormalOpenAPIRoute.driftApi(
                                 type = dokument.type,
                                 kanal = dokument.kanal,
                                 status = dokument.status,
-                                behandlingReferanse = dokument.behandlingId?.let { behandlingRepository.hent(it).referanse.referanse }
+                                behandlingReferanse = dokument.behandlingId?.let { behandlingRepository.hentReferanse(it).referanse }
                             )
                         }
                         .sortedByDescending { it.mottattTidspunkt }
@@ -761,6 +806,7 @@ private data class BehandlingDriftsinfo(
     val opprettet: LocalDateTime,
     val vedtatt: LocalDateTime?,
     val avklaringsbehov: List<ForenkletAvklaringsbehov>,
+    val aktivtSteg: StegType,
 ) {
     companion object {
         fun fra(
@@ -779,6 +825,7 @@ private data class BehandlingDriftsinfo(
                 opprettet = behandling.opprettetTidspunkt,
                 avklaringsbehov = avklaringsbehovene,
                 vedtatt = vedtatt,
+                aktivtSteg = behandling.aktivtSteg()
             )
     }
 }
@@ -789,6 +836,7 @@ private data class ForenkletAvklaringsbehov(
     val gradBehov: GradBehov?,
     val perioderUgyldigVurdering: Set<Periode>?,
     val perioderKreverVurdering: Set<Periode>?,
+    val perioderVilkåretErRelevant: Set<Periode>?,
     val tidsstempel: LocalDateTime = LocalDateTime.now(),
     val endretAv: Bruker,
     val årsakTilSettPåVent: ÅrsakTilSettPåVent?,
@@ -848,6 +896,39 @@ private data class MottattDokumentDriftsinfoDTO(
     val behandlingReferanse: UUID?,
     val status: MottattDokumentStatus = MottattDokumentStatus.MOTTATT,
 )
+
+private data class YrkesskadeGrunnlagDriftsinfoDto(
+    val yrkesskader: List<YrkesskadeDriftsinfoDto>,
+    val vurdering: YrkesskadevurderingDriftsinfoDto?,
+)
+
+private data class YrkesskadevurderingDriftsinfoDto(
+    val erÅrsakssammenheng: Boolean,
+    val andelAvNedsettelsen: Int?,
+    val harBegrunnelse: Boolean,
+    val relevanteSaker: List<RelevantYrkesskadeSakDriftsinfoDto>,
+)
+
+private data class RelevantYrkesskadeSakDriftsinfoDto(
+    val referanse: String?,
+    val referanseSkjermet: Boolean,
+    val manuellYrkesskadeDato: LocalDate?,
+)
+
+private fun Yrkesskadevurdering.tilDriftsinfoDto(skadereferanser: Set<String>) =
+    YrkesskadevurderingDriftsinfoDto(
+        erÅrsakssammenheng = erÅrsakssammenheng,
+        andelAvNedsettelsen = andelAvNedsettelsen?.prosentverdi(),
+        harBegrunnelse = begrunnelse.isNotBlank(),
+        relevanteSaker = relevanteSaker.map { sak ->
+            val finnesIRegister = sak.referanse in skadereferanser
+            RelevantYrkesskadeSakDriftsinfoDto(
+                referanse = sak.referanse.takeIf { finnesIRegister },
+                referanseSkjermet = !finnesIRegister,
+                manuellYrkesskadeDato = sak.manuellYrkesskadeDato,
+            )
+        },
+    )
 
 private data class YrkesskadeDriftsinfoDto(
     val ref: String,

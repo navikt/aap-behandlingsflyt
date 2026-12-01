@@ -17,23 +17,23 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Av
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.RettighetsType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
-import no.nav.aap.bistandsbehov.BistandLøsningDto
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.OvergangUføreRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.UføreSøknadVedtakResultat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.flate.SykdomsvurderingLøsningDto
 import no.nav.aap.behandlingsflyt.help.assertTidslinje
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
-import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.GradBehov
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingType
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.Endringstype
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.Opplysningstype
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.PdlPersonHendelse
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.Uførevedtak
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.UførevedtakKafkaMelding
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.UførevedtakResultat
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.UførevedtakV0
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.UførevedtakV1
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.tilInnsendingDødsfallBruker
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.periodisering.FlytKontekstMedPeriodeService
@@ -51,6 +51,7 @@ import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.test.minimalGatewayProvider
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.utils.toHumanReadable
+import no.nav.aap.bistandsbehov.BistandLøsningDto
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.type.Periode
@@ -191,7 +192,8 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
             dataSource.transaction {
                 ResultatUtleder(
                     postgresRepositoryRegistry.provider(it),
-                    minimalGatewayProvider()).utledResultatFørstegangsBehandling(
+                    minimalGatewayProvider()
+                ).utledResultatFørstegangsBehandling(
                     behandling.id
                 )
             }
@@ -218,7 +220,8 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
             dataSource.transaction {
                 ResultatUtleder(
                     postgresRepositoryRegistry.provider(it),
-                    minimalGatewayProvider()).utledResultatFørstegangsBehandling(
+                    minimalGatewayProvider()
+                ).utledResultatFørstegangsBehandling(
                     behandling.id
                 )
             }
@@ -227,7 +230,7 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
 
         behandling.assertRettighetstype(
             Periode(søknadstidspunkt, virkningsdatoAndreLøsningOvergangUføre.plusMonths(8).minusDays(1)) to
-                RettighetsType.VURDERES_FOR_UFØRETRYGD
+                    RettighetsType.VURDERES_FOR_UFØRETRYGD
         )
     }
 
@@ -348,7 +351,6 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
             .løsSykdomsvurderingBrev()
             .bekreftVurderinger()
             .kvalitetssikre()
-            .fattVedtak()
 
         val (_, revurdering) = opprettUførevedtakshendelse(sak, behandling)
         assertThat(revurdering.årsakTilOpprettelse).isNotEqualTo(ÅrsakTilOpprettelse.ENDRING_I_REGISTERDATA)
@@ -385,7 +387,7 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
             behandling = sisteBehandling,
             virkningsdato = overgangUførDato,
             resultat = UførevedtakResultat.INNV,
-            avslag12_5 = false,
+            avslag12_5 = false
         )
 
         assertThat(hentAlleAvklaringsbehov(revurdering).map { it.definisjon }).doesNotContain(Definisjon.KVALITETSSIKRING)
@@ -469,11 +471,12 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
     }
 
     @Test
-    fun `tilbakevirkende uførevedtak gir automatisk opphør dagen etter mottak`() {
+    fun `tilbakevirkende uførevedtak gir automatisk opphør`() {
         val mottattDato = LocalDate.now().minusDays(3)
         val vurderingsdato = mottattDato.minusDays(20)
         val uføreVirkningsdato = mottattDato.minusDays(10)
-        val opphørsdato = mottattDato.plusDays(1)
+        val vedtaksdato = mottattDato.minusDays(2)
+        val opphørsdato = vedtaksdato
         val (sak, sisteBehandling) = sendInnFørsteSøknad(mottattTidspunkt = vurderingsdato.atStartOfDay())
 
         sisteBehandling
@@ -502,6 +505,7 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
             resultat = UførevedtakResultat.INNV,
             avslag12_5 = false,
             mottattTidspunkt = mottattDato.atTime(12, 0),
+            vedtaksdato = vedtaksdato
         )
 
         dataSource.transaction { connection ->
@@ -641,16 +645,16 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
         val revurderingDødsfall = opprettDødshendelse(sak)
 
         assertThat(revurderingDødsfall.status()).isEqualTo(Status.UTREDES)
-            revurderingDødsfall.løsSykdom(
-                vurderingGjelderFra = dødsdato,
-                erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = false,
-                erOppfylt = false,
-                vissVarighet = false
-            )
-                .løsBistand(dødsdato, false)
-                .løsSykdomsvurderingBrev()
-                .bekreftVurderinger()
-                .fattVedtak()
+        revurderingDødsfall.løsSykdom(
+            vurderingGjelderFra = dødsdato,
+            erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = false,
+            erOppfylt = false,
+            vissVarighet = false
+        )
+            .løsBistand(dødsdato, false)
+            .løsSykdomsvurderingBrev()
+            .bekreftVurderinger()
+            .fattVedtak()
         dataSource.transaction { connection ->
             val oppdatertRevurdering = BehandlingRepositoryImpl(connection).hent(revurderingDødsfall.id)
             assertThat(oppdatertRevurdering.status().erAvsluttet()).isTrue()
@@ -693,14 +697,20 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
         resultat: UførevedtakResultat = UførevedtakResultat.AVSL,
         avslag12_5: Boolean = true,
         mottattTidspunkt: LocalDateTime = LocalDateTime.now(),
-    ): Pair<UførevedtakV0, Behandling> {
+        vedtaksdato: LocalDate? = null,
+    ): Pair<Uførevedtak, Behandling> {
         val dokumentReferanse = UUID.randomUUID().toString()
-        val melding = UførevedtakKafkaMelding(
+        val opprinneligMelding = UførevedtakKafkaMelding(
             personId = sak.person.aktivIdent().toString(),
             virkningsdato = virkningsdato,
             resultat = resultat,
             avslag12_5 = avslag12_5,
         ).tilUføreVedtakV0() as UførevedtakV0
+        val melding = vedtaksdato?.let {
+            UførevedtakV1(
+                opprinneligMelding.personId, virkningsdato, resultat, avslag12_5, opprinneligMelding.kilde, it
+            )
+        } ?: opprinneligMelding
         dataSource.transaction { connection ->
             val flytJobbRepository = FlytJobbRepository(connection)
             flytJobbRepository.leggTil(
@@ -738,7 +748,7 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
             opprettet = Instant.now(),
             opplysningstype = Opplysningstype.DOEDSFALL_V1,
             endringstype = Endringstype.OPPRETTET,
-            ).tilInnsendingDødsfallBruker(sak.saksnummer, null, personidenter)
+        ).tilInnsendingDødsfallBruker(sak.saksnummer, null, personidenter)
         dataSource.transaction { connection ->
             val flytJobbRepository = FlytJobbRepository(connection)
             flytJobbRepository.leggTil(
@@ -853,6 +863,5 @@ class OvergangUføreFlytTest : AbstraktFlytOrkestratorTest(OvergangUføreFlytTes
 object OvergangUføreFlytTestUnleash : FakeUnleashBaseWithDefaultDisabled(
     enabledFlags = listOf(
         BehandlingsflytFeature.IngenValidering,
-        BehandlingsflytFeature.AutomatiskOpphorUforeTilbakevirkende,
     )
 )
