@@ -44,7 +44,7 @@ class SøknadOmUtenlandsoppholdRepositoryImplTest {
     }
 
     @Test
-    fun `lagrer og henter opphold og begrunnelser med proveniens`() {
+    fun `lagrer og henter opphold og begrunnelser med hvem som vurderte, når, og i hvilken behandling`() {
         dataSource.transaction { connection ->
             val behandling = finnEllerOpprettBehandling(connection, sak(connection))
             val repository = SøknadOmUtenlandsoppholdRepositoryImpl(connection)
