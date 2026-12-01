@@ -1,47 +1,19 @@
 package no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo
-import no.nav.aap.barnetillegg.VurdertBarn.ForeldreansvarVurdering
-import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Vurdering
-import no.nav.aap.behandlingsflyt.behandling.oppholdskrav.OppholdskravPeriodisertVurdering
 import no.nav.aap.behandlingsflyt.behandling.samordning.Ytelse
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.EØSLandEllerLandMedAvtale
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andrestatligeytelservurdering.AndreStatligeYtelser
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.tjenestepensjon.YtelseTypeCode
-import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
-import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForLovvalgMedlemskap
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.SkadekombinasjonRegister
-import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.Yrkesskader
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsevne.ArbeidsevneVurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsopptrapping.ArbeidsopptrappingVurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningstidspunktVurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.InntektsbortfallVurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ManuellInntektVurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.YrkesskadeBeløpVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ÅrsakBeregningstidspunkt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ÅrsakYtterligereNedsatt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EierVirksomhet
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringFase
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.institusjon.HelseinstitusjonVurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.institusjon.Soningsvurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravType
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantKrav
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantMigrertKrav
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.OvergangUføreVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.UføreSøknadVedtakResultat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerGrunn
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerVurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Yrkesskadevurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
-import no.nav.aap.bistandsbehov.Bistandsvurdering
-import no.nav.aap.meldeplikt.Fritaksvurdering
-import no.nav.aap.overgangarbeid.OvergangArbeidVurdering
-import no.nav.aap.student.StudentVurdering
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -398,185 +370,3 @@ data class YrkesskadeSakInnhold(
 ) {
     override fun toString() = "YrkesskadeSakInnhold"
 }
-
-internal fun ManuellVurderingForLovvalgMedlemskap.tilInnhold() = LovvalgMedlemskapInnhold(
-    lovvalgBegrunnelse = lovvalg.begrunnelse,
-    lovvalgsland = lovvalg.lovvalgsEØSLandEllerLandMedAvtale,
-    medlemskapBegrunnelse = medlemskap?.begrunnelse,
-    varMedlemIFolketrygd = medlemskap?.varMedlemIFolketrygd,
-)
-
-internal fun ManuellVurderingForForutgåendeMedlemskap.tilInnhold() = ForutgåendeMedlemskapInnhold(
-    begrunnelse = begrunnelse,
-    harForutgåendeMedlemskap = harForutgåendeMedlemskap,
-    varMedlemMedNedsattArbeidsevne = varMedlemMedNedsattArbeidsevne,
-    medlemMedUnntakAvMaksFemAar = medlemMedUnntakAvMaksFemAar,
-)
-
-internal fun OppholdskravPeriodisertVurdering.tilInnhold() = OppholdskravInnhold(
-    begrunnelse = begrunnelse,
-    oppfylt = oppfylt,
-    land = land,
-)
-
-internal fun SykepengerVurdering.tilInnhold() = SykepengeerstatningInnhold(
-    begrunnelse = begrunnelse,
-    harRettPå = harRettPå,
-    grunn = grunn,
-)
-
-internal fun Sykdomsvurdering.tilInnhold() = SykdomInnhold(
-    begrunnelse = begrunnelse,
-    harSkadeSykdomEllerLyte = harSkadeSykdomEllerLyte,
-    harNedsattArbeidsevne = harNedsattArbeidsevne,
-    erSkadeSykdomEllerLyteVesentligdel = erSkadeSykdomEllerLyteVesentligdel,
-    erNedsettelseIArbeidsevneMerEnnHalvparten = erNedsettelseIArbeidsevneMerEnnHalvparten,
-    erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense,
-    yrkesskadeBegrunnelse = yrkesskadeBegrunnelse,
-    kodeverk = diagnose?.kodeverk,
-    hoveddiagnose = diagnose?.hoveddiagnose,
-    bidiagnoser = diagnose?.bidiagnoser.orEmpty(),
-)
-
-internal fun Bistandsvurdering.tilInnhold() = BistandInnhold(
-    begrunnelse = begrunnelse,
-    erBehovForAktivBehandling = erBehovForAktivBehandling,
-    erBehovForArbeidsrettetTiltak = erBehovForArbeidsrettetTiltak,
-    erBehovForAnnenOppfølging = erBehovForAnnenOppfølging,
-    overgangBegrunnelse = overgangBegrunnelse,
-    skalVurdereAapIOvergangTilArbeid = skalVurdereAapIOvergangTilArbeid,
-)
-
-internal fun StudentVurdering.tilInnhold() = StudentInnhold(
-    begrunnelse = begrunnelse,
-    harAvbruttStudie = harAvbruttStudie,
-    godkjentStudieAvLånekassen = godkjentStudieAvLånekassen,
-    avbruttPgaSykdomEllerSkade = avbruttPgaSykdomEllerSkade,
-    harBehovForBehandling = harBehovForBehandling,
-    avbruttStudieDato = avbruttStudieDato,
-    avbruddMerEnn6Måneder = avbruddMerEnn6Måneder,
-    kodeverk = diagnose?.kodeverk,
-    hoveddiagnose = diagnose?.hoveddiagnose,
-    bidiagnoser = diagnose?.bidiagnoser.orEmpty(),
-)
-
-internal fun OvergangArbeidVurdering.tilInnhold() = OvergangArbeidInnhold(
-    begrunnelse = begrunnelse,
-    brukerRettPåAAP = brukerRettPåAAP,
-)
-
-internal fun OvergangUføreVurdering.tilInnhold() = OvergangUføreInnhold(
-    begrunnelse = begrunnelse,
-    brukerHarSøktOmUføretrygd = brukerHarSøktOmUføretrygd,
-    brukerHarFåttVedtakOmUføretrygd = brukerHarFåttVedtakOmUføretrygd,
-    brukerRettPåAAP = brukerRettPåAAP,
-)
-
-internal fun Yrkesskadevurdering.tilInnhold(registrerte: Yrkesskader?, oppgittISøknad: Boolean?) = YrkesskadeInnhold(
-    begrunnelse = begrunnelse,
-    erÅrsakssammenheng = erÅrsakssammenheng,
-    andelAvNedsettelsen = andelAvNedsettelsen?.prosentverdi(),
-    oppgittYrkesskadeISøknad = oppgittISøknad,
-    yrkesskader = registrerte?.yrkesskader.orEmpty().map { skade ->
-        val relevantSak = relevanteSaker.firstOrNull { it.referanse == skade.ref }
-        YrkesskadeSakInnhold(
-            ref = skade.ref,
-            erTilknyttet = relevantSak != null,
-            kilde = skade.kildesystem,
-            saksnummer = skade.saksnummer,
-            skadedato = skade.skadedato,
-            manuellYrkesskadeDato = relevantSak?.manuellYrkesskadeDato,
-            vedtaksdato = skade.vedtaksdato,
-            skadeart = skade.skadeart,
-            diagnose = skade.diagnose,
-            skadekombinasjoner = skade.skadekombinasjoner,
-            skadekombinasjonerTekst = skade.skadekombinasjonerTekst,
-        )
-    },
-)
-
-internal fun Fritaksvurdering.tilInnhold() = FritakMeldepliktInnhold(begrunnelse, harFritak)
-
-internal fun ArbeidsopptrappingVurdering.tilInnhold() =
-    ArbeidsopptrappingInnhold(begrunnelse, reellMulighetTilOpptrapping, rettPaaAAPIOpptrapping)
-
-internal fun EtableringEgenVirksomhetVurdering.tilInnhold() = EtableringEgenVirksomhetInnhold(
-    begrunnelse = begrunnelse,
-    virksomhetNavn = virksomhetNavn,
-    foreliggerFagligVurdering = foreliggerFagligVurdering,
-    jobberBrukerAktivMedVirksomheten = jobberBrukerAktivMedVirksomheten,
-    virksomhetErNy = virksomhetErNy,
-    brukerEierVirksomheten = brukerEierVirksomheten,
-    kanFøreTilSelvforsørget = kanFøreTilSelvforsørget,
-    fase = fase,
-    erRegistrertINødvendigeOffentligeRegister = erRegistrertINødvendigeOffentligeRegister,
-)
-
-internal fun VedtakslengdeVurdering.tilInnhold() = VedtakslengdeInnhold(begrunnelse, sluttdato, årsaker, vurdertManuelt)
-
-
-internal fun ArbeidsevneVurdering.tilInnhold() = ArbeidsevneInnhold(begrunnelse, arbeidsevne.prosentverdi())
-
-internal fun BeregningstidspunktVurdering.tilInnhold() = BeregningstidspunktInnhold(
-    begrunnelse = begrunnelse,
-    nedsattArbeidsevneDato = nedsattArbeidsevneEllerStudieevneDato,
-    årsak = årsak,
-    ytterligereNedsattBegrunnelse = ytterligereNedsattBegrunnelse,
-    ytterligereNedsattArbeidsevneDato = ytterligereNedsattArbeidsevneDato,
-    ytterligereNedsattÅrsak = ytterligereNedsattÅrsak,
-)
-
-internal fun YrkesskadeBeløpVurdering.tilInnhold(registrerte: Yrkesskader?) = YrkesskadeinntektInnhold(
-    begrunnelse = begrunnelse,
-    referanse = referanse,
-    antattÅrligInntekt = antattÅrligInntekt.verdi,
-    yrkesskade = registrerte?.yrkesskader.orEmpty().firstOrNull { it.ref == referanse }?.let { skade ->
-        YrkesskadeSakInnhold(
-            ref = skade.ref,
-            erTilknyttet = true,
-            kilde = skade.kildesystem,
-            saksnummer = skade.saksnummer,
-            skadedato = skade.skadedato,
-            manuellYrkesskadeDato = null,
-            vedtaksdato = skade.vedtaksdato,
-            skadeart = skade.skadeart,
-            diagnose = skade.diagnose,
-            skadekombinasjoner = skade.skadekombinasjoner,
-            skadekombinasjonerTekst = skade.skadekombinasjonerTekst,
-        )
-    },
-)
-
-internal fun ManuellInntektVurdering.tilInnhold() =
-    ManuellInntektInnhold(begrunnelse, år.value, belop?.verdi, eøsBeløp?.verdi, ferdigLignetPGI?.verdi)
-
-internal fun InntektsbortfallVurdering.tilInnhold() = InntektsbortfallInnhold(begrunnelse, rettTilUttak)
-
-internal fun ForeldreansvarVurdering.tilInnhold() =
-    BarnetilleggInnhold(begrunnelse, harForeldreAnsvar, erFosterforelder)
-
-internal fun Soningsvurdering.tilInnhold() = SoningInnhold(begrunnelse, skalOpphøre)
-
-internal fun HelseinstitusjonVurdering.tilInnhold() =
-    HelseinstitusjonInnhold(begrunnelse, faarFriKostOgLosji, forsoergerEktefelle, harFasteUtgifter)
-
-internal fun Avslag11_27Vurdering.tilInnhold(krav: RelevantKrav?) = Avslag11_27Innhold(
-    begrunnelse = begrunnelse,
-    harAnnenFullYtelse = harAnnenFullYtelse,
-    brukersYtelse = brukersYtelse,
-    brukersYtelseTom = brukersYtelseTom,
-    harSykepengegrunnlagOver2G = harSykepengegrunnlagOver2G,
-    harArbeidsgiverSykepengerUtbetaling = harArbeidsgiverSykepengerUtbetaling,
-    skalAvslås1127 = skalAvslås1127,
-    krav = when (krav) {
-        is RelevantSøknadKrav -> Avslag11_27KravInnhold(
-            krav.journalpostId.identifikator, KravType.RELEVANT_KRAV.name, krav.søknadsdato.dato, krav.muligRettFra
-        )
-
-        is RelevantMigrertKrav -> Avslag11_27KravInnhold(
-            null, KravType.MIGRERT_KRAV.name, null, krav.muligRettFra
-        )
-
-        null -> null
-    },
-)
