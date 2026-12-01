@@ -279,7 +279,10 @@ object ForutgåendeMedlemskapVurderingService {
         forutgåendePeriode: Periode
     ): TilhørighetVurdering {
         val bosattUtenforNorge =
-            grunnlag?.brukerPersonopplysning?.folkeregisterStatuser?.any { it.status != PersonStatus.bosatt && it.status != PersonStatus.doed }
+            grunnlag?.brukerPersonopplysning?.folkeregisterStatuser?.any {
+                it.status != PersonStatus.bosatt && it.status != PersonStatus.doed &&
+                        overlapperPeriode(it.gyldighetstidspunkt, it.opphoerstidspunkt, forutgåendePeriode)
+            }
 
         val adresser =
             grunnlag?.brukerPersonopplysning?.utenlandsAddresser
