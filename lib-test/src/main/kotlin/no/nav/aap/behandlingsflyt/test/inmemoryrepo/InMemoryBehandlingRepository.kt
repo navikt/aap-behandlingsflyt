@@ -112,6 +112,10 @@ object InMemoryBehandlingRepository : BehandlingRepository {
         }
     }
 
+    override fun hentSiste(antall: Int): List<Behandling> {
+        TODO("Not yet implemented")
+    }
+
     override fun oppdaterVurderingsbehovOgÅrsak(
         behandling: Behandling,
         vurderingsbehovOgÅrsak: VurderingsbehovOgÅrsak,
