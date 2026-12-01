@@ -473,9 +473,10 @@ class BeregnTilkjentYtelseTest {
             )
         )
 
-        assertThat(beregnTilkjentYtelse.segmenter()).hasSize(1)
-        assertThat(beregnTilkjentYtelse.segmenter().first().verdi.utbetalingsdato)
-            .isEqualTo(LocalDate.of(2026, 5, 12))
+        // Segmentet deles på 1. mai på grunn av ny grunnbeløpssats, men alle dager har samme utbetalingsdato
+        assertThat(beregnTilkjentYtelse.segmenter()).isNotEmpty
+        assertThat(beregnTilkjentYtelse.segmenter().map { it.verdi.utbetalingsdato })
+            .containsOnly(LocalDate.of(2026, 5, 12))
     }
 
     @Test
