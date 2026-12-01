@@ -75,7 +75,8 @@ class SøknadOmUtenlandsoppholdRepositoryImpl(
     }
 
     override fun lagre(behandlingId: BehandlingId, grunnlag: SøknadOmUtenlandsoppholdGrunnlag?) {
-        if (hentHvisEksisterer(behandlingId) == grunnlag) {
+        val eksisterende = hentHvisEksisterer(behandlingId)
+        if ((eksisterende == null && grunnlag == null) || grunnlag?.erSammeVurderingSom(eksisterende) == true) {
             return
         }
         deaktiverEksisterende(behandlingId)

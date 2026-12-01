@@ -44,7 +44,7 @@ class SøknadOmUtenlandsoppholdRepositoryImplTest {
     }
 
     @Test
-    fun `lagrer og henter opphold og begrunnelser med hvem som vurderte, når, og i hvilken behandling`() {
+    fun `lagrer og henter opphold og begrunnelser med hvem som har vurdert, når, og i hvilken behandling`() {
         dataSource.transaction { connection ->
             val behandling = finnEllerOpprettBehandling(connection, sak(connection))
             val repository = SøknadOmUtenlandsoppholdRepositoryImpl(connection)
@@ -70,6 +70,23 @@ class SøknadOmUtenlandsoppholdRepositoryImplTest {
 
             assertThat(repository.hentHvisEksisterer(behandling.id)).isEqualTo(andre)
             assertThat(antallGrunnlag(connection, behandling.id)).isEqualTo(2 to 1)
+        }
+    }
+
+    @Test
+    fun `lagring av samme vurdering i annen rekkefølge og med nytt tidspunkt lager ingen ny rad`() {
+        dataSource.transaction { connection ->
+            val behandling = finnEllerOpprettBehandling(connection, sak(connection))
+            val repository = SøknadOmUtenlandsoppholdRepositoryImpl(connection)
+            val grunnlag = grunnlag(behandling.id, LocalDateTime.of(2026, 11, 30, 12, 0, 0, 123_456_789))
+            val sammeVurdering = grunnlag(behandling.id, LocalDateTime.of(2026, 11, 30, 13, 0))
+                .let { it.copy(godkjente = it.godkjente.reversed()) }
+
+            repository.lagre(behandling.id, grunnlag)
+            repository.lagre(behandling.id, grunnlag)
+            repository.lagre(behandling.id, sammeVurdering)
+
+            assertThat(antallGrunnlag(connection, behandling.id)).isEqualTo(1 to 1)
         }
     }
 
@@ -130,16 +147,18 @@ class SøknadOmUtenlandsoppholdRepositoryImplTest {
             setRowMapper { it.getInt("ALLE") to it.getInt("AKTIVE") }
         }
 
-    private fun grunnlag(behandlingId: BehandlingId): SøknadOmUtenlandsoppholdGrunnlag {
-        val tidspunkt = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS)
+    private fun grunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS),
+    ): SøknadOmUtenlandsoppholdGrunnlag {
         fun opphold(land: String, fom: LocalDate, tom: LocalDate) =
             Opphold(land, Periode(fom, tom), Bruker("Z123456"), tidspunkt, behandlingId)
         return SøknadOmUtenlandsoppholdGrunnlag(
             godkjente = listOf(
-                opphold("SWE", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10)),
-                opphold("ESP", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 10)),
+                opphold("USA", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10)),
+                opphold("THA", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 10)),
             ),
-            underkjente = listOf(opphold("DNK", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 10))),
+            underkjente = listOf(opphold("AUS", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 10))),
             begrunnelser = listOf(
                 SøknadOmUtenlandsoppholdBegrunnelse(
                     SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT,
