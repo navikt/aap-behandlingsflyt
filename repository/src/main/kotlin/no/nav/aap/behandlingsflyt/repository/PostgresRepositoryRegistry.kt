@@ -44,6 +44,7 @@ import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.klage.TrekkKlageRepos
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.forutgåendemedlemskap.ForutgåendeMedlemskapRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.lovvalgmedlemskap.LovvalgMedlemskapRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.lovvalgmedlemskap.OppgittUtenlandsopplysningerRepositoryImpl
+import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.forutgåendemedlemskap.ForutgåendeDelvurderingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.lovvalgmedlemskap.LovvalgDelvurderingRepositoryImpl
 import no.nav.aap.overgangarbeid.OvergangArbeidRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.personopplysning.PersonopplysningForutgåendeRepositoryImpl
@@ -200,4 +201,5 @@ val postgresRepositoryRegistry = RepositoryRegistry()
     .register<ArenaMaksdatoRepositoryImpl>()
     .register<KandidatForPåminnelseRepositoryImpl>()
     .register<LovvalgDelvurderingRepositoryImpl>()
+    .register<ForutgåendeDelvurderingRepositoryImpl>()
     .register<SporingRepositoryImpl>()
