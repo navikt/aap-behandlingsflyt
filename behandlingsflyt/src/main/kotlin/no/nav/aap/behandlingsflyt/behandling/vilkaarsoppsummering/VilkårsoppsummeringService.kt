@@ -132,17 +132,56 @@ internal fun byggPerioder(
     forrigeBehandlingId: BehandlingId?,
     vurderingerFraForrigeBehandling: List<Oppsummeringsvurdering>
 ): List<Vurderingsperiode> {
-    val behandlingsrekkefølge = listOfNotNull(forrigeBehandlingId, behandlingId)
-    val posisjonIKjeden = behandlingsrekkefølge.withIndex().associate { it.value to it.index }
-    val eldsteLastedeBehandling = behandlingsrekkefølge.minOf { it.id }
+    val kjede = Behandlingskjede(behandlingId, forrigeBehandlingId, vurderingerFraForrigeBehandling)
+    val gjeldende = vurderinger.map { kjede.fyllInnOpphavsbehandling(it, behandlingId) }
+        .filter { kjede.posisjon(it.vurdertIBehandling) != null }
+        .distinct()
+    val vurderingerIForrigeBehandling = kjede.vurderingerIForrigeBehandling()
+
+    fun tilPeriode(vurdering: Oppsummeringsvurdering, periode: Periode?): Vurderingsperiode {
+        val historiske = kjede.historiskeVurderinger(vurderingerIForrigeBehandling, vurdering, periode)
+        return vurdering.tilVurderingsperiode(periode, behandlingId, historiske)
+    }
+
+    return gjeldende.groupBy { it.gruppe }.values.flatMap { gruppe ->
+        val utenPerioder = gruppe.filter { it.periode == null }
+        val periodiserte = gruppe.filter { it.periode != null }
+        val periodeløs = utenPerioder.maxWithOrNull(kjede.sortering)
+            ?.takeUnless { it.bruker == SYSTEMBRUKER }
+            ?.let { tilPeriode(it, null) }
+        val perioder = periodiserte.sortedWith(kjede.sortering).somTidslinje { requireNotNull(it.periode) }
+            .segmenter()
+            .filter { it.verdi.bruker != SYSTEMBRUKER }
+            .map { tilPeriode(it.verdi, it.periode) }
+        listOfNotNull(periodeløs) + perioder
+    }.sortedWith(compareBy<Vurderingsperiode> { it.fom }.thenBy { it.tom })
+}
+
+/** Behandlingene vi laster vurderinger fra: forrige og denne, i rekkefølge. */
+private class Behandlingskjede(
+    private val behandlingId: BehandlingId,
+    private val forrigeBehandlingId: BehandlingId?,
+    private val vurderingerFraForrigeBehandling: List<Oppsummeringsvurdering>
+) {
+    private val rekkefølge = listOfNotNull(forrigeBehandlingId, behandlingId)
+    private val posisjonIKjeden = rekkefølge.withIndex().associate { it.value to it.index }
+    private val eldsteLastedeBehandling = rekkefølge.minOf { it.id }
+
+    val sortering: Comparator<Oppsummeringsvurdering> =
+        compareBy<Oppsummeringsvurdering> { requireNotNull(posisjon(it.vurdertIBehandling)) }
+            .thenBy { it.opprettet }
+            .thenBy { it.periode?.fom }
 
     // Behandlinger eldre enn forrige behandling lastes ikke, men vurderinger videreført derfra gjelder fortsatt.
-    fun posisjonTilBehandling(id: BehandlingId?): Int? = id?.let {
+    fun posisjon(id: BehandlingId?): Int? = id?.let {
         posisjonIKjeden[it] ?: (-1).takeIf { _ -> it.id < eldsteLastedeBehandling }
     }
 
     // Eldre grunnlag mangler opphavsbehandling. Lik vurdering i forrige behandling er videreført.
-    fun fyllInnOpphavsbehandling(vurdering: Oppsummeringsvurdering, lestFraBehandling: BehandlingId): Oppsummeringsvurdering {
+    fun fyllInnOpphavsbehandling(
+        vurdering: Oppsummeringsvurdering,
+        lestFraBehandling: BehandlingId
+    ): Oppsummeringsvurdering {
         if (vurdering.vurdertIBehandling != null) return vurdering
         val erVidereført = forrigeBehandlingId != null &&
                 posisjonIKjeden.getValue(forrigeBehandlingId) <= posisjonIKjeden.getValue(lestFraBehandling) &&
@@ -151,60 +190,57 @@ internal fun byggPerioder(
         return vurdering.copy(vurdertIBehandling = opphav)
     }
 
-    val gjeldende = vurderinger.map { fyllInnOpphavsbehandling(it, behandlingId) }
-        .filter { posisjonTilBehandling(it.vurdertIBehandling) != null }
-        .distinct()
-    val sortering = compareBy<Oppsummeringsvurdering> { requireNotNull(posisjonTilBehandling(it.vurdertIBehandling)) }
-        .thenBy { it.opprettet }
-        .thenBy { it.periode?.fom }
-
     // Det som gjaldt i forrige behandling, uansett hvilken behandling vurderingen opprinnelig ble gjort i.
     // Erstattede utkast i samme behandling er ikke med.
-    val vurderingerIForrigeBehandling = forrigeBehandlingId?.let { id ->
-        vurderingerFraForrigeBehandling.map { fyllInnOpphavsbehandling(it, id) }
-            .filter { (posisjonTilBehandling(it.vurdertIBehandling) ?: Int.MAX_VALUE) <= posisjonIKjeden.getValue(id) }
-            .groupBy { it.gruppe }.values.flatMap { gruppe ->
-                listOfNotNull(gruppe.filter { it.periode == null }.maxWithOrNull(sortering)) +
-                        gruppe.filter { it.periode != null }.sortedWith(sortering)
-                            .somTidslinje { requireNotNull(it.periode) }.segmenter()
-                            .map { it.verdi.copy(periode = it.periode) }
-            }
-    }.orEmpty().filter { it.bruker != SYSTEMBRUKER }.distinct()
-
-    fun periode(vurdering: Oppsummeringsvurdering, periode: Periode?): Vurderingsperiode {
-        val historiske = vurderingerIForrigeBehandling.filter { gammel ->
-            gammel.gruppe == vurdering.gruppe &&
-                    requireNotNull(posisjonTilBehandling(gammel.vurdertIBehandling)) <
-                    requireNotNull(posisjonTilBehandling(vurdering.vurdertIBehandling)) &&
-                    (periode == null || gammel.periode == null || gammel.periode.overlapper(periode))
-        }.sortedWith(sortering.reversed()).map {
-            TidligereVurdering(
-                it.periode?.fom,
-                it.periode?.tom?.takeUnless { tom -> tom == Tid.MAKS },
-                it.status,
-                it.innholdEllerTekst(),
-                it.vurdertAv()
-            )
-        }
-        return Vurderingsperiode(
-            periode?.fom,
-            periode?.tom?.takeUnless { it == Tid.MAKS },
-            vurdering.status,
-            vurdering.innholdEllerTekst(),
-            vurdering.vurdertIBehandling == behandlingId,
-            vurdering.vurdertAv(),
-            historiske
-        )
+    fun vurderingerIForrigeBehandling(): List<Oppsummeringsvurdering> {
+        val id = forrigeBehandlingId ?: return emptyList()
+        return vurderingerFraForrigeBehandling.map { fyllInnOpphavsbehandling(it, id) }
+            .filter { (posisjon(it.vurdertIBehandling) ?: Int.MAX_VALUE) <= posisjonIKjeden.getValue(id) }
+            .groupBy { it.gruppe }.values.flatMap { gjeldendePerioder(it, sortering) }
+            .filter { it.bruker != SYSTEMBRUKER }
+            .distinct()
     }
 
-    return gjeldende.groupBy { it.gruppe }.values.flatMap { gruppe ->
-        val utenPerioder = gruppe.filter { it.periode == null }
-        val periodiserte = gruppe.filter { it.periode != null }
-        listOfNotNull(
-            utenPerioder.maxWithOrNull(sortering)?.takeUnless { it.bruker == SYSTEMBRUKER }?.let { periode(it, null) }
-        ) +
-                periodiserte.sortedWith(sortering).somTidslinje { requireNotNull(it.periode) }.segmenter()
-                    .filter { it.verdi.bruker != SYSTEMBRUKER }
-                    .map { periode(it.verdi, it.periode) }
-    }.sortedWith(compareBy<Vurderingsperiode> { it.fom }.thenBy { it.tom })
+    fun historiskeVurderinger(
+        vurderingerIForrigeBehandling: List<Oppsummeringsvurdering>,
+        vurdering: Oppsummeringsvurdering,
+        periode: Periode?
+    ): List<TidligereVurdering> =
+        vurderingerIForrigeBehandling.filter { gammel ->
+            gammel.gruppe == vurdering.gruppe &&
+                    requireNotNull(posisjon(gammel.vurdertIBehandling)) <
+                    requireNotNull(posisjon(vurdering.vurdertIBehandling)) &&
+                    (periode == null || gammel.periode == null || gammel.periode.overlapper(periode))
+        }.sortedWith(sortering.reversed()).map { it.tilTidligereVurdering() }
 }
+
+private fun gjeldendePerioder(
+    gruppe: List<Oppsummeringsvurdering>,
+    sortering: Comparator<Oppsummeringsvurdering>
+): List<Oppsummeringsvurdering> =
+    listOfNotNull(gruppe.filter { it.periode == null }.maxWithOrNull(sortering)) +
+            gruppe.filter { it.periode != null }.sortedWith(sortering)
+                .somTidslinje { requireNotNull(it.periode) }.segmenter()
+                .map { it.verdi.copy(periode = it.periode) }
+
+private fun Oppsummeringsvurdering.tilTidligereVurdering() = TidligereVurdering(
+    periode?.fom,
+    periode?.tom?.takeUnless { it == Tid.MAKS },
+    status,
+    innholdEllerTekst(),
+    vurdertAv()
+)
+
+private fun Oppsummeringsvurdering.tilVurderingsperiode(
+    periode: Periode?,
+    behandlingId: BehandlingId,
+    historiske: List<TidligereVurdering>
+) = Vurderingsperiode(
+    periode?.fom,
+    periode?.tom?.takeUnless { it == Tid.MAKS },
+    status,
+    innholdEllerTekst(),
+    vurdertIBehandling == behandlingId,
+    vurdertAv(),
+    historiske
+)
