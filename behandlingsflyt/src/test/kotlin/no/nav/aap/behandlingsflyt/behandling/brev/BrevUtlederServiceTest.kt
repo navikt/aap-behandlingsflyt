@@ -103,6 +103,7 @@ import no.nav.aap.behandlingsflyt.test.juli
 import no.nav.aap.behandlingsflyt.test.juni
 import no.nav.aap.behandlingsflyt.test.mars
 import no.nav.aap.behandlingsflyt.test.mai
+import no.nav.aap.behandlingsflyt.test.november
 import no.nav.aap.behandlingsflyt.test.oktober
 import no.nav.aap.behandlingsflyt.test.september
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
@@ -203,6 +204,66 @@ class BrevUtlederServiceTest {
             assertEquals(TypeBrev.VEDTAK_UTVID_VEDTAKSLENGDE, resultat.vedtakslengdeTypeBrev)
             assertEquals(sisteDagRevurdering, resultat.sisteDagMedYtelse)
             assertEquals(sisteDagFørstegang.plusDays(1), resultat.utvidetAapFomDato)
+        }
+
+        @ParameterizedTest
+        @EnumSource(
+            value = TypeBrev::class,
+            names = ["VEDTAK_UTVID_VEDTAKSLENGDE", "VEDTAK_FORLENGELSE_UNDER_ETT_ÅR_11_12"]
+        )
+        fun `forlengelsesbrev får antall barn og gradert dagsats inkludert barnetillegg ved forlengelsens start`(
+            forventetTypeBrev: TypeBrev
+        ) {
+            val revurdering = gittRevurderingForUtvidetVedtakslengde(
+                avslagsårsak = if (forventetTypeBrev == TypeBrev.VEDTAK_UTVID_VEDTAKSLENGDE) {
+                    null
+                } else {
+                    setOf(Avslagsårsak.ORDINÆRKVOTE_BRUKT_OPP)
+                }
+            )
+            val førstePeriode = Periode(1 september 2025, 31 oktober 2025)
+            val andrePeriode = Periode(1 november 2025, 31 desember 2025)
+            gittUnderveisGrunnlag(
+                revurdering.id,
+                underveisperiode(
+                    periode = Periode(førstePeriode.fom, andrePeriode.tom),
+                    rettighetsType = RettighetsType.BISTANDSBEHOV,
+                    utfall = Utfall.OPPFYLT,
+                    fastsattArbeidsevne = Prosent.`0_PROSENT`
+                )
+            )
+            val ytelseVedStart = tilkjentYtelse(Beløp(1000), førstePeriode.tom).let {
+                it.copy(
+                    antallBarn = 2,
+                    barnetilleggsats = Beløp(37),
+                    barnetillegg = Beløp(74),
+                    graderingGrunnlag = it.graderingGrunnlag.copy(samordningGradering = Prosent(50))
+                )
+            }
+            tilkjentYtelseRepository.lagre(
+                revurdering.id,
+                tidslinjeOf(
+                    førstePeriode to ytelseVedStart,
+                    andrePeriode to ytelseVedStart.copy(
+                        dagsats = Beløp(1200),
+                        antallBarn = 1,
+                        barnetillegg = Beløp(37),
+                        utbetalingsdato = andrePeriode.tom
+                    )
+                )
+            )
+
+            val resultat = brevUtlederService.utledBehovForMeldingOmVedtak(
+                revurdering.id,
+                rettighetsperiode
+            )
+
+            assertIs<UtvidVedtakslengde>(resultat)
+            assertEquals(forventetTypeBrev, resultat.vedtakslengdeTypeBrev)
+            assertEquals(førstePeriode.fom, resultat.utvidetAapFomDato)
+            val tilkjentYtelse = assertNotNull(resultat.tilkjentYtelse)
+            assertEquals(2, tilkjentYtelse.antallBarn)
+            assertEquals(Beløp(537), tilkjentYtelse.gradertDagsatsInkludertBarnetillegg)
         }
 
         @ParameterizedTest(name = "skal utlede brevtype {1} for avslagsårsak {0}")
@@ -2669,6 +2730,7 @@ class BrevUtlederServiceTest {
         periode: Periode,
         rettighetsType: RettighetsType?,
         utfall: Utfall,
+        fastsattArbeidsevne: Prosent = Prosent.`100_PROSENT`
     ): Underveisperiode {
         return Underveisperiode(
             periode = periode,
@@ -2684,7 +2746,7 @@ class BrevUtlederServiceTest {
             arbeidsgradering = ArbeidsGradering(
                 totaltAntallTimer = TimerArbeid(BigDecimal(0)),
                 andelArbeid = Prosent.`0_PROSENT`,
-                fastsattArbeidsevne = Prosent.`100_PROSENT`,
+                fastsattArbeidsevne = fastsattArbeidsevne,
                 gradering = Prosent.`100_PROSENT`,
                 opplysningerMottatt = null,
             ),
