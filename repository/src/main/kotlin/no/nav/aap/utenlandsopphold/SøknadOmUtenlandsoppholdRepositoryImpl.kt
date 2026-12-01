@@ -22,7 +22,7 @@ class SøknadOmUtenlandsoppholdRepositoryImpl(
         val opphold = connection.queryList(
             """
             SELECT LAND, PERIODE, GODKJENT, VURDERT_AV, VURDERT_TIDSPUNKT, VURDERT_I_BEHANDLING
-            FROM SOKNAD_OM_UTENLANDSOPPHOLD_OPPHOLD
+            FROM SOKNAD_OM_UTENLANDSOPPHOLD_VURDERING
             WHERE VURDERINGER_ID = ?
             ORDER BY LOWER(PERIODE), ID
             """.trimIndent()
@@ -89,7 +89,7 @@ class SøknadOmUtenlandsoppholdRepositoryImpl(
 
         connection.executeBatch(
             """
-            INSERT INTO SOKNAD_OM_UTENLANDSOPPHOLD_OPPHOLD
+            INSERT INTO SOKNAD_OM_UTENLANDSOPPHOLD_VURDERING
             (VURDERINGER_ID, LAND, PERIODE, GODKJENT, VURDERT_AV, VURDERT_TIDSPUNKT, VURDERT_I_BEHANDLING)
             VALUES (?, ?, ?::daterange, ?, ?, ?, ?)
             """.trimIndent(),
@@ -177,7 +177,7 @@ class SøknadOmUtenlandsoppholdRepositoryImpl(
         val slettedeRader = connection.executeReturnUpdated(
             """
             DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG WHERE BEHANDLING_ID = ?;
-            DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_OPPHOLD WHERE VURDERINGER_ID = ANY(?::bigint[]);
+            DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_VURDERING WHERE VURDERINGER_ID = ANY(?::bigint[]);
             DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_BEGRUNNELSE WHERE VURDERINGER_ID = ANY(?::bigint[]);
             DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_VURDERINGER WHERE ID = ANY(?::bigint[]);
             """.trimIndent()
