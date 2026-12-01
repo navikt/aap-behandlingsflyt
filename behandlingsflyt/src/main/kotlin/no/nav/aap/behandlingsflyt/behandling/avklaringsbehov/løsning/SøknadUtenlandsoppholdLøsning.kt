@@ -15,7 +15,7 @@ import no.nav.aap.lookup.repository.RepositoryProvider
 import no.nav.aap.utenlandsopphold.Innsending
 import no.nav.aap.utenlandsopphold.NyeOpphold
 import no.nav.aap.utenlandsopphold.NyttOpphold
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
 import java.time.LocalDate
 
 /**
@@ -31,7 +31,7 @@ class SøknadUtenlandsoppholdLøsning(
     @param:JsonProperty("nyeGodkjente", required = true) val nyeGodkjente: List<UtenlandsoppholdDto>,
     @param:JsonProperty("nyeUnderkjente", required = true) val nyeUnderkjente: List<UtenlandsoppholdDto>,
     @param:JsonProperty("slettede") val slettede: List<LocalDate> = emptyList(),
-    @param:JsonProperty("utfall", required = true) val utfall: SøknadUtenlandsoppholdUtfall,
+    @param:JsonProperty("utfall", required = true) val utfall: SøknadOmUtenlandsoppholdUtfall,
     @param:JsonProperty("begrunnelse", required = true) val begrunnelse: String,
     @param:JsonProperty(
         "behovstype",

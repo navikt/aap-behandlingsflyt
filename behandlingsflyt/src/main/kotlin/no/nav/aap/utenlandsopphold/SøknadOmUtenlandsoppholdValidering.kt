@@ -5,21 +5,21 @@ import no.nav.aap.komponenter.type.Periode
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-object SøknadUtenlandsoppholdValidering {
+object SøknadOmUtenlandsoppholdValidering {
     private val gyldigeLandkoder: Set<String> = Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA3)
     private val datoformat = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     
     fun valider(
         innsending: Innsending,
-        utfall: SøknadUtenlandsoppholdUtfall,
+        utfall: SøknadOmUtenlandsoppholdUtfall,
         begrunnelse: String,
-        vedtatt: SøknadUtenlandsoppholdGrunnlag?,
+        vedtatt: SøknadOmUtenlandsoppholdGrunnlag?,
         kanEndreVedtatte: Boolean,
     ) {
         if (begrunnelse.isBlank()) {
             throw UgyldigForespørselException("Begrunnelse må fylles ut.")
         }
-        if (utfall == SøknadUtenlandsoppholdUtfall.ENDRET && !kanEndreVedtatte) {
+        if (utfall == SøknadOmUtenlandsoppholdUtfall.ENDRET && !kanEndreVedtatte) {
             throw UgyldigForespørselException(
                 "Vedtatte opphold kan bare endres i en manuelt opprettet behandling."
             )
@@ -48,41 +48,41 @@ object SøknadUtenlandsoppholdValidering {
         }
     }
 
-    private fun validerUtfall(innsending: Innsending, utfall: SøknadUtenlandsoppholdUtfall) {
+    private fun validerUtfall(innsending: Innsending, utfall: SøknadOmUtenlandsoppholdUtfall) {
         val nye = innsending.nye
         val harSlettede = innsending.slettede.isNotEmpty()
-        if (harSlettede && utfall != SøknadUtenlandsoppholdUtfall.ENDRET) {
+        if (harSlettede && utfall != SøknadOmUtenlandsoppholdUtfall.ENDRET) {
             throw UgyldigForespørselException("Vedtatte opphold kan bare slettes ved endring.")
         }
         val feil = when (utfall) {
-            SøknadUtenlandsoppholdUtfall.GODKJENT -> when {
+            SøknadOmUtenlandsoppholdUtfall.GODKJENT -> when {
                 nye.underkjente.isNotEmpty() ->
                     "Underkjente opphold kan bare fylles ut ved underkjenning eller delvis godkjenning."
                 nye.godkjente.isEmpty() -> "Godkjenning krever minst ett godkjent opphold."
                 else -> null
             }
 
-            SøknadUtenlandsoppholdUtfall.UNDERKJENT -> when {
+            SøknadOmUtenlandsoppholdUtfall.UNDERKJENT -> when {
                 nye.godkjente.isNotEmpty() ->
                     "Godkjente opphold kan bare fylles ut ved godkjenning eller delvis godkjenning."
                 nye.underkjente.isEmpty() -> "Underkjenning krever minst ett underkjent opphold."
                 else -> null
             }
 
-            SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT ->
+            SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT ->
                 "Delvis godkjenning krever minst ett godkjent og ett underkjent opphold."
                     .takeIf { nye.godkjente.isEmpty() || nye.underkjente.isEmpty() }
 
-            SøknadUtenlandsoppholdUtfall.ENDRET ->
+            SøknadOmUtenlandsoppholdUtfall.ENDRET ->
                 "Endring krever at minst ett vedtatt opphold slettes.".takeIf { !harSlettede }
 
-            SøknadUtenlandsoppholdUtfall.INGEN_ENDRING ->
+            SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING ->
                 "Ved ingen endring kan det ikke registreres opphold.".takeIf { !nye.erTom() }
         }
         feil?.let { throw UgyldigForespørselException(it) }
     }
 
-    private fun validerSlettede(innsending: Innsending, vedtatt: SøknadUtenlandsoppholdGrunnlag?) {
+    private fun validerSlettede(innsending: Innsending, vedtatt: SøknadOmUtenlandsoppholdGrunnlag?) {
         val vedtatteFom = vedtatt?.alleOpphold().orEmpty().map { it.periode.fom }.toSet()
         innsending.slettede.firstOrNull { it !in vedtatteFom }?.let {
             throw UgyldigForespørselException(

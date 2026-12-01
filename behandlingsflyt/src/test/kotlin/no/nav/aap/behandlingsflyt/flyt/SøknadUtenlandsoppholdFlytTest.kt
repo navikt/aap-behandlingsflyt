@@ -17,12 +17,12 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdRepository
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.GODKJENT
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.UNDERKJENT
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.GODKJENT
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.UNDERKJENT
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -71,7 +71,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         val andre = opprettManuellUtenlandsoppholdBehandling()
         prosesserBehandling(andre)
         hentBehandling(andre.referanse)
-            .løsAvklaringsBehov(løsning(utfall = SøknadUtenlandsoppholdUtfall.INGEN_ENDRING))
+            .løsAvklaringsBehov(løsning(utfall = SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING))
             .medKontekst {
                 assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET)
                 assertThat(avklaringsbehovSomMåLøses).isEmpty()
@@ -153,7 +153,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         val endring = løsning(
             underkjente = listOf(opphold("DNK", 1, 7)),
             slettede = listOf(LocalDate.of(2026, 1, 1)),
-            utfall = SøknadUtenlandsoppholdUtfall.ENDRET,
+            utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET,
         )
         assertThatThrownBy { søknad.løsAvklaringsBehov(endring) }
             .isInstanceOf(UgyldigForespørselException::class.java)
@@ -181,7 +181,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         godkjente: List<UtenlandsoppholdDto> = emptyList(),
         underkjente: List<UtenlandsoppholdDto> = emptyList(),
         slettede: List<LocalDate> = emptyList(),
-        utfall: SøknadUtenlandsoppholdUtfall = GODKJENT,
+        utfall: SøknadOmUtenlandsoppholdUtfall = GODKJENT,
     ) = SøknadUtenlandsoppholdLøsning(
         nyeGodkjente = godkjente,
         nyeUnderkjente = underkjente,
@@ -194,7 +194,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         UtenlandsoppholdDto(land, LocalDate.of(2026, 1, fraDag), LocalDate.of(2026, 1, tilDag))
 
     private fun hentGrunnlag(behandlingId: BehandlingId) = dataSource.transaction(readOnly = true) { connection ->
-        postgresRepositoryRegistry.provider(connection).provide<SøknadUtenlandsoppholdRepository>()
+        postgresRepositoryRegistry.provider(connection).provide<SøknadOmUtenlandsoppholdRepository>()
             .hentHvisEksisterer(behandlingId)!!
     }
 

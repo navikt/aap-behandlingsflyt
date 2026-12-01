@@ -23,13 +23,13 @@ import no.nav.aap.tilgang.BehandlingPathParam
 import no.nav.aap.tilgang.getGrunnlag
 import javax.sql.DataSource
 
-fun NormalOpenAPIRoute.søknadUtenlandsoppholdGrunnlagApi(
+fun NormalOpenAPIRoute.søknadOmUtenlandsoppholdGrunnlagApi(
     dataSource: DataSource,
     repositoryRegistry: RepositoryRegistry,
     gatewayProvider: GatewayProvider
 ) {
-    route("/api/behandling/{referanse}/grunnlag/soknad-utenlandsopphold") {
-        getGrunnlag<BehandlingReferanse, SøknadUtenlandsoppholdGrunnlagResponse>(
+    route("/api/behandling/{referanse}/grunnlag/soknad-om-utenlandsopphold") {
+        getGrunnlag<BehandlingReferanse, SøknadOmUtenlandsoppholdGrunnlagResponse>(
             relevanteIdenterResolver = relevanteIdenterForBehandlingResolver(repositoryRegistry, dataSource),
             behandlingPathParam = BehandlingPathParam("referanse"),
             påkrevdRolle = Definisjon.VURDER_SØKNAD_UTENLANDSOPPHOLD.løsesAv
@@ -38,7 +38,7 @@ fun NormalOpenAPIRoute.søknadUtenlandsoppholdGrunnlagApi(
                 val repositoryProvider = repositoryRegistry.provider(connection)
                 val behandling = BehandlingReferanseService(repositoryProvider.provide<BehandlingRepository>())
                     .behandling(req)
-                val repository = repositoryProvider.provide<SøknadUtenlandsoppholdRepository>()
+                val repository = repositoryProvider.provide<SøknadOmUtenlandsoppholdRepository>()
                 val vurdertAvService = VurdertAvService(repositoryProvider, gatewayProvider)
 
                 val vedtatt = behandling.forrigeBehandlingId?.let { repository.hentHvisEksisterer(it) }
@@ -47,7 +47,7 @@ fun NormalOpenAPIRoute.søknadUtenlandsoppholdGrunnlagApi(
                 // Uten gjeldende grunnlag er ingenting vurdert i behandlingen, og ingenting er slettet.
                 fun List<Opphold>.slettede() = gjeldende?.let { g -> filterNot { it in g.alleOpphold() } }.orEmpty()
 
-                SøknadUtenlandsoppholdGrunnlagResponse(
+                SøknadOmUtenlandsoppholdGrunnlagResponse(
                     harTilgangTilÅSaksbehandle = kanSaksbehandle() && !behandling.status().erVedtatt(),
                     kanEndreVedtatte = behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.MANUELL_OPPRETTELSE &&
                         !vedtatt?.alleOpphold().isNullOrEmpty(),
@@ -86,7 +86,7 @@ private fun Avklaringsbehovene.ingenEndring(
         ?.lastOrNull { it.status == Status.AVSLUTTET && it.endretAv != SYSTEMBRUKER }
         ?: return null
     return UtenlandsoppholdBegrunnelseResponse(
-        utfall = SøknadUtenlandsoppholdUtfall.INGEN_ENDRING,
+        utfall = SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING,
         begrunnelse = løsning.begrunnelse,
         vurderingerMeta = vurdertAvService.byggVurderingerMeta(
             definisjon = Definisjon.VURDER_SØKNAD_UTENLANDSOPPHOLD,

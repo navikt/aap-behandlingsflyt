@@ -21,7 +21,7 @@ data class Opphold(
 )
 
 /** Saksbehandlers samlede utfall for søknaden i én behandling. */
-enum class SøknadUtenlandsoppholdUtfall {
+enum class SøknadOmUtenlandsoppholdUtfall {
     GODKJENT,
     UNDERKJENT,
     DELVIS_GODKJENT,
@@ -38,18 +38,18 @@ enum class SøknadUtenlandsoppholdUtfall {
     INGEN_ENDRING,
 }
 
-data class SøknadUtenlandsoppholdBegrunnelse(
-    val utfall: SøknadUtenlandsoppholdUtfall,
+data class SøknadOmUtenlandsoppholdBegrunnelse(
+    val utfall: SøknadOmUtenlandsoppholdUtfall,
     val begrunnelse: String,
     val vurdertAv: Bruker,
     val vurdertTidspunkt: LocalDateTime,
     val vurdertIBehandling: BehandlingId,
 )
 
-data class SøknadUtenlandsoppholdGrunnlag(
+data class SøknadOmUtenlandsoppholdGrunnlag(
     val godkjente: List<Opphold>,
     val underkjente: List<Opphold>,
-    val begrunnelser: List<SøknadUtenlandsoppholdBegrunnelse>,
+    val begrunnelser: List<SøknadOmUtenlandsoppholdBegrunnelse>,
 ) {
     fun erVurdertI(behandlingId: BehandlingId): Boolean =
         begrunnelser.any { it.vurdertIBehandling == behandlingId }
@@ -63,15 +63,15 @@ data class SøknadUtenlandsoppholdGrunnlag(
          * `vurdertAv`. Alt som er vurdert tidligere i denne behandlingen, erstattes.
          */
         fun medNyVurdering(
-            vedtatt: SøknadUtenlandsoppholdGrunnlag?,
+            vedtatt: SøknadOmUtenlandsoppholdGrunnlag?,
             innsending: Innsending,
-            utfall: SøknadUtenlandsoppholdUtfall,
+            utfall: SøknadOmUtenlandsoppholdUtfall,
             begrunnelse: String,
             vurdertAv: Bruker,
             vurdertTidspunkt: LocalDateTime,
             behandlingId: BehandlingId,
-        ): SøknadUtenlandsoppholdGrunnlag {
-            require(utfall != SøknadUtenlandsoppholdUtfall.INGEN_ENDRING) {
+        ): SøknadOmUtenlandsoppholdGrunnlag {
+            require(utfall != SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING) {
                 "Ingen endring skal ikke lagres i grunnlaget"
             }
             val slettede = innsending.slettede.toSet()
@@ -80,12 +80,12 @@ data class SøknadUtenlandsoppholdGrunnlag(
                 Opphold(it.land, it.periode, vurdertAv, vurdertTidspunkt, behandlingId)
             }
 
-            return SøknadUtenlandsoppholdGrunnlag(
+            return SøknadOmUtenlandsoppholdGrunnlag(
                 godkjente = (vedtatt?.godkjente.orEmpty().utenSlettede() + innsending.nye.godkjente.tilOpphold())
                     .sortedBy { it.periode.fom },
                 underkjente = (vedtatt?.underkjente.orEmpty().utenSlettede() + innsending.nye.underkjente.tilOpphold())
                     .sortedBy { it.periode.fom },
-                begrunnelser = vedtatt?.begrunnelser.orEmpty() + SøknadUtenlandsoppholdBegrunnelse(
+                begrunnelser = vedtatt?.begrunnelser.orEmpty() + SøknadOmUtenlandsoppholdBegrunnelse(
                     utfall = utfall,
                     begrunnelse = begrunnelse,
                     vurdertAv = vurdertAv,

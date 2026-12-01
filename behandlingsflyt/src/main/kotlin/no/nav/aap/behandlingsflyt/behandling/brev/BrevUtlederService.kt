@@ -94,8 +94,8 @@ import no.nav.aap.lookup.repository.RepositoryProvider
 import no.nav.aap.meldeplikt.MeldepliktGrunnlag
 import no.nav.aap.meldeplikt.MeldepliktRepository
 import no.nav.aap.student.StudentRepository
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdRepository
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepository
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
 import org.slf4j.LoggerFactory
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -141,7 +141,7 @@ class BrevUtlederService(
     private val påklagetBehandlingRepository: PåklagetBehandlingRepository,
     private val tilbakekrevingRepository: TilbakekrevingRepository,
     private val vedtakService: VedtakService,
-    private val søknadUtenlandsoppholdRepository: SøknadUtenlandsoppholdRepository
+    private val søknadOmUtenlandsoppholdRepository: SøknadOmUtenlandsoppholdRepository
 ) {
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         behandlingRepository = repositoryProvider.provide(),
@@ -184,7 +184,7 @@ class BrevUtlederService(
         påklagetBehandlingRepository = repositoryProvider.provide(),
         tilbakekrevingRepository = repositoryProvider.provide(),
         vedtakService = VedtakService(repositoryProvider, gatewayProvider),
-        søknadUtenlandsoppholdRepository = repositoryProvider.provide()
+        søknadOmUtenlandsoppholdRepository = repositoryProvider.provide()
     )
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -377,12 +377,12 @@ class BrevUtlederService(
                 return null // TODO
 
             TypeBehandling.Utenlandsopphold -> {
-                val utfall = søknadUtenlandsoppholdRepository.hentHvisEksisterer(behandlingId)
+                val utfall = søknadOmUtenlandsoppholdRepository.hentHvisEksisterer(behandlingId)
                     ?.begrunnelser
                     ?.firstOrNull { it.vurdertIBehandling == behandlingId }
                     ?.utfall
                 // TODO: Placeholder til egne brevmaler for søknad om opphold i utlandet er på plass
-                return if (utfall != null && utfall != SøknadUtenlandsoppholdUtfall.ENDRET) VedtakEndring else null
+                return if (utfall != null && utfall != SøknadOmUtenlandsoppholdUtfall.ENDRET) VedtakEndring else null
             }
         }
     }

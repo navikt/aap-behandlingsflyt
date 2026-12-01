@@ -63,7 +63,7 @@ val inMemoryRepositoryRegistry = RepositoryRegistry().apply {
     register<InMemoryKlagebehandlingKontorRepository>()
     register<ImMemoryKlagebehandlingNayRepository>()
     register<InMemoryMeldepliktRepository>()
-    register<InMemorySøknadUtenlandsoppholdRepository>()
+    register<InMemorySøknadOmUtenlandsoppholdRepository>()
     register<InMemoryArbeidsopptrappingRepository>()
     register<InMemoryStansOpphørRepository>()
     register<InMemoryBarnetilleggRepository>()

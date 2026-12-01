@@ -29,7 +29,7 @@ import no.nav.aap.behandlingsflyt.test.Fakes
 import no.nav.aap.behandlingsflyt.test.MockDataSource
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
-import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadUtenlandsoppholdRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadOmUtenlandsoppholdRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryRegistry
 import no.nav.aap.behandlingsflyt.test.testGatewayProvider
 import no.nav.aap.komponenter.type.Periode
@@ -38,20 +38,20 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 @Fakes
-class SøknadUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
+class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
 
     @Test
     fun `skiller vedtatte opphold fra nye opphold og begrunnelsen i denne behandlingen`() {
         val sak = opprettInMemorySak()
         val forrige = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
         val behandling = opprettBehandling(sak, TypeBehandling.Utenlandsopphold, forrigeBehandlingId = forrige.id)
-        val vedtatt = SøknadUtenlandsoppholdGrunnlag(
+        val vedtatt = SøknadOmUtenlandsoppholdGrunnlag(
             godkjente = listOf(opphold("SWE", 1, 10, forrige.id)),
             underkjente = emptyList(),
             begrunnelser = listOf(begrunnelse("Vedtatt", forrige.id)),
         )
-        InMemorySøknadUtenlandsoppholdRepository.lagre(forrige.id, vedtatt)
-        InMemorySøknadUtenlandsoppholdRepository.lagre(
+        InMemorySøknadOmUtenlandsoppholdRepository.lagre(forrige.id, vedtatt)
+        InMemorySøknadOmUtenlandsoppholdRepository.lagre(
             behandling.id,
             vedtatt.copy(
                 underkjente = listOf(opphold("DNK", 20, 25, behandling.id)),
@@ -76,13 +76,13 @@ class SøknadUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
         val forrige = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
         val behandling = opprettBehandling(sak, TypeBehandling.Utenlandsopphold, forrigeBehandlingId = forrige.id)
         val uendret = opphold("SWE", 1, 10, forrige.id)
-        val vedtatt = SøknadUtenlandsoppholdGrunnlag(
+        val vedtatt = SøknadOmUtenlandsoppholdGrunnlag(
             godkjente = listOf(uendret),
             underkjente = listOf(opphold("DNK", 20, 25, forrige.id)),
             begrunnelser = listOf(begrunnelse("Vedtatt", forrige.id)),
         )
-        InMemorySøknadUtenlandsoppholdRepository.lagre(forrige.id, vedtatt)
-        InMemorySøknadUtenlandsoppholdRepository.lagre(
+        InMemorySøknadOmUtenlandsoppholdRepository.lagre(forrige.id, vedtatt)
+        InMemorySøknadOmUtenlandsoppholdRepository.lagre(
             behandling.id,
             vedtatt.copy(
                 godkjente = listOf(uendret, opphold("DNK", 21, 26, behandling.id)),
@@ -103,13 +103,13 @@ class SøknadUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
         val sak = opprettInMemorySak()
         val forrige = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
         val behandling = opprettBehandling(sak, TypeBehandling.Utenlandsopphold, forrigeBehandlingId = forrige.id)
-        val vedtatt = SøknadUtenlandsoppholdGrunnlag(
+        val vedtatt = SøknadOmUtenlandsoppholdGrunnlag(
             godkjente = listOf(opphold("SWE", 1, 10, forrige.id)),
             underkjente = emptyList(),
             begrunnelser = listOf(begrunnelse("Vedtatt", forrige.id)),
         )
-        InMemorySøknadUtenlandsoppholdRepository.lagre(forrige.id, vedtatt)
-        InMemorySøknadUtenlandsoppholdRepository.lagre(behandling.id, vedtatt)
+        InMemorySøknadOmUtenlandsoppholdRepository.lagre(forrige.id, vedtatt)
+        InMemorySøknadOmUtenlandsoppholdRepository.lagre(behandling.id, vedtatt)
         Avklaringsbehovene(InMemoryAvklaringsbehovRepository, behandling.id).apply {
             opprett(
                 Definisjon.VURDER_SØKNAD_UTENLANDSOPPHOLD,
@@ -134,9 +134,9 @@ class SøknadUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
     fun `vedtatte opphold kan bare endres i manuelt opprettet behandling med vedtatte opphold`() {
         val sak = opprettInMemorySak()
         val forrige = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
-        InMemorySøknadUtenlandsoppholdRepository.lagre(
+        InMemorySøknadOmUtenlandsoppholdRepository.lagre(
             forrige.id,
-            SøknadUtenlandsoppholdGrunnlag(listOf(opphold("SWE", 1, 10, forrige.id)), emptyList(), emptyList()),
+            SøknadOmUtenlandsoppholdGrunnlag(listOf(opphold("SWE", 1, 10, forrige.id)), emptyList(), emptyList()),
         )
         val søknad = opprettBehandling(sak, TypeBehandling.Utenlandsopphold, forrigeBehandlingId = forrige.id)
         val manuell = opprettManuellBehandling(sak, forrigeBehandlingId = forrige.id)
@@ -216,7 +216,7 @@ class SøknadUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
     }
 
     private fun com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute.api() =
-        søknadUtenlandsoppholdGrunnlagApi(
+        søknadOmUtenlandsoppholdGrunnlagApi(
             dataSource = MockDataSource(),
             repositoryRegistry = inMemoryRepositoryRegistry,
             gatewayProvider = testGatewayProvider(),
@@ -233,7 +233,7 @@ class SøknadUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
             ),
         )
 
-    private fun url(referanse: String) = "/api/behandling/$referanse/grunnlag/soknad-utenlandsopphold"
+    private fun url(referanse: String) = "/api/behandling/$referanse/grunnlag/soknad-om-utenlandsopphold"
 
     private fun opphold(land: String, fraDag: Int, tilDag: Int, behandlingId: BehandlingId) = Opphold(
         land,
@@ -244,8 +244,8 @@ class SøknadUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
     )
 
     private fun begrunnelse(tekst: String, behandlingId: BehandlingId) =
-        SøknadUtenlandsoppholdBegrunnelse(
-            SøknadUtenlandsoppholdUtfall.UNDERKJENT,
+        SøknadOmUtenlandsoppholdBegrunnelse(
+            SøknadOmUtenlandsoppholdUtfall.UNDERKJENT,
             tekst,
             Bruker("Z123456"),
             LocalDateTime.now(),

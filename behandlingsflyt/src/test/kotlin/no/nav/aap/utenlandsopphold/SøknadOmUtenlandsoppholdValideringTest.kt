@@ -4,11 +4,11 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.ENDRET
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.GODKJENT
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.INGEN_ENDRING
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdUtfall.UNDERKJENT
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.ENDRET
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.GODKJENT
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.UNDERKJENT
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
@@ -16,12 +16,12 @@ import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-class SøknadUtenlandsoppholdValideringTest {
+class SøknadOmUtenlandsoppholdValideringTest {
 
     @Test
     fun `perioder som ligger kant i kant overlapper ikke`() {
         assertThat(
-            SøknadUtenlandsoppholdValidering.finnOverlapp(
+            SøknadOmUtenlandsoppholdValidering.finnOverlapp(
                 listOf(periode(1, 10), periode(11, 20))
             )
         ).isNull()
@@ -30,7 +30,7 @@ class SøknadUtenlandsoppholdValideringTest {
     @Test
     fun `perioder som deler én dag overlapper`() {
         assertThat(
-            SøknadUtenlandsoppholdValidering.finnOverlapp(
+            SøknadOmUtenlandsoppholdValidering.finnOverlapp(
                 listOf(periode(11, 20), periode(1, 11))
             )
         ).isEqualTo(periode(1, 11) to periode(11, 20))
@@ -39,14 +39,14 @@ class SøknadUtenlandsoppholdValideringTest {
     @Test
     fun `periode som ligger inne i en lengre periode overlapper`() {
         assertThat(
-            SøknadUtenlandsoppholdValidering.finnOverlapp(listOf(periode(20, 21), periode(1, 30)))
+            SøknadOmUtenlandsoppholdValidering.finnOverlapp(listOf(periode(20, 21), periode(1, 30)))
         ).isEqualTo(periode(1, 30) to periode(20, 21))
     }
 
     @Test
     fun `tom liste og én periode overlapper ikke`() {
-        assertThat(SøknadUtenlandsoppholdValidering.finnOverlapp(emptyList())).isNull()
-        assertThat(SøknadUtenlandsoppholdValidering.finnOverlapp(listOf(periode(1, 1)))).isNull()
+        assertThat(SøknadOmUtenlandsoppholdValidering.finnOverlapp(emptyList())).isNull()
+        assertThat(SøknadOmUtenlandsoppholdValidering.finnOverlapp(listOf(periode(1, 1)))).isNull()
     }
 
     @Test
@@ -128,7 +128,7 @@ class SøknadUtenlandsoppholdValideringTest {
 
     @Test
     fun `nytt opphold kan ikke overlappe vedtatt underkjent opphold`() {
-        val vedtatt = SøknadUtenlandsoppholdGrunnlag(
+        val vedtatt = SøknadOmUtenlandsoppholdGrunnlag(
             godkjente = emptyList(),
             underkjente = listOf(
                 Opphold("DNK", periode(5, 15), Bruker("Z1"), LocalDateTime.now(), BehandlingId(1))
@@ -305,22 +305,22 @@ class SøknadUtenlandsoppholdValideringTest {
 
     private fun valider(
         nye: NyeOpphold,
-        utfall: SøknadUtenlandsoppholdUtfall,
+        utfall: SøknadOmUtenlandsoppholdUtfall,
         begrunnelse: String,
-        vedtatt: SøknadUtenlandsoppholdGrunnlag?,
+        vedtatt: SøknadOmUtenlandsoppholdGrunnlag?,
         kanEndreVedtatte: Boolean = true,
     ) = valider(Innsending(nye), utfall, begrunnelse, vedtatt, kanEndreVedtatte)
 
     private fun valider(
         innsending: Innsending,
-        utfall: SøknadUtenlandsoppholdUtfall,
+        utfall: SøknadOmUtenlandsoppholdUtfall,
         begrunnelse: String,
-        vedtatt: SøknadUtenlandsoppholdGrunnlag?,
+        vedtatt: SøknadOmUtenlandsoppholdGrunnlag?,
         kanEndreVedtatte: Boolean = true,
-    ) = SøknadUtenlandsoppholdValidering.valider(innsending, utfall, begrunnelse, vedtatt, kanEndreVedtatte)
+    ) = SøknadOmUtenlandsoppholdValidering.valider(innsending, utfall, begrunnelse, vedtatt, kanEndreVedtatte)
 
     private fun vedtatt(godkjente: List<Opphold> = emptyList(), underkjente: List<Opphold> = emptyList()) =
-        SøknadUtenlandsoppholdGrunnlag(godkjente, underkjente, emptyList())
+        SøknadOmUtenlandsoppholdGrunnlag(godkjente, underkjente, emptyList())
 
     private fun vedtattOpphold(land: String, fraDag: Int, tilDag: Int) =
         Opphold(land, periode(fraDag, tilDag), Bruker("Z1"), LocalDateTime.now(), BehandlingId(1))

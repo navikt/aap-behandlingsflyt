@@ -13,7 +13,7 @@ import no.nav.aap.lookup.repository.RepositoryProvider
 
 class VurderSøknadUtenlandsoppholdSteg(
     private val avklaringsbehovService: AvklaringsbehovService,
-    private val søknadUtenlandsoppholdRepository: SøknadUtenlandsoppholdRepository,
+    private val søknadOmUtenlandsoppholdRepository: SøknadOmUtenlandsoppholdRepository,
 ) : BehandlingSteg {
 
     override fun utfør(kontekst: FlytKontekstMedPerioder): StegResultat {
@@ -24,9 +24,9 @@ class VurderSøknadUtenlandsoppholdSteg(
             // så grunnlaget kan ikke avgjøre om behovet er vurdert.
             erTilstrekkeligVurdert = { true },
             tilbakestillGrunnlag = {
-                søknadUtenlandsoppholdRepository.lagre(
+                søknadOmUtenlandsoppholdRepository.lagre(
                     kontekst.behandlingId,
-                    kontekst.forrigeBehandlingId?.let { søknadUtenlandsoppholdRepository.hentHvisEksisterer(it) }
+                    kontekst.forrigeBehandlingId?.let { søknadOmUtenlandsoppholdRepository.hentHvisEksisterer(it) }
                 )
             },
             kontekst = kontekst,
@@ -41,7 +41,7 @@ class VurderSøknadUtenlandsoppholdSteg(
         ): BehandlingSteg {
             return VurderSøknadUtenlandsoppholdSteg(
                 avklaringsbehovService = AvklaringsbehovService(repositoryProvider, gatewayProvider),
-                søknadUtenlandsoppholdRepository = repositoryProvider.provide(),
+                søknadOmUtenlandsoppholdRepository = repositoryProvider.provide(),
             )
         }
 

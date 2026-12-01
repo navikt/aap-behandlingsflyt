@@ -5,7 +5,7 @@ import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import java.time.LocalDate
 
-data class SøknadUtenlandsoppholdGrunnlagResponse(
+data class SøknadOmUtenlandsoppholdGrunnlagResponse(
     val harTilgangTilÅSaksbehandle: Boolean,
     val kanEndreVedtatte: Boolean,
     val vedtatteGodkjente: List<UtenlandsoppholdResponse>,
@@ -30,7 +30,7 @@ data class UtenlandsoppholdResponse(
 )
 
 data class UtenlandsoppholdBegrunnelseResponse(
-    val utfall: SøknadUtenlandsoppholdUtfall,
+    val utfall: SøknadOmUtenlandsoppholdUtfall,
     val begrunnelse: String,
     val vurderingerMeta: VurderingerMetaResponse,
 )
@@ -46,7 +46,7 @@ fun Opphold.tilResponse(vurdertAvService: VurdertAvService) = UtenlandsoppholdRe
     ),
 )
 
-fun SøknadUtenlandsoppholdBegrunnelse.tilResponse(vurdertAvService: VurdertAvService) =
+fun SøknadOmUtenlandsoppholdBegrunnelse.tilResponse(vurdertAvService: VurdertAvService) =
     UtenlandsoppholdBegrunnelseResponse(
         utfall = utfall,
         begrunnelse = begrunnelse,

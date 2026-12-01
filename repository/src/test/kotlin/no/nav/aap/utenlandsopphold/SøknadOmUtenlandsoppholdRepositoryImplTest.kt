@@ -20,7 +20,7 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 @Tag("db")
-class SøknadUtenlandsoppholdRepositoryImplTest {
+class SøknadOmUtenlandsoppholdRepositoryImplTest {
     companion object {
         private lateinit var dataSource: TestDataSource
 
@@ -39,7 +39,7 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
     fun `henter null når ingenting er lagret`() {
         dataSource.transaction { connection ->
             val behandling = finnEllerOpprettBehandling(connection, sak(connection))
-            assertThat(SøknadUtenlandsoppholdRepositoryImpl(connection).hentHvisEksisterer(behandling.id)).isNull()
+            assertThat(SøknadOmUtenlandsoppholdRepositoryImpl(connection).hentHvisEksisterer(behandling.id)).isNull()
         }
     }
 
@@ -47,7 +47,7 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
     fun `lagrer og henter opphold og begrunnelser med proveniens`() {
         dataSource.transaction { connection ->
             val behandling = finnEllerOpprettBehandling(connection, sak(connection))
-            val repository = SøknadUtenlandsoppholdRepositoryImpl(connection)
+            val repository = SøknadOmUtenlandsoppholdRepositoryImpl(connection)
             val grunnlag = grunnlag(behandling.id)
 
             repository.lagre(behandling.id, grunnlag)
@@ -60,7 +60,7 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
     fun `ny lagring deaktiverer forrige grunnlag, og lagring av likt grunnlag lager ingen ny rad`() {
         dataSource.transaction { connection ->
             val behandling = finnEllerOpprettBehandling(connection, sak(connection))
-            val repository = SøknadUtenlandsoppholdRepositoryImpl(connection)
+            val repository = SøknadOmUtenlandsoppholdRepositoryImpl(connection)
             val første = grunnlag(behandling.id)
             val andre = første.copy(underkjente = emptyList())
 
@@ -77,7 +77,7 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
     fun `lagre null deaktiverer grunnlaget`() {
         dataSource.transaction { connection ->
             val behandling = finnEllerOpprettBehandling(connection, sak(connection))
-            val repository = SøknadUtenlandsoppholdRepositoryImpl(connection)
+            val repository = SøknadOmUtenlandsoppholdRepositoryImpl(connection)
             repository.lagre(behandling.id, grunnlag(behandling.id))
 
             repository.lagre(behandling.id, null)
@@ -92,7 +92,7 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
         dataSource.transaction { connection ->
             val sak = sak(connection)
             val behandling1 = finnEllerOpprettBehandling(connection, sak)
-            val repository = SøknadUtenlandsoppholdRepositoryImpl(connection)
+            val repository = SøknadOmUtenlandsoppholdRepositoryImpl(connection)
             val grunnlag = grunnlag(behandling1.id)
             repository.lagre(behandling1.id, grunnlag)
             BehandlingRepositoryImpl(connection).oppdaterBehandlingStatus(behandling1.id, Status.AVSLUTTET)
@@ -114,7 +114,7 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
     @Test
     fun `kopier fra behandling uten grunnlag gjør ingenting`() {
         dataSource.transaction { connection ->
-            SøknadUtenlandsoppholdRepositoryImpl(connection)
+            SøknadOmUtenlandsoppholdRepositoryImpl(connection)
                 .kopier(BehandlingId(Long.MAX_VALUE - 1), BehandlingId(Long.MAX_VALUE))
         }
     }
@@ -123,26 +123,26 @@ class SøknadUtenlandsoppholdRepositoryImplTest {
         connection.queryFirst(
             """
             SELECT COUNT(*) AS ALLE, COUNT(*) FILTER (WHERE AKTIV) AS AKTIVE
-            FROM SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG WHERE BEHANDLING_ID = ?
+            FROM SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG WHERE BEHANDLING_ID = ?
             """.trimIndent()
         ) {
             setParams { setLong(1, behandlingId.toLong()) }
             setRowMapper { it.getInt("ALLE") to it.getInt("AKTIVE") }
         }
 
-    private fun grunnlag(behandlingId: BehandlingId): SøknadUtenlandsoppholdGrunnlag {
+    private fun grunnlag(behandlingId: BehandlingId): SøknadOmUtenlandsoppholdGrunnlag {
         val tidspunkt = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS)
         fun opphold(land: String, fom: LocalDate, tom: LocalDate) =
             Opphold(land, Periode(fom, tom), Bruker("Z123456"), tidspunkt, behandlingId)
-        return SøknadUtenlandsoppholdGrunnlag(
+        return SøknadOmUtenlandsoppholdGrunnlag(
             godkjente = listOf(
                 opphold("SWE", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10)),
                 opphold("ESP", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 10)),
             ),
             underkjente = listOf(opphold("DNK", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 10))),
             begrunnelser = listOf(
-                SøknadUtenlandsoppholdBegrunnelse(
-                    SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT,
+                SøknadOmUtenlandsoppholdBegrunnelse(
+                    SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT,
                     "Vurdert",
                     Bruker("Z123456"),
                     tidspunkt,

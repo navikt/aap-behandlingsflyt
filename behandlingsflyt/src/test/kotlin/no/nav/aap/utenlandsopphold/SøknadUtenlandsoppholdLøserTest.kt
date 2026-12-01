@@ -15,7 +15,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekst
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
-import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadUtenlandsoppholdRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadOmUtenlandsoppholdRepository
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class SøknadUtenlandsoppholdLøserTest {
-    private val repository = InMemorySøknadUtenlandsoppholdRepository
+    private val repository = InMemorySøknadOmUtenlandsoppholdRepository
     private val løser = SøknadUtenlandsoppholdLøser(repository, InMemoryBehandlingRepository)
     private val sakId = SakId(Random.nextLong())
     private val behandling1 = opprettBehandling(null, ÅrsakTilOpprettelse.SØKNAD_UTENLANDSOPPHOLD)
@@ -42,7 +42,7 @@ class SøknadUtenlandsoppholdLøserTest {
             assertThat(it.vurdertIBehandling).isEqualTo(behandling1)
         }
         assertThat(grunnlag.begrunnelser.single().begrunnelse).isEqualTo("begrunnelse Z1")
-        assertThat(grunnlag.begrunnelser.single().utfall).isEqualTo(SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT)
+        assertThat(grunnlag.begrunnelser.single().utfall).isEqualTo(SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT)
         assertThat(grunnlag.erVurdertI(behandling1)).isTrue
     }
 
@@ -76,7 +76,7 @@ class SøknadUtenlandsoppholdLøserTest {
         assertThat(grunnlag.underkjente.map { it.land }).containsExactly("ITA")
         assertThat(grunnlag.begrunnelser.map { it.begrunnelse }).containsExactly("begrunnelse Z1", "begrunnelse Z3")
         assertThat(grunnlag.begrunnelser.map { it.utfall })
-            .containsExactly(SøknadUtenlandsoppholdUtfall.GODKJENT, SøknadUtenlandsoppholdUtfall.UNDERKJENT)
+            .containsExactly(SøknadOmUtenlandsoppholdUtfall.GODKJENT, SøknadOmUtenlandsoppholdUtfall.UNDERKJENT)
     }
 
     @Test
@@ -104,7 +104,7 @@ class SøknadUtenlandsoppholdLøserTest {
         repository.kopier(behandling1, behandling2)
         løs(behandling2, behandling1, "Z2", godkjente = listOf(opphold("DNK", 20, 25)))
 
-        val resultat = løs(behandling2, behandling1, "Z2", utfall = SøknadUtenlandsoppholdUtfall.INGEN_ENDRING)
+        val resultat = løs(behandling2, behandling1, "Z2", utfall = SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING)
 
         val grunnlag = repository.hentHvisEksisterer(behandling2)!!
         assertThat(grunnlag).isEqualTo(vedtatt)
@@ -124,7 +124,7 @@ class SøknadUtenlandsoppholdLøserTest {
             "Z2",
             underkjente = listOf(opphold("DNK", 21, 26)),
             slettede = listOf(dato(20)),
-            utfall = SøknadUtenlandsoppholdUtfall.ENDRET,
+            utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET,
         )
 
         val grunnlag = repository.hentHvisEksisterer(behandling2)!!
@@ -133,7 +133,7 @@ class SøknadUtenlandsoppholdLøserTest {
         assertThat(endret.periode).isEqualTo(periode(21, 26))
         assertThat(endret.vurdertAv).isEqualTo(Bruker("Z2"))
         assertThat(endret.vurdertIBehandling).isEqualTo(behandling2)
-        assertThat(grunnlag.begrunnelser.last().utfall).isEqualTo(SøknadUtenlandsoppholdUtfall.ENDRET)
+        assertThat(grunnlag.begrunnelser.last().utfall).isEqualTo(SøknadOmUtenlandsoppholdUtfall.ENDRET)
     }
 
     @Test
@@ -141,7 +141,7 @@ class SøknadUtenlandsoppholdLøserTest {
         løs(behandling1, null, "Z1", godkjente = listOf(opphold("SWE", 1, 10)))
         val vedtatt = repository.hentHvisEksisterer(behandling1)!!
         repository.kopier(behandling1, behandling2)
-        løs(behandling2, behandling1, "Z2", slettede = listOf(dato(1)), utfall = SøknadUtenlandsoppholdUtfall.ENDRET)
+        løs(behandling2, behandling1, "Z2", slettede = listOf(dato(1)), utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET)
         assertThat(repository.hentHvisEksisterer(behandling2)!!.godkjente).isEmpty()
 
         løs(behandling2, behandling1, "Z2", godkjente = listOf(opphold("ESP", 15, 20)))
@@ -156,7 +156,7 @@ class SøknadUtenlandsoppholdLøserTest {
         repository.kopier(behandling1, søknad)
 
         assertThrows<UgyldigForespørselException> {
-            løs(søknad, behandling1, "Z2", slettede = listOf(dato(1)), utfall = SøknadUtenlandsoppholdUtfall.ENDRET)
+            løs(søknad, behandling1, "Z2", slettede = listOf(dato(1)), utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET)
         }
         assertThat(repository.hentHvisEksisterer(søknad)!!.erVurdertI(søknad)).isFalse
     }
@@ -179,10 +179,10 @@ class SøknadUtenlandsoppholdLøserTest {
         godkjente: List<UtenlandsoppholdDto> = emptyList(),
         underkjente: List<UtenlandsoppholdDto> = emptyList(),
         slettede: List<LocalDate> = emptyList(),
-        utfall: SøknadUtenlandsoppholdUtfall = when {
-            godkjente.isNotEmpty() && underkjente.isNotEmpty() -> SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT
-            underkjente.isNotEmpty() -> SøknadUtenlandsoppholdUtfall.UNDERKJENT
-            else -> SøknadUtenlandsoppholdUtfall.GODKJENT
+        utfall: SøknadOmUtenlandsoppholdUtfall = when {
+            godkjente.isNotEmpty() && underkjente.isNotEmpty() -> SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT
+            underkjente.isNotEmpty() -> SøknadOmUtenlandsoppholdUtfall.UNDERKJENT
+            else -> SøknadOmUtenlandsoppholdUtfall.GODKJENT
         },
     ) = løser.løs(
         AvklaringsbehovKontekst(

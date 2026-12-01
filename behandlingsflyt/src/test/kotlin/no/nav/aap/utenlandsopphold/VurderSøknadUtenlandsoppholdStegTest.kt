@@ -9,7 +9,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
-import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadUtenlandsoppholdRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadOmUtenlandsoppholdRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.behandlingsflyt.test.minimalGatewayProvider
 import no.nav.aap.komponenter.type.Periode
@@ -20,7 +20,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 class VurderSøknadUtenlandsoppholdStegTest {
-    private val repository = InMemorySøknadUtenlandsoppholdRepository
+    private val repository = InMemorySøknadOmUtenlandsoppholdRepository
     private val steg = VurderSøknadUtenlandsoppholdSteg(
         AvklaringsbehovService(inMemoryRepositoryProvider, minimalGatewayProvider()),
         repository,
@@ -66,7 +66,7 @@ class VurderSøknadUtenlandsoppholdStegTest {
         assertThat(hentBehov(behandling)!!.erÅpent()).isFalse
     }
 
-    private fun vurdertI(behandlingId: BehandlingId, land: String) = SøknadUtenlandsoppholdGrunnlag(
+    private fun vurdertI(behandlingId: BehandlingId, land: String) = SøknadOmUtenlandsoppholdGrunnlag(
         godkjente = listOf(
             Opphold(
                 land, Periode(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10)),
@@ -77,13 +77,13 @@ class VurderSøknadUtenlandsoppholdStegTest {
         begrunnelser = listOf(begrunnelse("b", "Z1", behandlingId)),
     )
 
-    private fun SøknadUtenlandsoppholdGrunnlag.medBegrunnelseI(behandlingId: BehandlingId) = copy(
+    private fun SøknadOmUtenlandsoppholdGrunnlag.medBegrunnelseI(behandlingId: BehandlingId) = copy(
         begrunnelser = begrunnelser + begrunnelse("ny", "Z2", behandlingId)
     )
 
     private fun begrunnelse(tekst: String, saksbehandler: String, behandlingId: BehandlingId) =
-        SøknadUtenlandsoppholdBegrunnelse(
-            SøknadUtenlandsoppholdUtfall.GODKJENT,
+        SøknadOmUtenlandsoppholdBegrunnelse(
+            SøknadOmUtenlandsoppholdUtfall.GODKJENT,
             tekst,
             Bruker(saksbehandler),
             LocalDateTime.now(),
