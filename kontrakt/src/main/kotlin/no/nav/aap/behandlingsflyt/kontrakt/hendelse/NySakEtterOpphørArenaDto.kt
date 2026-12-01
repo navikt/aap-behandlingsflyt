@@ -8,10 +8,10 @@ import java.time.LocalDate
  * @param erKantIKant Et krav i saken dekker overgangen fra Arena, altså dagen etter maksdato til og med første
  * hverdag etter maksdato.
  * @param maksdato Maksdato i Arena-saken.
- * @param kravdato Mulig rett fra for kravet som er kant i kant, ellers for det tidligste søknadskravet.
+ * @param kravFradato Tidligste dato søknadskravene i saken gir mulig rett fra, eller `null` uten søknadskrav.
  */
 public data class NySakEtterOpphørArenaDto(
     val erKantIKant: Boolean,
     val maksdato: LocalDate,
-    val kravdato: LocalDate
+    val kravFradato: LocalDate?
 )
