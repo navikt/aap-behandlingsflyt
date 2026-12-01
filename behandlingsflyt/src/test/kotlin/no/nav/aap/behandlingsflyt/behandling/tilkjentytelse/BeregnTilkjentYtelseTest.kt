@@ -435,6 +435,50 @@ class BeregnTilkjentYtelseTest {
     }
 
     @Test
+    fun `fritak slår opp helligdagsunntak på normal utbetalingsdato tom+3, ikke på dagen etter meldeperioden`() {
+        val fødselsdato = Fødselsdato(LocalDate.of(1985, 1, 2))
+        val beregningsgrunnlag = Grunnlag11_19(
+            grunnlaget = GUnit(BigDecimal(4)),
+            erGjennomsnitt = false,
+            gjennomsnittligInntektIG = GUnit(0),
+            inntekter = emptyList()
+        )
+        // Utbetalingsdato tom+3 er 13.05.2026 (Kristi himmelfartsdag), flyttet til 12.05.2026.
+        // Dagen etter meldeperioden (tom+1) er 11.05.2026 og skal ikke brukes.
+        val periode = Periode(LocalDate.of(2026, 4, 27), LocalDate.of(2026, 5, 10))
+
+        val underveisgrunnlag = UnderveisGrunnlag(
+            1L, perioder = listOf(
+                underveisperiode(
+                    periode = periode,
+                    meldePeriode = periode,
+                    gradering = Prosent.`100_PROSENT`,
+                    institusjonsOppholdReduksjon = Prosent.`0_PROSENT`,
+                    meldepliktStatus = MeldepliktStatus.FRITAK,
+                    opplysningerMottatt = null
+                ),
+            )
+        )
+
+        val beregnTilkjentYtelse = BeregnTilkjentYtelse.beregnTilkjentYtelse(
+            TilkjentYtelseGrunnlag(
+                fødselsdato,
+                beregningsgrunnlag.grunnlaget(),
+                underveisgrunnlag,
+                utenBarnetillegg(),
+                utenSamordningGrunnlag(),
+                utenSamordningUføre(),
+                utenSamordningArbeidsgiver(),
+                utenBarnepensjon(),
+            )
+        )
+
+        assertThat(beregnTilkjentYtelse.segmenter()).hasSize(1)
+        assertThat(beregnTilkjentYtelse.segmenter().first().verdi.utbetalingsdato)
+            .isEqualTo(LocalDate.of(2026, 5, 12))
+    }
+
+    @Test
     fun `Hva skjer med etterpåklatt`() {
         val fødselsdato = Fødselsdato(LocalDate.of(1985, 1, 2))
         val beregningsgrunnlag = Grunnlag11_19(
