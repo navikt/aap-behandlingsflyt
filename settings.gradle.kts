@@ -9,7 +9,7 @@ plugins {
 dependencyResolutionManagement {
     versionCatalogs {
         create("kelvinLibs") {
-            from("no.nav.aap.kelvin:version-catalog:3.0.3")
+            from("no.nav.aap.kelvin:version-catalog:3.0.5")
         }
     }
     @Suppress("UnstableApiUsage")
