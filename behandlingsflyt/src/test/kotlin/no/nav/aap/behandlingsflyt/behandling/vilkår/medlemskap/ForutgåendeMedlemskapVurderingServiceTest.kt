@@ -392,6 +392,31 @@ class ForutgåendeMedlemskapVurderingServiceTest {
             .isTrue
     }
 
+    @Test
+    fun `utflytting etter relevant dato gir ikke treff på utenlandsk adresse, men gjør det i vinduet`() {
+        val relevantDato = LocalDate.of(2024, 6, 1)
+        val grunnlag = lagGrunnlag(false, true, false)
+        val personopplysning = grunnlag.personopplysningGrunnlag!!.brukerPersonopplysning
+
+        fun medStatus(status: FolkeregisterStatus) = grunnlag.copy(
+            personopplysningGrunnlag = PersonopplysningMedHistorikkGrunnlag(
+                brukerPersonopplysning = personopplysning.copy(folkeregisterStatuser = listOf(status))
+            )
+        )
+
+        fun utenlandskAdresse(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) = ForutgåendeMedlemskapVurderingService
+            .vurderTilhørighetForRelevantDato(grunnlag, relevantDato)
+            .tilhørighetVurdering
+            .single { it.opplysning == "Har hatt utenlandsk adresse i perioden" }
+            .resultat
+
+        val utflyttetEtterDato = FolkeregisterStatus(PersonStatus.utflyttet, LocalDate.of(2025, 3, 1), null)
+        val utflyttetIVinduet = FolkeregisterStatus(PersonStatus.utflyttet, LocalDate.of(2022, 3, 1), null)
+
+        assertThat(utenlandskAdresse(medStatus(utflyttetEtterDato))).isFalse
+        assertThat(utenlandskAdresse(medStatus(utflyttetIVinduet))).isTrue
+    }
+
     private fun opphold(vurdering: KanBehandlesAutomatiskVurdering) = vurdering.tilhørighetVurdering
         .single { it.opplysning == "Opphold i utlandet siste 5 år" }.oppgittUtenlandsOppholdGrunnlag
 
