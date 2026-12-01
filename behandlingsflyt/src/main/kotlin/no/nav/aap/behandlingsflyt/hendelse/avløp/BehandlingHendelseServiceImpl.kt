@@ -179,11 +179,7 @@ class BehandlingHendelseServiceImpl(
         maksdato = utledMaksdato(),
     )
 
-    /**
-     * Kant i kant avgjøres som i [kravVedOvergangFraArena]. Et krav som starter før maksdato kan også være kant i
-     * kant. Ny sak etter opphør er kant i kant, eller tidligste søknadskrav etter maksdato. Bare
-     * førstegangsbehandlinger: i en revurdering er Arena-maksdatoen kopiert fra forrige behandling.
-     */
+
     private fun hentNySakEtterOpphørArena(
         behandling: Behandling,
         faktiskBehandlingstype: TypeBehandling
