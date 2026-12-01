@@ -1,18 +1,18 @@
 package no.nav.aap.behandlingsflyt.test.inmemoryrepo
 
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdGrunnlag
-import no.nav.aap.utenlandsopphold.SøknadUtenlandsoppholdRepository
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdGrunnlag
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepository
 import java.util.concurrent.ConcurrentHashMap
 
 /** Holder bare det aktive grunnlaget per behandling. `lagre(null)` tilsvarer deaktivering. */
-object InMemorySøknadUtenlandsoppholdRepository : SøknadUtenlandsoppholdRepository {
-    private val grunnlag = ConcurrentHashMap<BehandlingId, SøknadUtenlandsoppholdGrunnlag>()
+object InMemorySøknadOmUtenlandsoppholdRepository : SøknadOmUtenlandsoppholdRepository {
+    private val grunnlag = ConcurrentHashMap<BehandlingId, SøknadOmUtenlandsoppholdGrunnlag>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SøknadUtenlandsoppholdGrunnlag? =
+    override fun hentHvisEksisterer(behandlingId: BehandlingId): SøknadOmUtenlandsoppholdGrunnlag? =
         grunnlag[behandlingId]
 
-    override fun lagre(behandlingId: BehandlingId, grunnlag: SøknadUtenlandsoppholdGrunnlag?) {
+    override fun lagre(behandlingId: BehandlingId, grunnlag: SøknadOmUtenlandsoppholdGrunnlag?) {
         if (grunnlag == null) {
             this.grunnlag.remove(behandlingId)
         } else {

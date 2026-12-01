@@ -5,24 +5,24 @@ import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
 
-class SøknadUtenlandsoppholdRepositoryImpl(
+class SøknadOmUtenlandsoppholdRepositoryImpl(
     private val connection: DBConnection
-) : SøknadUtenlandsoppholdRepository {
+) : SøknadOmUtenlandsoppholdRepository {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    companion object : Factory<SøknadUtenlandsoppholdRepositoryImpl> {
-        override fun konstruer(connection: DBConnection): SøknadUtenlandsoppholdRepositoryImpl {
-            return SøknadUtenlandsoppholdRepositoryImpl(connection)
+    companion object : Factory<SøknadOmUtenlandsoppholdRepositoryImpl> {
+        override fun konstruer(connection: DBConnection): SøknadOmUtenlandsoppholdRepositoryImpl {
+            return SøknadOmUtenlandsoppholdRepositoryImpl(connection)
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SøknadUtenlandsoppholdGrunnlag? {
+    override fun hentHvisEksisterer(behandlingId: BehandlingId): SøknadOmUtenlandsoppholdGrunnlag? {
         val vurderingerId = hentAktivVurderingerId(behandlingId) ?: return null
 
         val opphold = connection.queryList(
             """
             SELECT LAND, PERIODE, GODKJENT, VURDERT_AV, VURDERT_TIDSPUNKT, VURDERT_I_BEHANDLING
-            FROM SOKNAD_UTENLANDSOPPHOLD_OPPHOLD
+            FROM SOKNAD_OM_UTENLANDSOPPHOLD_OPPHOLD
             WHERE VURDERINGER_ID = ?
             ORDER BY LOWER(PERIODE), ID
             """.trimIndent()
@@ -42,14 +42,14 @@ class SøknadUtenlandsoppholdRepositoryImpl(
         val begrunnelser = connection.queryList(
             """
             SELECT UTFALL, BEGRUNNELSE, VURDERT_AV, VURDERT_TIDSPUNKT, VURDERT_I_BEHANDLING
-            FROM SOKNAD_UTENLANDSOPPHOLD_BEGRUNNELSE
+            FROM SOKNAD_OM_UTENLANDSOPPHOLD_BEGRUNNELSE
             WHERE VURDERINGER_ID = ?
             ORDER BY ID
             """.trimIndent()
         ) {
             setParams { setLong(1, vurderingerId) }
             setRowMapper { row ->
-                SøknadUtenlandsoppholdBegrunnelse(
+                SøknadOmUtenlandsoppholdBegrunnelse(
                     utfall = row.getEnum("UTFALL"),
                     begrunnelse = row.getString("BEGRUNNELSE"),
                     vurdertAv = row.getBruker("VURDERT_AV"),
@@ -60,7 +60,7 @@ class SøknadUtenlandsoppholdRepositoryImpl(
         }
 
         val (godkjente, underkjente) = opphold.partition { (godkjent, _) -> godkjent }
-        return SøknadUtenlandsoppholdGrunnlag(
+        return SøknadOmUtenlandsoppholdGrunnlag(
             godkjente = godkjente.map { it.second },
             underkjente = underkjente.map { it.second },
             begrunnelser = begrunnelser,
@@ -68,13 +68,13 @@ class SøknadUtenlandsoppholdRepositoryImpl(
     }
 
     private fun hentAktivVurderingerId(behandlingId: BehandlingId): Long? = connection.queryFirstOrNull(
-        "SELECT VURDERINGER_ID FROM SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG WHERE AKTIV AND BEHANDLING_ID = ?"
+        "SELECT VURDERINGER_ID FROM SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG WHERE AKTIV AND BEHANDLING_ID = ?"
     ) {
         setParams { setLong(1, behandlingId.toLong()) }
         setRowMapper { row -> row.getLong("VURDERINGER_ID") }
     }
 
-    override fun lagre(behandlingId: BehandlingId, grunnlag: SøknadUtenlandsoppholdGrunnlag?) {
+    override fun lagre(behandlingId: BehandlingId, grunnlag: SøknadOmUtenlandsoppholdGrunnlag?) {
         val eksisterende = hentHvisEksisterer(behandlingId)
         if (eksisterende == null && grunnlag == null || grunnlag?.erSammeVurderingSom(eksisterende) == true) {
             return
@@ -85,12 +85,12 @@ class SøknadUtenlandsoppholdRepositoryImpl(
         }
 
         val vurderingerId = connection.executeReturnKey(
-            "INSERT INTO SOKNAD_UTENLANDSOPPHOLD_VURDERINGER DEFAULT VALUES"
+            "INSERT INTO SOKNAD_OM_UTENLANDSOPPHOLD_VURDERINGER DEFAULT VALUES"
         )
 
         connection.executeBatch(
             """
-            INSERT INTO SOKNAD_UTENLANDSOPPHOLD_OPPHOLD
+            INSERT INTO SOKNAD_OM_UTENLANDSOPPHOLD_OPPHOLD
             (VURDERINGER_ID, LAND, PERIODE, GODKJENT, VURDERT_AV, VURDERT_TIDSPUNKT, VURDERT_I_BEHANDLING)
             VALUES (?, ?, ?::daterange, ?, ?, ?, ?)
             """.trimIndent(),
@@ -109,7 +109,7 @@ class SøknadUtenlandsoppholdRepositoryImpl(
 
         connection.executeBatch(
             """
-            INSERT INTO SOKNAD_UTENLANDSOPPHOLD_BEGRUNNELSE
+            INSERT INTO SOKNAD_OM_UTENLANDSOPPHOLD_BEGRUNNELSE
             (VURDERINGER_ID, UTFALL, BEGRUNNELSE, VURDERT_AV, VURDERT_TIDSPUNKT, VURDERT_I_BEHANDLING)
             VALUES (?, ?, ?, ?, ?, ?)
             """.trimIndent(),
@@ -126,7 +126,7 @@ class SøknadUtenlandsoppholdRepositoryImpl(
         }
 
         connection.execute(
-            "INSERT INTO SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG (BEHANDLING_ID, VURDERINGER_ID) VALUES (?, ?)"
+            "INSERT INTO SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG (BEHANDLING_ID, VURDERINGER_ID) VALUES (?, ?)"
         ) {
             setParams {
                 setLong(1, behandlingId.toLong())
@@ -137,7 +137,7 @@ class SøknadUtenlandsoppholdRepositoryImpl(
 
     private fun deaktiverEksisterende(behandlingId: BehandlingId) {
         connection.execute(
-            "UPDATE SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG SET AKTIV = FALSE WHERE AKTIV AND BEHANDLING_ID = ?"
+            "UPDATE SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG SET AKTIV = FALSE WHERE AKTIV AND BEHANDLING_ID = ?"
         ) {
             setParams { setLong(1, behandlingId.toLong()) }
         }
@@ -147,8 +147,8 @@ class SøknadUtenlandsoppholdRepositoryImpl(
         require(fraBehandling != tilBehandling)
         connection.execute(
             """
-            INSERT INTO SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG (BEHANDLING_ID, VURDERINGER_ID)
-            SELECT ?, VURDERINGER_ID FROM SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG WHERE AKTIV AND BEHANDLING_ID = ?
+            INSERT INTO SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG (BEHANDLING_ID, VURDERINGER_ID)
+            SELECT ?, VURDERINGER_ID FROM SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG WHERE AKTIV AND BEHANDLING_ID = ?
             """.trimIndent()
         ) {
             setParams {
@@ -163,10 +163,10 @@ class SøknadUtenlandsoppholdRepositoryImpl(
         val vurderingerIds = connection.queryList(
             """
             SELECT DISTINCT g.VURDERINGER_ID
-            FROM SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG g
+            FROM SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG g
             WHERE g.BEHANDLING_ID = ?
               AND NOT EXISTS (
-                SELECT 1 FROM SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG annen
+                SELECT 1 FROM SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG annen
                 WHERE annen.VURDERINGER_ID = g.VURDERINGER_ID AND annen.BEHANDLING_ID <> g.BEHANDLING_ID
               )
             """.trimIndent()
@@ -177,10 +177,10 @@ class SøknadUtenlandsoppholdRepositoryImpl(
 
         val slettedeRader = connection.executeReturnUpdated(
             """
-            DELETE FROM SOKNAD_UTENLANDSOPPHOLD_GRUNNLAG WHERE BEHANDLING_ID = ?;
-            DELETE FROM SOKNAD_UTENLANDSOPPHOLD_OPPHOLD WHERE VURDERINGER_ID = ANY(?::bigint[]);
-            DELETE FROM SOKNAD_UTENLANDSOPPHOLD_BEGRUNNELSE WHERE VURDERINGER_ID = ANY(?::bigint[]);
-            DELETE FROM SOKNAD_UTENLANDSOPPHOLD_VURDERINGER WHERE ID = ANY(?::bigint[]);
+            DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_GRUNNLAG WHERE BEHANDLING_ID = ?;
+            DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_OPPHOLD WHERE VURDERINGER_ID = ANY(?::bigint[]);
+            DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_BEGRUNNELSE WHERE VURDERINGER_ID = ANY(?::bigint[]);
+            DELETE FROM SOKNAD_OM_UTENLANDSOPPHOLD_VURDERINGER WHERE ID = ANY(?::bigint[]);
             """.trimIndent()
         ) {
             setParams {
@@ -190,6 +190,6 @@ class SøknadUtenlandsoppholdRepositoryImpl(
                 setLongArray(4, vurderingerIds)
             }
         }
-        log.info("Slettet $slettedeRader rader fra soknad_utenlandsopphold_grunnlag")
+        log.info("Slettet $slettedeRader rader fra soknad_om_utenlandsopphold_grunnlag")
     }
 }

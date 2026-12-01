@@ -20,7 +20,7 @@ data class Opphold(
 )
 
 /** Saksbehandlers samlede utfall for søknaden i én behandling. */
-enum class SøknadUtenlandsoppholdUtfall {
+enum class SøknadOmUtenlandsoppholdUtfall {
     GODKJENT,
     UNDERKJENT,
     DELVIS_GODKJENT,
@@ -37,24 +37,24 @@ enum class SøknadUtenlandsoppholdUtfall {
     INGEN_ENDRING,
 }
 
-data class SøknadUtenlandsoppholdBegrunnelse(
-    val utfall: SøknadUtenlandsoppholdUtfall,
+data class SøknadOmUtenlandsoppholdBegrunnelse(
+    val utfall: SøknadOmUtenlandsoppholdUtfall,
     val begrunnelse: String,
     val vurdertAv: Bruker,
     val vurdertTidspunkt: LocalDateTime,
     val vurdertIBehandling: BehandlingId,
 )
 
-data class SøknadUtenlandsoppholdGrunnlag(
+data class SøknadOmUtenlandsoppholdGrunnlag(
     val godkjente: List<Opphold>,
     val underkjente: List<Opphold>,
-    val begrunnelser: List<SøknadUtenlandsoppholdBegrunnelse>,
+    val begrunnelser: List<SøknadOmUtenlandsoppholdBegrunnelse>,
 ) {
     /**
      * Sann når innholdet er det samme. Rekkefølgen på oppholdene og `vurdertTidspunkt` teller ikke, så en ny
      * innsending av samme vurdering gir ikke en ny grunnlagsversjon.
      */
-    fun erSammeVurderingSom(annet: SøknadUtenlandsoppholdGrunnlag?): Boolean =
+    fun erSammeVurderingSom(annet: SøknadOmUtenlandsoppholdGrunnlag?): Boolean =
         annet != null &&
             godkjente.utenTidspunkt() == annet.godkjente.utenTidspunkt() &&
             underkjente.utenTidspunkt() == annet.underkjente.utenTidspunkt() &&

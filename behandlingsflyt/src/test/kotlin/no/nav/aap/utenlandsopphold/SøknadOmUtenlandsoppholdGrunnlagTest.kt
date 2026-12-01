@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-class SøknadUtenlandsoppholdGrunnlagTest {
+class SøknadOmUtenlandsoppholdGrunnlagTest {
     private val tidspunkt = LocalDateTime.of(2026, 11, 30, 12, 0)
 
     @Test
@@ -38,7 +38,7 @@ class SøknadUtenlandsoppholdGrunnlagTest {
         ).isFalse
     }
 
-    private fun grunnlag(tidspunkt: LocalDateTime): SøknadUtenlandsoppholdGrunnlag {
+    private fun grunnlag(tidspunkt: LocalDateTime): SøknadOmUtenlandsoppholdGrunnlag {
         val behandlingId = BehandlingId(1)
         fun opphold(land: String, måned: Int) = Opphold(
             land,
@@ -47,12 +47,12 @@ class SøknadUtenlandsoppholdGrunnlagTest {
             tidspunkt,
             behandlingId,
         )
-        return SøknadUtenlandsoppholdGrunnlag(
+        return SøknadOmUtenlandsoppholdGrunnlag(
             godkjente = listOf(opphold("USA", 1), opphold("THA", 3)),
             underkjente = listOf(opphold("AUS", 2)),
             begrunnelser = listOf(
-                SøknadUtenlandsoppholdBegrunnelse(
-                    SøknadUtenlandsoppholdUtfall.DELVIS_GODKJENT,
+                SøknadOmUtenlandsoppholdBegrunnelse(
+                    SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT,
                     "Vurdert",
                     Bruker("Z123456"),
                     tidspunkt,
