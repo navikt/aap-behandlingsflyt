@@ -63,6 +63,7 @@ data class UtvidVedtakslengde(
     val utvidetAapFomDato: LocalDate,
     val sisteDagMedYtelse: LocalDate,
     val vedtakslengdeTypeBrev: TypeBrev,
+    val tilkjentYtelse: TilkjentYtelse?,
 ) : BrevBehov(vedtakslengdeTypeBrev)
 
 data class Vedtak11_18OpphørDelvisUfør(
