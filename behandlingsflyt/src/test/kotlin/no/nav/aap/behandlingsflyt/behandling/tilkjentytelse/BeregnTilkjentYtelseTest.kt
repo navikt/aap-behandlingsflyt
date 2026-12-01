@@ -53,6 +53,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.time.Instant
@@ -243,6 +244,49 @@ class BeregnTilkjentYtelseTest {
             .isEqualTo(LocalDate.of(2025, 12, levererMeldekortPåDato))
     }
 
+    @ParameterizedTest
+    @EnumSource(MeldepliktStatus::class)
+    fun `bare fritak gir utbetalingsdato en dag etter meldeperioden når opplysninger ikke er mottatt`(
+        meldepliktStatus: MeldepliktStatus
+    ) {
+        val periode = Periode(6 januar 2025, 19 januar 2025)
+        val underveisgrunnlag = UnderveisGrunnlag(
+            id = 1L,
+            perioder = listOf(
+                underveisperiode(
+                    periode = periode,
+                    meldePeriode = periode,
+                    gradering = Prosent.`100_PROSENT`,
+                    institusjonsOppholdReduksjon = Prosent.`0_PROSENT`,
+                    meldepliktStatus = meldepliktStatus,
+                    opplysningerMottatt = null
+                )
+            )
+        )
+
+        val tilkjentYtelse = BeregnTilkjentYtelse.beregnTilkjentYtelse(
+            TilkjentYtelseGrunnlag(
+                fødselsdato = Fødselsdato(2 januar 1985),
+                beregningsgrunnlag = GUnit(4),
+                underveisgrunnlag = underveisgrunnlag,
+                barnetilleggGrunnlag = utenBarnetillegg(),
+                samordningGrunnlag = utenSamordningGrunnlag(),
+                samordningUføre = utenSamordningUføre(),
+                samordningArbeidsgiver = utenSamordningArbeidsgiver(),
+                barnepensjonGrunnlag = utenBarnepensjon()
+            )
+        )
+
+        val forventetUtbetalingsdato = if (meldepliktStatus == MeldepliktStatus.FRITAK) {
+            20 januar 2025
+        } else {
+            28 januar 2025
+        }
+        val segment = tilkjentYtelse.segmenter().single()
+        assertThat(segment.periode).isEqualTo(periode)
+        assertThat(segment.verdi.utbetalingsdato).isEqualTo(forventetUtbetalingsdato)
+    }
+
     @Test
     fun `tidligere utbetalingsdato for fritak i desember`() {
         val fødselsdato = Fødselsdato(LocalDate.of(1985, 1, 2))
@@ -388,6 +432,51 @@ class BeregnTilkjentYtelseTest {
         assertThat(beregnTilkjentYtelse.segmenter()).hasSize(1)
         assertThat(beregnTilkjentYtelse.segmenter().first().verdi.utbetalingsdato)
             .isEqualTo(LocalDate.of(2026, 3, 30))
+    }
+
+    @Test
+    fun `fritak slår opp helligdagsunntak på normal utbetalingsdato tom+3, ikke på dagen etter meldeperioden`() {
+        val fødselsdato = Fødselsdato(LocalDate.of(1985, 1, 2))
+        val beregningsgrunnlag = Grunnlag11_19(
+            grunnlaget = GUnit(BigDecimal(4)),
+            erGjennomsnitt = false,
+            gjennomsnittligInntektIG = GUnit(0),
+            inntekter = emptyList()
+        )
+        // Utbetalingsdato tom+3 er 13.05.2026 (Kristi himmelfartsdag), flyttet til 12.05.2026.
+        // Dagen etter meldeperioden (tom+1) er 11.05.2026 og skal ikke brukes.
+        val periode = Periode(LocalDate.of(2026, 4, 27), LocalDate.of(2026, 5, 10))
+
+        val underveisgrunnlag = UnderveisGrunnlag(
+            1L, perioder = listOf(
+                underveisperiode(
+                    periode = periode,
+                    meldePeriode = periode,
+                    gradering = Prosent.`100_PROSENT`,
+                    institusjonsOppholdReduksjon = Prosent.`0_PROSENT`,
+                    meldepliktStatus = MeldepliktStatus.FRITAK,
+                    opplysningerMottatt = null
+                ),
+            )
+        )
+
+        val beregnTilkjentYtelse = BeregnTilkjentYtelse.beregnTilkjentYtelse(
+            TilkjentYtelseGrunnlag(
+                fødselsdato,
+                beregningsgrunnlag.grunnlaget(),
+                underveisgrunnlag,
+                utenBarnetillegg(),
+                utenSamordningGrunnlag(),
+                utenSamordningUføre(),
+                utenSamordningArbeidsgiver(),
+                utenBarnepensjon(),
+            )
+        )
+
+        // Segmentet deles på 1. mai på grunn av ny grunnbeløpssats, men alle dager har samme utbetalingsdato
+        assertThat(beregnTilkjentYtelse.segmenter()).isNotEmpty
+        assertThat(beregnTilkjentYtelse.segmenter().map { it.verdi.utbetalingsdato })
+            .containsOnly(LocalDate.of(2026, 5, 12))
     }
 
     @Test
