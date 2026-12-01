@@ -64,7 +64,7 @@ data class SøknadOmUtenlandsoppholdGrunnlag(
          */
         fun medNyVurdering(
             vedtatt: SøknadOmUtenlandsoppholdGrunnlag?,
-            innsending: Innsending,
+            innsending: InnsendteUtenlandsoppholdVurderinger,
             utfall: SøknadOmUtenlandsoppholdUtfall,
             begrunnelse: String,
             vurdertAv: Bruker,
@@ -122,13 +122,13 @@ data class NyeOpphold(val godkjente: List<NyttOpphold>, val underkjente: List<Ny
 }
 
 /**
- * Det veileder sender inn i én behandling.
+ * Det veileder sender inn i én løsning.
  *
  * @param nye opphold fra søknaden og erstatninger for slettede opphold. Utfallet bestemmer hvilke lister som kan
  *   fylles ut.
  * @param slettede `fom` på vedtatte opphold som fjernes. Vedtatte opphold overlapper ikke, så `fom` er unik.
  */
-data class Innsending(
+data class InnsendteUtenlandsoppholdVurderinger(
     val nye: NyeOpphold,
     val slettede: List<LocalDate> = emptyList(),
 )

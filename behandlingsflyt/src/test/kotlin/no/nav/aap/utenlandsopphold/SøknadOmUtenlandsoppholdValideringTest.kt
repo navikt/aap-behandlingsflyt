@@ -68,7 +68,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
         }
         assertThrows<UgyldigForespørselException> {
             valider(
-                Innsending(NyeOpphold.INGEN, slettede = listOf(dato(1))),
+                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(1))),
                 INGEN_ENDRING,
                 "b",
                 vedtatt,
@@ -195,7 +195,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
 
         assertDoesNotThrow {
             valider(
-                Innsending(
+                InnsendteUtenlandsoppholdVurderinger(
                     nye = nye(godkjente = listOf(NyttOpphold("DNK", periode(6, 16)))),
                     slettede = listOf(dato(5)),
                 ),
@@ -213,7 +213,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
         listOf(GODKJENT, UNDERKJENT, DELVIS_GODKJENT).forEach { utfall ->
             val feil = assertThrows<UgyldigForespørselException> {
                 valider(
-                    Innsending(
+                    InnsendteUtenlandsoppholdVurderinger(
                         nye = nye(
                             godkjente = listOf(NyttOpphold("SWE", periode(5, 10))),
                             underkjente = listOf(NyttOpphold("SWE", periode(11, 15))),
@@ -235,7 +235,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
 
         val feil = assertThrows<UgyldigForespørselException> {
             valider(
-                Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5))),
+                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))),
                 ENDRET,
                 "b",
                 vedtatt,
@@ -251,7 +251,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
 
         assertThrows<UgyldigForespørselException> {
             valider(
-                Innsending(
+                InnsendteUtenlandsoppholdVurderinger(
                     nye = nye(godkjente = listOf(NyttOpphold("DNK", periode(5, 20)))),
                     slettede = listOf(dato(5)),
                 ),
@@ -267,10 +267,10 @@ class SøknadOmUtenlandsoppholdValideringTest {
         val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
 
         assertThrows<UgyldigForespørselException> {
-            valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(6))), ENDRET, "b", vedtatt)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(6))), ENDRET, "b", vedtatt)
         }
         assertThrows<UgyldigForespørselException> {
-            valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", null)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", null)
         }
     }
 
@@ -279,17 +279,17 @@ class SøknadOmUtenlandsoppholdValideringTest {
         val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
 
         assertThrows<UgyldigForespørselException> {
-            valider(Innsending(NyeOpphold.INGEN), ENDRET, "b", vedtatt)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN), ENDRET, "b", vedtatt)
         }
         assertThrows<UgyldigForespørselException> {
             valider(nye(underkjente = listOf(NyttOpphold("SWE", periode(20, 25)))), ENDRET, "b", vedtatt)
         }
         assertDoesNotThrow {
-            valider(Innsending(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", vedtatt)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", vedtatt)
         }
         assertDoesNotThrow {
             valider(
-                Innsending(
+                InnsendteUtenlandsoppholdVurderinger(
                     nye(
                         godkjente = listOf(NyttOpphold("SWE", periode(20, 25))),
                         underkjente = listOf(NyttOpphold("ESP", periode(5, 10))),
@@ -309,10 +309,10 @@ class SøknadOmUtenlandsoppholdValideringTest {
         begrunnelse: String,
         vedtatt: SøknadOmUtenlandsoppholdGrunnlag?,
         kanEndreVedtatte: Boolean = true,
-    ) = valider(Innsending(nye), utfall, begrunnelse, vedtatt, kanEndreVedtatte)
+    ) = valider(InnsendteUtenlandsoppholdVurderinger(nye), utfall, begrunnelse, vedtatt, kanEndreVedtatte)
 
     private fun valider(
-        innsending: Innsending,
+        innsending: InnsendteUtenlandsoppholdVurderinger,
         utfall: SøknadOmUtenlandsoppholdUtfall,
         begrunnelse: String,
         vedtatt: SøknadOmUtenlandsoppholdGrunnlag?,

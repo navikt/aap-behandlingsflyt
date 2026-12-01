@@ -10,7 +10,7 @@ object SøknadOmUtenlandsoppholdValidering {
     private val datoformat = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     
     fun valider(
-        innsending: Innsending,
+        innsending: InnsendteUtenlandsoppholdVurderinger,
         utfall: SøknadOmUtenlandsoppholdUtfall,
         begrunnelse: String,
         vedtatt: SøknadOmUtenlandsoppholdGrunnlag?,
@@ -48,7 +48,7 @@ object SøknadOmUtenlandsoppholdValidering {
         }
     }
 
-    private fun validerUtfall(innsending: Innsending, utfall: SøknadOmUtenlandsoppholdUtfall) {
+    private fun validerUtfall(innsending: InnsendteUtenlandsoppholdVurderinger, utfall: SøknadOmUtenlandsoppholdUtfall) {
         val nye = innsending.nye
         val harSlettede = innsending.slettede.isNotEmpty()
         if (harSlettede && utfall != SøknadOmUtenlandsoppholdUtfall.ENDRET) {
@@ -82,7 +82,7 @@ object SøknadOmUtenlandsoppholdValidering {
         feil?.let { throw UgyldigForespørselException(it) }
     }
 
-    private fun validerSlettede(innsending: Innsending, vedtatt: SøknadOmUtenlandsoppholdGrunnlag?) {
+    private fun validerSlettede(innsending: InnsendteUtenlandsoppholdVurderinger, vedtatt: SøknadOmUtenlandsoppholdGrunnlag?) {
         val vedtatteFom = vedtatt?.alleOpphold().orEmpty().map { it.periode.fom }.toSet()
         innsending.slettede.firstOrNull { it !in vedtatteFom }?.let {
             throw UgyldigForespørselException(

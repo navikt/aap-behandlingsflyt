@@ -12,7 +12,7 @@ import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.lookup.repository.RepositoryProvider
-import no.nav.aap.utenlandsopphold.Innsending
+import no.nav.aap.utenlandsopphold.InnsendteUtenlandsoppholdVurderinger
 import no.nav.aap.utenlandsopphold.NyeOpphold
 import no.nav.aap.utenlandsopphold.NyttOpphold
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
@@ -47,7 +47,7 @@ class SøknadUtenlandsoppholdLøsning(
         return SøknadUtenlandsoppholdLøser(repositoryProvider).løs(kontekst, this)
     }
 
-    fun innsending(): Innsending = Innsending(
+    fun innsendteVurderinger(): InnsendteUtenlandsoppholdVurderinger = InnsendteUtenlandsoppholdVurderinger(
         nye = NyeOpphold(
             godkjente = nyeGodkjente.map { it.tilNyttOpphold() },
             underkjente = nyeUnderkjente.map { it.tilNyttOpphold() },

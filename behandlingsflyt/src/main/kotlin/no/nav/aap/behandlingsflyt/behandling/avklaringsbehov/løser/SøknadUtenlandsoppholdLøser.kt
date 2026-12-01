@@ -28,13 +28,13 @@ class SøknadUtenlandsoppholdLøser(
         val behandlingId = kontekst.kontekst.behandlingId
 
         val vedtatt = kontekst.kontekst.forrigeBehandlingId?.let { søknadOmUtenlandsoppholdRepository.hentHvisEksisterer(it) }
-        val innsending = løsning.innsending()
+        val innsendteVurderinger = løsning.innsendteVurderinger()
 
         val kanEndreVedtatte =
             behandlingRepository.hent(behandlingId).årsakTilOpprettelse == ÅrsakTilOpprettelse.MANUELL_OPPRETTELSE
 
         SøknadOmUtenlandsoppholdValidering.valider(
-            innsending,
+            innsendteVurderinger,
             løsning.utfall,
             løsning.begrunnelse,
             vedtatt,
@@ -50,7 +50,7 @@ class SøknadUtenlandsoppholdLøser(
             behandlingId,
             SøknadOmUtenlandsoppholdGrunnlag.medNyVurdering(
                 vedtatt = vedtatt,
-                innsending = innsending,
+                innsending = innsendteVurderinger,
                 utfall = løsning.utfall,
                 begrunnelse = løsning.begrunnelse,
                 vurdertAv = kontekst.bruker,
