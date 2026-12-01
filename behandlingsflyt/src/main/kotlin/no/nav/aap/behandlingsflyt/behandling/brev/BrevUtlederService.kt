@@ -416,7 +416,7 @@ class BrevUtlederService(
             behandlingId = behandling.id,
             stansEllerOpphørFom = sisteDagMedYtelse.plusDays(1)
         )
-
+        val tilkjentYtelse = utledTilkjentYtelse(behandling.id, utvidetAapFomDato)
         if (avslagsårsaker.isNotEmpty()) {
             // Støtter kun en avslagsårsak i brev - henter ut høyest prioritert
             val prioritertAvslagsårsak = requireNotNull(prioriterAvslagsårsakUtvideVedtakslengde(avslagsårsaker)) {
@@ -429,6 +429,7 @@ class BrevUtlederService(
                 utvidetAapFomDato = utvidetAapFomDato,
                 sisteDagMedYtelse = sisteDagMedYtelse,
                 vedtakslengdeTypeBrev = avslagsårsakTilTypeBrev(prioritertAvslagsårsak),
+                tilkjentYtelse = tilkjentYtelse
             )
         }
 
@@ -436,6 +437,7 @@ class BrevUtlederService(
             utvidetAapFomDato = utvidetAapFomDato,
             sisteDagMedYtelse = sisteDagMedYtelse,
             vedtakslengdeTypeBrev = TypeBrev.VEDTAK_UTVID_VEDTAKSLENGDE,
+            tilkjentYtelse = tilkjentYtelse
         )
     }
 
