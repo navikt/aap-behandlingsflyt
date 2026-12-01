@@ -58,7 +58,7 @@ data class SøknadOmUtenlandsoppholdGrunnlag(
 
     companion object {
         /**
-         * Bygger grunnlaget for denne behandlingen fra forrige behandlings grunnlag og innsendingen:
+         * Bygger grunnlaget for denne behandlingen fra forrige behandlingsgrunnlag og innsendingen:
          * vedtatte opphold minus slettede, pluss nye. Vedtatte opphold som ikke slettes, beholder
          * `vurdertAv`. Alt som er vurdert tidligere i denne behandlingen, erstattes.
          */
