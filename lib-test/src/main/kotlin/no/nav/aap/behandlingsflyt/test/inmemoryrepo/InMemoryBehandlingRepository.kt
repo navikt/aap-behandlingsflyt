@@ -113,7 +113,9 @@ object InMemoryBehandlingRepository : BehandlingRepository {
     }
 
     override fun hentSiste(antall: Int): List<Behandling> {
-        TODO("Not yet implemented")
+        synchronized(lock) {
+            return memory.values.take(antall).toList()
+        }
     }
 
     override fun oppdaterVurderingsbehovOgÅrsak(

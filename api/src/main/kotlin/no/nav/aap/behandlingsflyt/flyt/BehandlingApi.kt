@@ -67,11 +67,13 @@ fun NormalOpenAPIRoute.behandlingApi(
                 val sakRepository = repositoryProvider.provide<SakRepository>()
                 val behandlingRepository = repositoryProvider.provide<BehandlingRepository>()
 
-                behandlingRepository.hentSiste(req.antall)
+                val antall = if (req.antall !in 0..50) 30 else req.antall
+
+                behandlingRepository.hentSiste(antall)
                     .map { behandling ->
                         ForenkletBehandlingDTO(
                             referanse = behandling.referanse.referanse,
-                            saksnummer = sakRepository.hent(behandling.sakId).saksnummer,
+                            saksnummer = sakRepository.hentSaksnummer(behandling.sakId),
                             type = behandling.typeBehandling(),
                             status = behandling.status(),
                             aktivtSteg = behandling.aktivtSteg(),

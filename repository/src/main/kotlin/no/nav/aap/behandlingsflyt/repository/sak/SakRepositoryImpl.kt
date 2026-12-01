@@ -141,6 +141,19 @@ class SakRepositoryImpl(private val connection: DBConnection) : SakRepository {
         }
     }
 
+    override fun hentSaksnummer(sakId: SakId): Saksnummer {
+        return connection.queryFirst(
+            "SELECT saksnummer FROM SAK WHERE id = ?"
+        ) {
+            setParams {
+                setLong(1, sakId.toLong())
+            }
+            setRowMapper { row ->
+                Saksnummer(row.getString("saksnummer"))
+            }
+        }
+    }
+
     override fun hent(saksnummer: Saksnummer): Sak {
         return connection.queryFirst("SELECT * FROM SAK WHERE saksnummer = ?") {
             setParams {
