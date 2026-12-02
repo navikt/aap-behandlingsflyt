@@ -19,7 +19,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.time.Instant
-import java.util.*
+import java.util.UUID
 
 class VurderKlageKontorLøserTest {
     private val klagebehandlingKontorRepository = InMemoryKlagebehandlingKontorRepository
