@@ -24,7 +24,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepositor
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekst
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
-import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.verdityper.Bruker
@@ -333,10 +332,8 @@ class FlytOrkestrator(
 
         val legacyFrivillige = Definisjon.legacyAutomatiskFrivillgeAvklaringsbehov
 
-        if (avklaringsbehovene.hentBehovForDefinisjon(behovDefinisjon) == null) {
-            avklaringsbehovene.leggTilFrivilligHvisMangler(behovDefinisjon, bruker, legacyFrivillige)
-            avklaringsbehovene.leggTilOverstyringHvisMangler(behovDefinisjon, bruker)
-        }
+        avklaringsbehovene.leggTilFrivilligHvisMangler(behovDefinisjon, bruker, legacyFrivillige)
+        avklaringsbehovene.leggTilOverstyringHvisMangler(behovDefinisjon, bruker)
     }
 
     private fun tilbakefør(
