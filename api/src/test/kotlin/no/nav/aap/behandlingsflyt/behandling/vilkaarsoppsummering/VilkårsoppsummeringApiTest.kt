@@ -13,12 +13,15 @@ import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NomInfoGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NorgGateway
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.test.Fakes
 import no.nav.aap.behandlingsflyt.test.FakeServers
 import no.nav.aap.behandlingsflyt.test.MockDataSource
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomsvurderingForBrevRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryRegistry
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.komponenter.dbtest.TestDataSource
 import no.nav.aap.komponenter.json.DefaultJsonMapper
 import no.nav.aap.komponenter.verdityper.Bruker
@@ -93,6 +96,34 @@ class VilkårsoppsummeringApiTest : BaseApiTest() {
     }
 
     @Test
+    fun `returnerer tom kortliste når feature toggle er skrudd av`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling()
+        val definisjon = Definisjon.SKRIV_SYKDOMSVURDERING_BREV
+        val behovene = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+        behovene.opprett(definisjon, definisjon.løsesISteg, null, null, null, gradBehov = null)
+        behovene.løsAvklaringsbehov(definisjon, "", Bruker("Z123456"))
+        InMemorySykdomsvurderingForBrevRepository.lagre(
+            behandling.id,
+            SykdomsvurderingForBrev(
+                behandling.id, "Individuell begrunnelse", Bruker("Z123456"), LocalDateTime.of(2026, 11, 18, 12, 0)
+            )
+        )
+        TestDataSource().use { dataSource ->
+            testApplication {
+                installApplication {
+                    vilkaarsoppsummeringApi(dataSource, inMemoryRepositoryRegistry, gatewayProvider(påskrudd = false))
+                }
+                val svar = createClient().get("/api/behandling/${behandling.referanse.referanse}/vilkaarsoppsummering") {
+                    header("Authorization", "Bearer ${getToken().token()}")
+                }
+                assertThat(svar.status).isEqualTo(HttpStatusCode.OK)
+                assertThat(DefaultJsonMapper.fromJson<Map<String, Any?>>(svar.bodyAsText()))
+                    .isEqualTo(mapOf("kort" to emptyList<Any>()))
+            }
+        }
+    }
+
+    @Test
     fun `avviser lesing uten tilgang til behandlingen`() {
         val (_, behandling) = opprettInMemorySakOgBehandling()
         medLesetilgang(behandling.referanse.referanse, false) {
@@ -147,7 +178,12 @@ class VilkårsoppsummeringApiTest : BaseApiTest() {
     }
 }
 
-private fun gatewayProvider() = createGatewayProvider {
+internal object PåskruddVilkårsoppsummering : FakeUnleashBaseWithDefaultDisabled(
+    listOf(BehandlingsflytFeature.VilkaarsoppsummeringForeslaaVedtak)
+)
+
+private fun gatewayProvider(påskrudd: Boolean = true) = createGatewayProvider {
+    if (påskrudd) register<PåskruddVilkårsoppsummering>() else register<AlleAvskruddUnleash>()
     register<NomInfoGateway>()
     register<NorgGateway>()
 }

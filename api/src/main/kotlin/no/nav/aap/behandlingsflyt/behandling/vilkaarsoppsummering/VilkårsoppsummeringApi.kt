@@ -10,6 +10,8 @@ import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingReferanseService
 import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryRegistry
@@ -28,6 +30,10 @@ fun NormalOpenAPIRoute.vilkaarsoppsummeringApi(
             behandlingPathParam = BehandlingPathParam("referanse"),
             påkrevdRolle = Definisjon.FORESLÅ_VEDTAK.løsesAv
         ) { behandlingReferanse ->
+            if (!gatewayProvider.provide<UnleashGateway>().isEnabled(BehandlingsflytFeature.VilkaarsoppsummeringForeslaaVedtak)) {
+                respond(VilkårsoppsummeringResponse(emptyList()))
+                return@getGrunnlag
+            }
             val utkast = dataSource.transaction(readOnly = true) { connection ->
                 val repositoryProvider = repositoryRegistry.provider(connection)
                 val behandling = BehandlingReferanseService(repositoryProvider.provide<BehandlingRepository>())
