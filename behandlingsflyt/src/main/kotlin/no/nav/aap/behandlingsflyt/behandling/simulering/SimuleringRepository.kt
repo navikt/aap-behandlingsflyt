@@ -3,20 +3,18 @@ package no.nav.aap.behandlingsflyt.behandling.simulering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.lookup.repository.Repository
-import no.nav.aap.utbetal.simuleringv2.SimuleringsresponseDto
-import java.time.LocalDateTime
+import no.nav.aap.utbetal.simuleringv2.SimuleringStatus
 
 interface SimuleringRepository : Repository {
-    fun lagre(behandlingId: BehandlingId, respons: SimuleringsresponseDto)
+    fun lagre(behandlingId: BehandlingId, simulering: Simulering)
     fun hentHvisEksisterer(behandlingId: BehandlingId): Simulering?
     fun deaktiver(behandlingId: BehandlingId)
 }
 
 data class Simulering(
-    val status: String?,
-    val feilmelding: String?,
+    val feilStatus: SimuleringStatus? = null,
+    val feilmelding: String? = null,
     val perioder: List<Simuleringsperiode>,
-    val opprettetTid: LocalDateTime,
 )
 
 data class Simuleringsperiode(
