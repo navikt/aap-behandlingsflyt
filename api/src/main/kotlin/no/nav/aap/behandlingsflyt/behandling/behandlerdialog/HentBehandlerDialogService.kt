@@ -8,6 +8,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingType
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
+import no.nav.aap.dokumentinnhenting.kontrakt.AvbruttPåminnelse
 import no.nav.aap.dokumentinnhenting.kontrakt.BegrensetDokumentInfoDto
 import no.nav.aap.dokumentinnhenting.kontrakt.BegrensetJournalpostDto
 import no.nav.aap.dokumentinnhenting.kontrakt.DokumentasjonType
@@ -51,9 +52,11 @@ class HentBehandlerDialogService(
 
         val sorterteMeldinger = (dialogmeldingerMedDokumentoversikt + legeerklæringerMedDokumentoversikt)
             .sortedBy { it.melding.opprettetTidspunkt }
+        val avbruttePåminnelser = hentAvbruttePåminnelserFraDokumentinnhenting(saksnummer)
 
         return MeldingerResponse(
             meldinger = sorterteMeldinger,
+            avbruttePåminnelser = avbruttePåminnelser.map { it.tilDto() },
             kommendeMeldinger = utledKommendeMeldingerForSak(
                 dialogmeldinger = dialogmeldingerMedDokumentoversikt.map { it.melding },
                 legeerklæringer = legeerklæringer
@@ -156,6 +159,10 @@ class HentBehandlerDialogService(
         return journalposter.journalposter
             .filter { it.journalpostId != null }
             .associateBy { it.journalpostId!! }
+    }
+
+    private fun hentAvbruttePåminnelserFraDokumentinnhenting(saksnummer: String): List<AvbruttPåminnelse> {
+        return dokumentinnhentingGateway.hentAvbruttePåminnelserForSak(saksnummer)
     }
 
     fun hentUbesvarteForespørslerOmLegeerklæringer(
@@ -272,6 +279,17 @@ class HentBehandlerDialogService(
             bestillerNavIdent = this.bestillerNavIdent,
             kanSendeManuellPåminnelse = this.kanSendeManuellPåminnelse,
             sisteForespørselSendt = this.sisteForespørselSendt,
+        )
+    }
+
+    private fun AvbruttPåminnelse.tilDto(): no.nav.aap.behandlingsflyt.behandling.behandlerdialog.AvbruttPåminnelse {
+        return no.nav.aap.behandlingsflyt.behandling.behandlerdialog.AvbruttPåminnelse(
+            avbruttAv = this.avbruttAv,
+            avbruttTidspunkt = this.avbruttTidspunkt,
+            navnBehandler = this.navnBehandler,
+            tidspunktOpprinneligForespørsel = this.tidspunktOpprinneligForespørsel,
+            bestillingId = this.bestillingId,
+            behandlingsReferanse = this.behandlingsReferanse
         )
     }
 }

@@ -1,10 +1,12 @@
 package no.nav.aap.behandlingsflyt.behandling.behandlerdialog
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 
 data class MeldingerResponse(
     val meldinger: List<MeldingMedDokumenterDto>,
+    val avbruttePåminnelser: List<AvbruttPåminnelse>,
     val kommendeMeldinger: List<KommendeMeldingDto>
 )
 
@@ -18,4 +20,13 @@ data class KommendeMeldingDto(
     val behandlerNavn: String,
     val påminnelseErAvbrutt: Boolean,
     val påminnelseDato: LocalDate
+)
+
+data class AvbruttPåminnelse(
+    val avbruttAv: String,
+    val avbruttTidspunkt: LocalDateTime,
+    val navnBehandler: String,
+    val tidspunktOpprinneligForespørsel: LocalDateTime,
+    val bestillingId: UUID,
+    val behandlingsReferanse: UUID
 )
