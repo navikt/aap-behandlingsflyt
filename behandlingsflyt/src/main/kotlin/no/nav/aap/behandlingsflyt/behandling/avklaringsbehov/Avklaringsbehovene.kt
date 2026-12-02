@@ -339,6 +339,10 @@ class Avklaringsbehovene(
         return avklaringsbehovene
     }
 
+    fun vurderteAvklaringsbehov(): List<Avklaringsbehov> {
+        return alle().filter { it.harLøsning() }
+    }
+
     /**
      * Alle åpne avklaringsbehov som må løses.
      * Inkluderer ikke frivillige behov som kan løses
