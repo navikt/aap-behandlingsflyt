@@ -49,7 +49,7 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
                 setLong(1, behandlingId.toLong())
             }
             setRowMapper {
-                val inntekter = hentInntekterINorgeGrunnlag(it.getLongOrNull("inntekter_i_norge_id"))
+                val inntekter = hentInntekterINorgeGrunnlag(it.getLongOrNull("inntekter_i_norge_id"), behandlingId)
                 ForutgåendeMedlemskapGrunnlag(
                     registerGrunnlag = ForutgåendeMedlemskapRegisterGrunnlag(
                         medlemskapUnntakGrunnlag = hentMedlemskapGrunnlag(it.getLongOrNull("medlemskap_unntak_person_id")),
@@ -440,19 +440,33 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
         }
     }
 
-    private fun hentInntekterINorgeGrunnlag(inntekterINorgeId: Long?): List<Pair<LocalDate?, InntektINorgeGrunnlag>> {
+    /**
+     * Rader uten relevant dato er hentet før datoen ble lagret, i forhold til rettighetsperiodens start.
+     * Fallbacken kan fjernes når alle rader er backfylt.
+     */
+    private fun hentInntekterINorgeGrunnlag(
+        inntekterINorgeId: Long?,
+        behandlingId: BehandlingId
+    ): List<Pair<LocalDate, InntektINorgeGrunnlag>> {
         if (inntekterINorgeId == null) return emptyList()
 
         val query = """
-            SELECT * FROM INNTEKT_I_NORGE_FORUTGAAENDE WHERE inntekter_i_norge_id = ?
+            SELECT i.*,
+                   COALESCE(
+                       i.relevant_dato,
+                       (SELECT LOWER(s.rettighetsperiode) FROM BEHANDLING b JOIN SAK s ON s.id = b.sak_id WHERE b.id = ?)
+                   ) AS dato
+            FROM INNTEKT_I_NORGE_FORUTGAAENDE i
+            WHERE i.inntekter_i_norge_id = ?
         """.trimIndent()
         return connection.queryList(query) {
             setParams {
-                setLong(1, inntekterINorgeId)
+                setLong(1, behandlingId.toLong())
+                setLong(2, inntekterINorgeId)
             }
             setRowMapper {
                 Pair(
-                    it.getLocalDateOrNull("relevant_dato"),
+                    it.getLocalDate("dato"),
                     InntektINorgeGrunnlag(
                         identifikator = it.getString("identifikator"),
                         beloep = it.getDouble("beloep"),
@@ -467,9 +481,8 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
         }
     }
 
-    private fun List<Pair<LocalDate?, InntektINorgeGrunnlag>>.perKrav(): Set<InntekterForKrav> =
-        mapNotNull { (dato, inntekt) -> dato?.let { it to inntekt } }
-            .groupBy({ it.first }, { it.second })
+    private fun List<Pair<LocalDate, InntektINorgeGrunnlag>>.perKrav(): Set<InntekterForKrav> =
+        groupBy({ it.first }, { it.second })
             .map { (dato, inntekter) -> InntekterForKrav(dato, inntekter.toSet()) }
             .toSet()
 

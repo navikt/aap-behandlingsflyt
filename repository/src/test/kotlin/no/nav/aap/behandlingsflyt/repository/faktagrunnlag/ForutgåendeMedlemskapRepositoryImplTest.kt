@@ -99,6 +99,24 @@ class ForutgåendeMedlemskapRepositoryImplTest {
     }
 
     @Test
+    fun `rader uten relevant dato leses som rettighetsperiodens start`() {
+        dataSource.transaction { connection ->
+            val repo = ForutgåendeMedlemskapRepositoryImpl(connection)
+            val sak = opprettSak(connection, 1 november 2025)
+            val behandling = finnEllerOpprettBehandling(connection, sak)
+            lagNyFullVurdering(behandling.id, repo, "Begrunnelse", connection)
+
+            connection.execute("UPDATE INNTEKT_I_NORGE_FORUTGAAENDE SET relevant_dato = NULL")
+
+            val inntekterForKrav = repo.hentHvisEksisterer(behandling.id)!!
+                .registerGrunnlag.inntekterINorgeGrunnlag.inntekterForKrav
+            assertThat(inntekterForKrav.map { it.relevantDato }).containsExactly(sak.rettighetsperiode.fom)
+            assertThat(inntekterForKrav.single().inntekter.map { it.identifikator })
+                .containsExactlyInAnyOrder("1234", "4321")
+        }
+    }
+
+    @Test
     fun `lagrer maritime felter og yrke paa arbeid forutgaaende`() {
         dataSource.transaction { connection ->
             val repo = ForutgåendeMedlemskapRepositoryImpl(connection)
