@@ -50,7 +50,7 @@ object InMemoryFormkravRepository : FormkravRepository {
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO("Not yet implemented")
+        // gjør ingen ting, som postgres-versjonen
     }
 
     override fun slett(behandlingId: BehandlingId) {

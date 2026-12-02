@@ -26,7 +26,7 @@ object InMemoryAvbrytRevurderingRepository : AvbrytRevurderingRepository {
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO("Not yet implemented")
+        /* bevisst tom, avbryt avslutter kjeder av behandlinger, så kan ikke være noen etterfølgende behandling. */
     }
 
     override fun slett(behandlingId: BehandlingId) {

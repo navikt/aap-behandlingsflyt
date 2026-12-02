@@ -27,7 +27,7 @@ class InMemoryArbeidsevneRepository: ArbeidsevneRepository {
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO()
+        // noop siden resten av repo ikke er implementert
     }
 
     override fun slett(behandlingId: BehandlingId) {

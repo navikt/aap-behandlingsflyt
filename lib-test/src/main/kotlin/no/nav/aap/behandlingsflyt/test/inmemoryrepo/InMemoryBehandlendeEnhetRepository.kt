@@ -25,7 +25,7 @@ object InMemoryBehandlendeEnhetRepository : BehandlendeEnhetRepository {
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO("Not yet implemented")
+        // skal ikke kopieres
     }
 
     override fun slett(behandlingId: BehandlingId) {
