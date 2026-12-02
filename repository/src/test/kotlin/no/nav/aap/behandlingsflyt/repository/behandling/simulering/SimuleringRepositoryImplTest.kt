@@ -1,18 +1,17 @@
 package no.nav.aap.behandlingsflyt.repository.behandling.simulering
 
+import no.nav.aap.behandlingsflyt.behandling.simulering.Simulering
+import no.nav.aap.behandlingsflyt.behandling.simulering.Simuleringsperiode
+import no.nav.aap.behandlingsflyt.behandling.simulering.SimulertPostering
+import no.nav.aap.behandlingsflyt.behandling.simulering.SimulertUtbetaling
 import no.nav.aap.behandlingsflyt.help.finnEllerOpprettBehandling
 import no.nav.aap.behandlingsflyt.help.opprettSak
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.dbtest.TestDataSource
-import no.nav.aap.utbetal.simuleringv2.InfoDto
-import no.nav.aap.utbetal.simuleringv2.PosteringDto
-import no.nav.aap.utbetal.simuleringv2.SimuleringDto
+import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.utbetal.simuleringv2.SimuleringStatus
-import no.nav.aap.utbetal.simuleringv2.SimuleringsperiodeDto
-import no.nav.aap.utbetal.simuleringv2.SimuleringsresponseDto
-import no.nav.aap.utbetal.simuleringv2.SimulertUtbetalingDto
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -49,7 +48,7 @@ class SimuleringRepositoryImplTest {
             val førsteResultat = requireNotNull(repository.hentHvisEksisterer(behandlingId))
 
 
-            assertThat(førsteResultat.status).isNull()
+            assertThat(førsteResultat.feilStatus).isNull()
             assertThat(førsteResultat.feilmelding).isNull()
             assertThat(førsteResultat.perioder).hasSize(1)
             assertThat(førsteResultat.perioder.first().utbetalinger).hasSize(1)
@@ -59,7 +58,7 @@ class SimuleringRepositoryImplTest {
             repository.lagre(behandlingId, endretRespons)
             val endretResultat = requireNotNull(repository.hentHvisEksisterer(behandlingId))
 
-            assertThat(endretResultat.status).isNull()
+            assertThat(endretResultat.feilStatus).isNull()
             assertThat(endretResultat.feilmelding).isNull()
             assertThat(endretResultat.perioder).hasSize(1)
             assertThat(endretResultat.perioder.first().utbetalinger).hasSize(1)
@@ -80,7 +79,7 @@ class SimuleringRepositoryImplTest {
             repository.lagre(behandlingId, infoRespons)
             val infoResultat = requireNotNull(repository.hentHvisEksisterer(behandlingId))
 
-            assertThat(infoResultat.status).isEqualTo(SimuleringStatus.OK_UTEN_ENDRING.name)
+            assertThat(infoResultat.feilStatus).isEqualTo(SimuleringStatus.OK_UTEN_ENDRING)
             assertThat(infoResultat.feilmelding).isEqualTo("Bla bla")
             assertThat(infoResultat.perioder).isEmpty()
         }
@@ -92,23 +91,22 @@ class SimuleringRepositoryImplTest {
             finnEllerOpprettBehandling(connection, sak).id
         }
 
-    private fun simulering(beløp: Int = 1000): SimuleringsresponseDto {
+    private fun simulering(beløp: Int = 1000): Simulering {
         val fom = LocalDate.of(2026, 1, 1)
         val tom = LocalDate.of(2026, 1, 31)
-        return SimuleringDto(
+        return Simulering(
             perioder = listOf(
-                SimuleringsperiodeDto(
-                    fom = fom,
-                    tom = tom,
+                Simuleringsperiode(
+                    periode = Periode(fom, tom),
                     utbetalinger = listOf(
-                        SimulertUtbetalingDto(
+                        SimulertUtbetaling(
                             fagsystem = "AAP",
-                            sakId = "test-sak",
+                            saksnummer = "test-sak",
                             utbetalesTil = "test-mottaker",
                             stønadstype = "AAP",
                             tidligereUtbetalt = 0,
                             nyttBeløp = beløp,
-                            posteringer = listOf(PosteringDto(fom, tom, beløp, "utbetaling", "kode"))
+                            posteringer = listOf(SimulertPostering(Periode(fom, tom), beløp, "utbetaling", "kode"))
                         )
                     )
                 )
@@ -116,11 +114,11 @@ class SimuleringRepositoryImplTest {
         )
     }
 
-    private fun info(): InfoDto {
-        return InfoDto(
-            status = SimuleringStatus.OK_UTEN_ENDRING,
-            fagsystem = "AAP",
-            message = "Bla bla"
+    private fun info(): Simulering {
+        return Simulering(
+            feilStatus = SimuleringStatus.OK_UTEN_ENDRING,
+            feilmelding = "Bla bla",
+            perioder = emptyList(),
         )
     }
 
