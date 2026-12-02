@@ -1,5 +1,5 @@
 [versions]
-komponenter = "3.0.5"
+komponenter = "3.0.7"
 tilgang = "1.0.247"
 utbetaling = "0.0.143"
 brev = "0.0.299"
