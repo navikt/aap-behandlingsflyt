@@ -147,7 +147,7 @@ class BeregningTest {
             ), yrkesskadeBeløpVurdering = null
         )
 
-        val relevanteÅr = Beregning.utledAlleRelevanteÅr(beregningGrunnlag)
+        val relevanteÅr = beregningGrunnlag.utledAlleRelevanteÅr()
         assertThat(relevanteÅr).containsExactlyInAnyOrder(
             Year.of(2024), Year.of(2023), Year.of(2022)
         )
