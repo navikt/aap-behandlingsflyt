@@ -6,7 +6,7 @@ import java.util.UUID
 
 data class MeldingerResponse(
     val meldinger: List<MeldingMedDokumenterDto>,
-    val avbruttePåminnelser: List<AvbruttPåminnelse>,
+    val avbruttePåminnelser: List<AvbruttPåminnelseDto>,
     val kommendeMeldinger: List<KommendeMeldingDto>
 )
 
@@ -22,7 +22,7 @@ data class KommendeMeldingDto(
     val påminnelseDato: LocalDate
 )
 
-data class AvbruttPåminnelse(
+data class AvbruttPåminnelseDto(
     val avbruttAv: String,
     val avbruttTidspunkt: LocalDateTime,
     val navnBehandler: String,

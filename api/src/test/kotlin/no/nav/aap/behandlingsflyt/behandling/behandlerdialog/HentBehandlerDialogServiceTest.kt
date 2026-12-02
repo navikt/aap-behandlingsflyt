@@ -149,7 +149,7 @@ class HentBehandlerDialogServiceTest : BaseApiTest() {
         assertThat(result.meldinger[2].dokumentIdListe.size).isEqualTo(1)
         assertThat(result.meldinger[2].dokumentIdListe[0].tittel).isEqualTo("Legeerklæring")
         assertThat(result.avbruttePåminnelser).containsExactly(
-            AvbruttPåminnelse(
+            AvbruttPåminnelseDto(
                 avbruttAv = avbruttPåminnelse.avbruttAv,
                 avbruttTidspunkt = avbruttPåminnelse.avbruttTidspunkt,
                 navnBehandler = avbruttPåminnelse.navnBehandler,

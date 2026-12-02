@@ -282,8 +282,8 @@ class HentBehandlerDialogService(
         )
     }
 
-    private fun AvbruttPåminnelse.tilDto(): no.nav.aap.behandlingsflyt.behandling.behandlerdialog.AvbruttPåminnelse {
-        return no.nav.aap.behandlingsflyt.behandling.behandlerdialog.AvbruttPåminnelse(
+    private fun AvbruttPåminnelse.tilDto(): AvbruttPåminnelseDto {
+        return AvbruttPåminnelseDto(
             avbruttAv = this.avbruttAv,
             avbruttTidspunkt = this.avbruttTidspunkt,
             navnBehandler = this.navnBehandler,
