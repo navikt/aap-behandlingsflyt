@@ -1,0 +1,576 @@
+package no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering
+
+import no.nav.aap.bistandsbehov.Bistandsvurdering
+import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.EØSLandEllerLandMedAvtale
+import no.nav.aap.behandlingsflyt.behandling.samordning.Ytelse
+import no.nav.aap.behandlingsflyt.behandling.underveis.regler.ÅrMedHverdager
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.ytelsevurdering.SamordningVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.ytelsevurdering.SamordningVurderingGrunnlag
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.ytelsevurdering.SamordningVurderingPeriode
+import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.LovvalgDto
+import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForLovvalgMedlemskap
+import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.MedlemskapDto
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.InstitusjonsoppholdRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.institusjon.HelseinstitusjonVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.refusjonskrav.TjenestepensjonRefusjonsKravVurderingRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.refusjonskrav.TjenestepensjonRefusjonskravVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.behandlingsflyt.help.opprettInMemorySak
+import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
+import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.behandlingsflyt.test.juli
+import no.nav.aap.behandlingsflyt.test.juni
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBistandRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryLovvalgMedlemskapRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySamordningVurderingRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomsvurderingForBrevRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVedtakslengdeRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
+import no.nav.aap.komponenter.type.Periode
+import no.nav.aap.komponenter.verdityper.Bruker
+import no.nav.aap.komponenter.verdityper.Prosent
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import java.time.format.DateTimeFormatter
+import java.time.Instant
+import java.time.LocalDateTime
+
+class VilkårsoppsummeringServiceTest {
+    private val service = VilkårsoppsummeringService(inMemoryRepositoryProvider)
+    private val saksbehandler = Bruker("Z123456")
+    private val tidspunkt = Instant.parse("2026-01-02T10:00:00Z")
+
+    @Test
+    fun `utelater grunnlag uten manuelt løst totrinnsbehov`() {
+        val behandling = nyBehandling()
+        InMemoryBistandRepository.lagre(behandling.id, listOf(bistand(behandling)))
+
+        assertThat(service.utled(behandling)).isEmpty()
+
+        opprettBehov(behandling, Definisjon.AVKLAR_BISTANDSBEHOV, løs = false)
+        assertThat(service.utled(behandling)).isEmpty()
+
+        InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+            .løsAvklaringsbehov(Definisjon.AVKLAR_BISTANDSBEHOV, "", saksbehandler)
+        assertThat(service.utled(behandling)).hasSize(1)
+    }
+
+    @Test
+    fun `viser flere perioder med ikke oppfylt og sammenslått begrunnelse i flytrekkefølge`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_BISTANDSBEHOV)
+        opprettBehov(behandling, Definisjon.AVKLAR_SYKDOM)
+        InMemoryBistandRepository.lagre(
+            behandling.id,
+            listOf(
+                bistand(behandling).copy(tom = 30 juni 2026),
+                bistand(behandling).copy(
+                    fom = 1 juli 2026,
+                    erBehovForAktivBehandling = false,
+                    overgangBegrunnelse = "Begrunnelse for overgang"
+                )
+            )
+        )
+        InMemorySykdomRepository.lagre(behandling.id, listOf(sykdom(behandling)))
+
+        val kort = service.utled(behandling)
+        assertThat(kort.map { it.avklaringsbehovKode })
+            .containsExactly(Definisjon.AVKLAR_SYKDOM.kode, Definisjon.AVKLAR_BISTANDSBEHOV.kode)
+        val perioder = kort.last().perioder
+        assertThat(perioder.map { it.status })
+            .containsExactly(VurderingStatus.OPPFYLT, VurderingStatus.IKKE_OPPFYLT)
+        assertThat(perioder.first().tom).isEqualTo(30 juni 2026)
+        assertThat(perioder.last().fom).isEqualTo(1 juli 2026)
+        assertThat(perioder.last().tom).isNull()
+        assertThat(perioder.last().innhold).isInstanceOf(BistandInnhold::class.java)
+        assertThat((perioder.last().innhold as BistandInnhold).begrunnelse).isEqualTo("Bistand")
+        assertThat((perioder.last().innhold as BistandInnhold).overgangBegrunnelse).isEqualTo("Begrunnelse for overgang")
+        assertThat((kort.first().perioder.single().innhold as SykdomInnhold).begrunnelse).isEqualTo("Sykdom")
+        assertThat(perioder).allMatch { it.erNy && it.tidligereVurderinger.isEmpty() }
+        assertThat(perioder.first().vurdertAv).isEqualTo(VurdertAvIdent(saksbehandler, 2 januar 2026))
+    }
+
+    @Test
+    fun `viser bare tidligere vurderinger fra forrige vedtatte behandling, ikke eldre`() {
+        val første = nyBehandling()
+        val andre = nyBehandling(første)
+        val gjeldende = nyBehandling(andre)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(første.id, Status.AVSLUTTET)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(andre.id, Status.IVERKSETTES)
+
+        val eldst = bistand(første).copy(begrunnelse = "Eldst", tom = 30 juni 2026)
+        val nyere = bistand(andre).copy(
+            begrunnelse = "Nyere", opprettet = tidspunkt.plusSeconds(60), tom = 30 juni 2026
+        )
+        val videreført = bistand(første).copy(fom = 1 juli 2026, begrunnelse = "Videreført")
+        val ny = bistand(gjeldende).copy(
+            tom = 30 juni 2026, begrunnelse = "Ny", opprettet = tidspunkt.plusSeconds(120)
+        )
+        InMemoryBistandRepository.lagre(første.id, listOf(eldst, videreført))
+        InMemoryBistandRepository.lagre(andre.id, listOf(eldst, videreført, nyere))
+        InMemoryBistandRepository.lagre(gjeldende.id, listOf(eldst, videreført, nyere, ny))
+        opprettBehov(gjeldende, Definisjon.AVKLAR_BISTANDSBEHOV)
+
+        val perioder = service.utled(gjeldende).single().perioder
+        assertThat(perioder).hasSize(2)
+        assertThat(perioder.first().erNy).isTrue()
+        assertThat(perioder.first().tidligereVurderinger.map { it.innhold.tekst() }).containsExactly("Nyere")
+        assertThat(perioder.last().erNy).isFalse()
+        assertThat(perioder.last().tidligereVurderinger).isEmpty()
+    }
+
+    @Test
+    fun `bruker forrige behandling også når den ikke er vedtatt, og ikke eldre`() {
+        val eldreVedtatt = nyBehandling()
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(eldreVedtatt.id, Status.AVSLUTTET)
+        val eldre = bistand(eldreVedtatt).copy(begrunnelse = "Eldre vedtak")
+        InMemoryBistandRepository.lagre(eldreVedtatt.id, listOf(eldre))
+        val ikkeVedtatt = nyBehandling(eldreVedtatt)
+        val gjeldende = nyBehandling(ikkeVedtatt)
+        val senere = nyBehandling(gjeldende)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(senere.id, Status.AVSLUTTET)
+        val gammel = bistand(ikkeVedtatt).copy(begrunnelse = "Ikke vedtatt")
+        val fremtidig = bistand(senere).copy(begrunnelse = "Senere")
+        val ny = bistand(gjeldende).copy(begrunnelse = "Ny", opprettet = tidspunkt.plusSeconds(120))
+        InMemoryBistandRepository.lagre(ikkeVedtatt.id, listOf(gammel))
+        InMemoryBistandRepository.lagre(senere.id, listOf(fremtidig))
+        InMemoryBistandRepository.lagre(gjeldende.id, listOf(gammel, fremtidig, ny))
+        opprettBehov(gjeldende, Definisjon.AVKLAR_BISTANDSBEHOV)
+
+        val periode = service.utled(gjeldende).single().perioder.single()
+        assertThat(periode.innhold.tekst()).isEqualTo("Ny")
+        assertThat(periode.tidligereVurderinger.map { it.innhold.tekst() }).containsExactly("Ikke vedtatt")
+    }
+
+    @Test
+    fun `historikk inneholder vedtatt snapshot og ikke tidligere lagringer i samme behandling`() {
+        val forrige = nyBehandling()
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(forrige.id, Status.AVSLUTTET)
+        val behandling = nyBehandling(forrige)
+        val vedtatt = bistand(forrige).copy(begrunnelse = "Vedtatt")
+        InMemoryBistandRepository.lagre(forrige.id, listOf(vedtatt))
+        InMemoryBistandRepository.lagre(
+            behandling.id,
+            listOf(bistand(behandling).copy(begrunnelse = "Første utkast", opprettet = tidspunkt.plusSeconds(10)))
+        )
+        InMemoryBistandRepository.lagre(
+            behandling.id,
+            listOf(bistand(behandling).copy(begrunnelse = "Siste utkast", opprettet = tidspunkt.plusSeconds(20)))
+        )
+        opprettBehov(behandling, Definisjon.AVKLAR_BISTANDSBEHOV)
+
+        assertThat(service.utled(behandling).single().perioder.single().tidligereVurderinger.map { it.innhold.tekst() })
+            .containsExactly("Vedtatt")
+    }
+
+    @Test
+    fun `individuell begrunnelse har null periode og status med historikk bare fra vedtatt kjede`() {
+        val forrige = nyBehandling()
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(forrige.id, Status.AVSLUTTET)
+        val behandling = nyBehandling(forrige)
+        val senere = nyBehandling(behandling)
+        val annenGren = nyBehandling(forrige)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(annenGren.id, Status.AVSLUTTET)
+        listOf(forrige to "Vedtatt", behandling to "Ny", senere to "Senere", annenGren to "Annen gren")
+            .forEach { (b, tekst) ->
+                InMemorySykdomsvurderingForBrevRepository.lagre(
+                    b.id, SykdomsvurderingForBrev(b.id, tekst, saksbehandler, LocalDateTime.of(2026, 1, 2, 12, 0))
+                )
+            }
+        opprettBehov(behandling, Definisjon.SKRIV_SYKDOMSVURDERING_BREV)
+
+        val periode = service.utled(behandling).single().perioder.single()
+        assertThat(periode.fom).isNull()
+        assertThat(periode.tom).isNull()
+        assertThat(periode.status).isNull()
+        assertThat(periode.erNy).isTrue()
+        assertThat(periode.innhold.tekst()).isEqualTo("Ny")
+        assertThat(periode.tidligereVurderinger.map { it.innhold.tekst() }).containsExactly("Vedtatt")
+    }
+
+    @Test
+    fun `kortet viser hvem som kvalitetssikret og besluttet, og om vurderingen ble sendt tilbake`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_BISTANDSBEHOV)
+        InMemoryBistandRepository.lagre(behandling.id, listOf(bistand(behandling)))
+        val behovene = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+        assertThat(service.utled(behandling).single().kvalitetssikretAv).isNull()
+
+        behovene.vurderKvalitet(Definisjon.AVKLAR_BISTANDSBEHOV, true, "ok", Bruker("Z222222"))
+        behovene.vurderTotrinn(Definisjon.AVKLAR_BISTANDSBEHOV, false, "tilbake", Bruker("Z333333"))
+
+        val kort = service.utled(behandling).single()
+        assertThat(kort.kvalitetssikretAv?.bruker).isEqualTo(Bruker("Z222222"))
+        assertThat(kort.kvalitetssikretAv?.erRetur).isFalse()
+        assertThat(kort.besluttetAv?.bruker).isEqualTo(Bruker("Z333333"))
+        assertThat(kort.besluttetAv?.erRetur).isTrue()
+    }
+
+    @Test
+    fun `lovvalg og overstyring får egne kort med faglig utfall og begge begrunnelser`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP)
+        opprettBehov(behandling, Definisjon.MANUELL_OVERSTYRING_LOVVALG)
+        val lovvalg = ManuellVurderingForLovvalgMedlemskap(
+            lovvalg = LovvalgDto("Norsk lovvalg", EØSLandEllerLandMedAvtale.NOR),
+            medlemskap = MedlemskapDto("Medlem", true),
+            vurdertAv = saksbehandler,
+            vurdertDato = LocalDateTime.of(2026, 1, 2, 12, 0),
+            fom = 1 januar 2026,
+            vurdertIBehandling = behandling.id
+        )
+        InMemoryLovvalgMedlemskapRepository.lagreVurderinger(
+            behandling.id,
+            listOf(
+                lovvalg,
+                lovvalg.copy(
+                    lovvalg = LovvalgDto("Svensk lovvalg", EØSLandEllerLandMedAvtale.SWE),
+                    medlemskap = null,
+                    overstyrt = true
+                )
+            )
+        )
+
+        val kort = service.utled(behandling)
+        assertThat(kort.map { it.avklaringsbehovKode }).containsExactly(
+            Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP.kode, Definisjon.MANUELL_OVERSTYRING_LOVVALG.kode
+        )
+        assertThat(kort.first().perioder.single().status).isEqualTo(VurderingStatus.OPPFYLT)
+        assertThat(kort.first().perioder.single().innhold).isEqualTo(
+            LovvalgMedlemskapInnhold("Norsk lovvalg", EØSLandEllerLandMedAvtale.NOR, "Medlem", true)
+        )
+        assertThat(kort.last().perioder.single().innhold).isEqualTo(
+            LovvalgMedlemskapInnhold("Svensk lovvalg", EØSLandEllerLandMedAvtale.SWE, null, null)
+        )
+        assertThat(kort.last().perioder.single().status).isEqualTo(VurderingStatus.IKKE_OPPFYLT)
+    }
+
+    @Test
+    fun `sykdom skiller ordinært oppfylt betinget yrkesskade og ikke oppfylt`() {
+        val behandling = nyBehandling()
+        val ordinær = sykdom(behandling)
+        val forventninger = listOf(
+            ordinær to VurderingStatus.OPPFYLT,
+            ordinær.copy(
+                erNedsettelseIArbeidsevneMerEnnHalvparten = false,
+                erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = true
+            ) to VurderingStatus.OPPFYLT_VED_ARSAKSSAMMENHENG,
+            ordinær.copy(harSkadeSykdomEllerLyte = false) to VurderingStatus.IKKE_OPPFYLT,
+            ordinær.copy(harNedsattArbeidsevne = ArbeidsevneNedsattValg.NEI_MEN_STUDENT) to null
+        )
+        forventninger.forEach { (vurdering, status) ->
+            InMemorySykdomRepository.lagre(behandling.id, listOf(vurdering))
+            val resultat = Vilkårsvurderinger(inMemoryRepositoryProvider, Definisjon.AVKLAR_SYKDOM).hent(behandling)
+            assertThat(resultat.single().status).isEqualTo(status)
+        }
+    }
+
+    @Test
+    fun `automatiske vurderinger gir ikke kort selv om behovet er løst`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_BISTANDSBEHOV)
+        InMemoryBistandRepository.lagre(behandling.id, listOf(bistand(behandling).copy(vurdertAv = SYSTEMBRUKER)))
+
+        assertThat(service.utled(behandling)).isEmpty()
+    }
+
+    @Test
+    fun `historikken følger opphavsbehandling selv når tidspunkt er like og perioder er delvis erstattet`() {
+        val gammel = Oppsummeringsvurdering(
+            Periode(1 januar 2026, 30 juni 2026), VurderingStatus.IKKE_OPPFYLT, "Gammel",
+            saksbehandler, tidspunkt
+        )
+        val første = BehandlingId(1)
+        val nyeste = BehandlingId(2)
+        val ny = gammel.copy(
+            periode = Periode(1 januar 2026, 31 januar 2026),
+            status = VurderingStatus.OPPFYLT,
+            begrunnelse = "Ny"
+        )
+
+        val perioder = byggPerioder(
+            nyeste, listOf(gammel, ny), første, listOf(gammel)
+        )
+        assertThat(perioder).hasSize(2)
+        assertThat(perioder.first().erNy).isTrue()
+        assertThat(perioder.first().tidligereVurderinger.single().tom).isEqualTo(30 juni 2026)
+        assertThat(perioder.last().erNy).isFalse()
+        assertThat(perioder.last().tidligereVurderinger).isEmpty()
+    }
+
+    @Test
+    fun `alle ytelser vises sammen i ett kort og manuell bekreftelse er nok`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_SAMORDNING_GRADERING)
+        val periode = Periode(1 januar 2026, 30 juni 2026)
+        InMemorySamordningVurderingRepository.lagreVurderinger(
+            behandling.id,
+            SamordningVurderingGrunnlag(
+                begrunnelse = "Samordning",
+                vurderinger = setOf(
+                    SamordningVurdering(
+                        Ytelse.SYKEPENGER, setOf(SamordningVurderingPeriode(periode, Prosent(50), manuell = false))
+                    ),
+                    SamordningVurdering(
+                        Ytelse.FORELDREPENGER, setOf(SamordningVurderingPeriode(periode, Prosent(0), manuell = null))
+                    )
+                ),
+                vurdertAv = saksbehandler,
+                vurdertTidspunkt = LocalDateTime.of(2026, 1, 2, 12, 0)
+            )
+        )
+
+        val vurdering = service.utled(behandling).single().perioder.single()
+        assertThat(vurdering.status).isNull()
+        val innhold = vurdering.innhold as SamordningGraderingInnhold
+        assertThat(innhold.ytelser.map { it.ytelseType to it.gradering })
+            .containsExactlyInAnyOrder(Ytelse.SYKEPENGER to 50, Ytelse.FORELDREPENGER to 0)
+    }
+
+    @Test
+    fun `vedtakslengde foretrekker manuell vurdering fremfor nyere automatikk i samme behandling`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_VEDTAKSLENGDE)
+        val manuell = VedtakslengdeVurdering(
+            sluttdato = 30 juni 2026,
+            utvidetMed = ÅrMedHverdager.FØRSTE_ÅR,
+            årsaker = listOf(VedtakslengdeÅrsak.MAKS_ETT_ÅR),
+            vurdertAv = saksbehandler,
+            vurdertIBehandling = behandling.id,
+            opprettet = tidspunkt,
+            begrunnelse = "Manuell vedtakslengde"
+        )
+        InMemoryVedtakslengdeRepository.lagre(
+            behandling.id,
+            listOf(
+                manuell,
+                manuell.copy(vurdertAv = SYSTEMBRUKER, opprettet = tidspunkt.plusSeconds(60), sluttdato = 1 juli 2026)
+            )
+        )
+
+        val periode = service.utled(behandling).single().perioder.single()
+        assertThat(periode.status).isEqualTo(VurderingStatus.VEDTAKSPERIODE_MANUELL)
+        assertThat(periode.innhold.tekst()).isEqualTo("Vedtak til og med 30.06.2026.\n\nManuell vedtakslengde")
+        assertThat(periode.fom).isNull()
+        assertThat(periode.tom).isNull()
+    }
+
+    @Test
+    fun `institusjon skiller reduksjon ingen reduksjon og historisk vurdering uten beregning`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_HELSEINSTITUSJON)
+        val første = HelseinstitusjonVurdering(
+            begrunnelse = "Institusjon",
+            faarFriKostOgLosji = true,
+            forsoergerEktefelle = false,
+            harFasteUtgifter = false,
+            periode = Periode(1 januar 2026, 31 januar 2026),
+            vurdertIBehandling = behandling.id,
+            vurdertAv = saksbehandler,
+            vurdertTidspunkt = LocalDateTime.of(2026, 1, 2, 12, 0)
+        )
+        inMemoryRepositoryProvider.provide<InstitusjonsoppholdRepository>().lagreHelseVurdering(
+            behandling.id,
+            listOf(
+                første,
+                første.copy(periode = Periode(1 juni 2026, 30 juni 2026), harFasteUtgifter = true),
+                første.copy(
+                    periode = Periode(1 juli 2026, 31 juli 2026),
+                    erHistoriskUtenReduksjonsberegning = true,
+                    vurdertAv = null
+                )
+            )
+        )
+
+        val perioder = service.utled(behandling).single().perioder
+        assertThat(perioder.map { it.status }).containsExactly(
+            VurderingStatus.REDUKSJON,
+            VurderingStatus.IKKE_REDUKSJON,
+            VurderingStatus.HISTORISK_UTEN_REDUKSJONSBEREGNING
+        )
+        assertThat(perioder.last().vurdertAv).isNull()
+    }
+
+    @Test
+    fun `automatikk uten dato utelates uten å gjenopplive en erstattet manuell vurdering`() {
+        val forrige = BehandlingId(1)
+        val gjeldende = BehandlingId(2)
+        val gammel = Oppsummeringsvurdering(
+            null, VurderingStatus.OPPFYLT, "Manuell", saksbehandler, tidspunkt, forrige
+        )
+        val automatisk = gammel.copy(
+            bruker = SYSTEMBRUKER, opprettet = null, vurdertIBehandling = gjeldende, begrunnelse = "Automatisk"
+        )
+        assertThat(
+            byggPerioder(
+                gjeldende, listOf(gammel, automatisk), forrige, listOf(gammel)
+            )
+        ).isEmpty()
+    }
+
+    @Test
+    fun `refusjonskrav beholder manuell ansvarlig etter automatisk avslutning`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.SAMORDNING_REFUSJONS_KRAV)
+        inMemoryRepositoryProvider.provide<TjenestepensjonRefusjonsKravVurderingRepository>().lagre(
+            behandling.sakId,
+            behandling.id,
+            TjenestepensjonRefusjonskravVurdering(
+                harKrav = false,
+                fom = null,
+                tom = null,
+                begrunnelse = "Ingen refusjonskrav"
+            )
+        )
+        InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+            .løsAvklaringsbehov(Definisjon.SAMORDNING_REFUSJONS_KRAV, "", SYSTEMBRUKER)
+
+        val periode = service.utled(behandling).single().perioder.single()
+
+        assertThat(periode.innhold.tekst()).isEqualTo("Ingen refusjonskrav")
+        assertThat(periode.vurdertAv?.bruker).isEqualTo(saksbehandler)
+    }
+
+    @Test
+    fun `tidligere vedtatt snapshot utelater erstattede utkast og avgrenser delvis erstattede perioder`() {
+        val forrige = BehandlingId(1)
+        val gjeldende = BehandlingId(2)
+        val utkast = Oppsummeringsvurdering(
+            Periode(1 januar 2026, 30 juni 2026), VurderingStatus.IKKE_OPPFYLT,
+            "Første utkast", saksbehandler, tidspunkt, forrige
+        )
+        val vedtatt = utkast.copy(
+            periode = Periode(1 januar 2026, 31 januar 2026),
+            begrunnelse = "Vedtatt", opprettet = tidspunkt.plusSeconds(60)
+        )
+        val ny = utkast.copy(
+            periode = vedtatt.periode, begrunnelse = "Ny", vurdertIBehandling = gjeldende
+        )
+        val perioder = byggPerioder(
+            gjeldende, listOf(ny), forrige, listOf(utkast, vedtatt)
+        )
+
+        assertThat(perioder.single().tidligereVurderinger.map { it.innhold.tekst() }).containsExactly("Vedtatt")
+
+        val senerePeriode = byggPerioder(
+            gjeldende, listOf(ny.copy(periode = Periode(1 juni 2026, 30 juni 2026))),
+            forrige, listOf(utkast, vedtatt)
+        ).single().tidligereVurderinger.single()
+        assertThat(senerePeriode.innhold.tekst()).isEqualTo("Første utkast")
+        assertThat(senerePeriode.fom).isEqualTo((31 januar 2026).plusDays(1))
+    }
+
+    @Test
+    fun `tidligere vurderinger er det som gjaldt i forrige behandling også når det er videreført fra eldre`() {
+        val første = BehandlingId(1)
+        val forrige = BehandlingId(2)
+        val gjeldende = BehandlingId(3)
+        val gammel = Oppsummeringsvurdering(
+            Periode(1 januar 2026, 30 juni 2026), VurderingStatus.OPPFYLT,
+            "Første vedtak", saksbehandler, tidspunkt, første
+        )
+        val nyere = gammel.copy(
+            periode = Periode(1 januar 2026, 31 januar 2026), begrunnelse = "Andre vedtak", vurdertIBehandling = forrige
+        )
+        val ny = gammel.copy(begrunnelse = "Ny", vurdertIBehandling = gjeldende)
+        val historikk = byggPerioder(
+            gjeldende, listOf(ny), forrige, listOf(gammel, nyere)
+        ).single().tidligereVurderinger
+
+        assertThat(historikk.map { it.innhold.tekst() }).containsExactly("Andre vedtak", "Første vedtak")
+    }
+
+    private fun nyBehandling(forrige: Behandling? = null): Behandling = InMemoryBehandlingRepository.opprettBehandling(
+        sakId = forrige?.let { InMemorySakRepository.hent(it.sakId).id }
+            ?: opprettInMemorySak(1 januar 2026).id,
+        typeBehandling = if (forrige == null) TypeBehandling.Førstegangsbehandling else TypeBehandling.Revurdering,
+        vurderingsbehovOgÅrsak = VurderingsbehovOgÅrsak(emptyList(), ÅrsakTilOpprettelse.SØKNAD),
+        forrigeBehandlingId = forrige?.id
+    )
+
+    private fun opprettBehov(behandling: Behandling, definisjon: Definisjon, løs: Boolean = true) {
+        val behovene = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+        behovene.opprett(definisjon, definisjon.løsesISteg, null, null, null, gradBehov = null)
+        if (løs) behovene.løsAvklaringsbehov(definisjon, "", saksbehandler)
+    }
+
+    private fun bistand(behandling: Behandling) = Bistandsvurdering(
+        begrunnelse = "Bistand",
+        erBehovForAktivBehandling = true,
+        erBehovForArbeidsrettetTiltak = false,
+        erBehovForAnnenOppfølging = false,
+        overgangBegrunnelse = null,
+        skalVurdereAapIOvergangTilArbeid = null,
+        vurdertAv = saksbehandler,
+        fom = 1 januar 2026,
+        tom = null,
+        opprettet = tidspunkt,
+        vurdertIBehandling = behandling.id
+    )
+
+    private fun sykdom(behandling: Behandling) = Sykdomsvurdering(
+        begrunnelse = "Sykdom",
+        vurderingenGjelderFra = 1 januar 2026,
+        vurderingenGjelderTil = null,
+        harSkadeSykdomEllerLyte = true,
+        erSkadeSykdomEllerLyteVesentligdel = true,
+        erNedsettelseIArbeidsevneMerEnnHalvparten = true,
+        erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = null,
+        yrkesskadeBegrunnelse = null,
+        harNedsattArbeidsevne = ArbeidsevneNedsattValg.JA,
+        diagnose = null,
+        vurdertAv = saksbehandler,
+        vurdertIBehandling = behandling.id,
+        opprettet = tidspunkt
+    )
+}
+
+private fun VurderingInnhold.tekst(): String = when (this) {
+    is TekstInnhold -> begrunnelse
+    is BistandInnhold -> begrunnelse
+    is SykdomInnhold -> begrunnelse
+    is LovvalgMedlemskapInnhold -> lovvalgBegrunnelse
+    is ForutgåendeMedlemskapInnhold -> begrunnelse
+    is OppholdskravInnhold -> begrunnelse
+    is SykepengeerstatningInnhold -> begrunnelse
+    is StudentInnhold -> begrunnelse
+    is OvergangArbeidInnhold -> begrunnelse
+    is OvergangUføreInnhold -> begrunnelse
+    is YrkesskadeInnhold -> begrunnelse
+    is FritakMeldepliktInnhold -> begrunnelse
+    is ArbeidsevneInnhold -> begrunnelse
+    is BeregningstidspunktInnhold -> slåSammen(begrunnelse, ytterligereNedsattBegrunnelse)
+    is YrkesskadeinntektInnhold -> begrunnelse
+    is ManuellInntektInnhold -> begrunnelse
+    is InntektsbortfallInnhold -> begrunnelse
+    is BarnetilleggInnhold -> begrunnelse
+    is SoningInnhold -> begrunnelse
+    is Avslag11_27Innhold -> begrunnelse
+    is SamordningGraderingInnhold -> begrunnelse
+    is AndreStatligeYtelserInnhold -> begrunnelse
+    is SykestipendInnhold -> begrunnelse
+    is RefusjonskravInnhold -> begrunnelse
+    is BarnepensjonInnhold -> begrunnelse
+    is SamordningUføreInnhold -> begrunnelse
+    is SamordningArbeidsgiverInnhold -> begrunnelse
+    is HelseinstitusjonInnhold -> begrunnelse
+    is ArbeidsopptrappingInnhold -> begrunnelse
+    is EtableringEgenVirksomhetInnhold -> begrunnelse
+    is VedtakslengdeInnhold ->
+        "Vedtak til og med ${sluttdato.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))}.\n\n$begrunnelse"
+}
