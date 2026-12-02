@@ -29,7 +29,7 @@ object InMemoryStansOpphørRepository: StansOpphørRepository {
         tilBehandling: BehandlingId
     ) {
         synchronized(lock) {
-            memory.put(tilBehandling, memory.getValue(fraBehandling))
+            memory[tilBehandling] = memory[fraBehandling] ?: return@synchronized
         }
     }
 

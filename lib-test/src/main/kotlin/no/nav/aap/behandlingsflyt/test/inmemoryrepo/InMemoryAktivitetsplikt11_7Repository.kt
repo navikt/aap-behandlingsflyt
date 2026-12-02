@@ -28,7 +28,8 @@ object InMemoryAktivitetsplikt11_7Repository : Aktivitetsplikt11_7Repository {
         tilBehandling: BehandlingId
     ) {
         synchronized(lock) {
-            memory.put(tilBehandling, memory.getValue(fraBehandling))
+            val value = memory[fraBehandling] ?: return@synchronized
+            memory[tilBehandling] = value
         }
     }
 
