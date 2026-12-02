@@ -5,6 +5,7 @@ import no.nav.aap.komponenter.json.DefaultJsonMapper
 import no.nav.aap.komponenter.type.Periode
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -43,5 +44,8 @@ class InformasjonskravOppdatert(
     }
 }
 
-fun InformasjonskravOppdatert?.ikkeKjørtSisteKalenderdagForBehandling(gjeldendeBehandlingId: BehandlingId): Boolean =
-    this == null || datoOppdatert != LocalDate.now() || behandlingId != gjeldendeBehandlingId
+fun InformasjonskravOppdatert?.ikkeKjørtSisteKalenderdagForBehandling(
+    gjeldendeBehandlingId: BehandlingId,
+    clock: Clock = Clock.systemDefaultZone()
+): Boolean =
+    this == null || datoOppdatert != LocalDate.now(clock) || behandlingId != gjeldendeBehandlingId

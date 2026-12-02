@@ -194,6 +194,6 @@ class BeregningService(
 
     fun utledRelevanteBeregningsÅr(behandlingId: BehandlingId): Set<Year> {
         val beregningGrunnlag = beregningVurderingRepository.hentHvisEksisterer(behandlingId)
-        return Beregning.utledAlleRelevanteÅr(beregningGrunnlag)
+        return beregningGrunnlag?.utledAlleRelevanteÅr().orEmpty()
     }
 }
