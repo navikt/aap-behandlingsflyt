@@ -283,7 +283,8 @@ class Driftfunksjoner(
         log.info("Tilbakestiller rettighetsperiode for trukket sak $saksnummer til $nyPeriode")
         sakService.overstyrRettighetsperioden(sak, nyPeriode)
 
-        oppdaterMeldeperioderMeldekortbackend(saksnummer)
+        val behandlingId = behandlingRepository.finnFørstegangsbehandling(sak.id).id
+        flytJobbRepository.leggTil(MeldeperiodeTilMeldekortBackendJobbUtfører.nyJobb(sak.id, behandlingId))
 
         return nyPeriode
     }
