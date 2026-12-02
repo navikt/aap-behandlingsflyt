@@ -81,13 +81,22 @@ class Avklaringsbehov(
             Status.SENDT_TILBAKE_FRA_BESLUTTER
         }
         val sisteEndring = sisteÅpneEndring()
-        historikk += sisteEndring.copy(
-            status = status,
-            begrunnelse = begrunnelse,
-            endretAv = vurdertAv,
-            årsakTilRetur = årsakTilRetur,
-            tidsstempel = LocalDateTime.now()
-        )
+        if (sisteEndring != null) {
+            historikk += sisteEndring.copy(
+                status = status,
+                begrunnelse = begrunnelse,
+                endretAv = vurdertAv,
+                årsakTilRetur = årsakTilRetur,
+                tidsstempel = LocalDateTime.now()
+            )
+        } else {
+            historikk += Endring(
+                status = status,
+                begrunnelse = begrunnelse,
+                endretAv = vurdertAv,
+                årsakTilRetur = årsakTilRetur,
+            )
+        }
     }
 
     internal fun vurderKvalitet(
@@ -103,20 +112,26 @@ class Avklaringsbehov(
             Status.SENDT_TILBAKE_FRA_KVALITETSSIKRER
         }
         val sisteEndring = sisteÅpneEndring()
-        historikk += sisteEndring.copy(
-            status = status,
-            begrunnelse = begrunnelse,
-            endretAv = vurdertAv,
-            årsakTilRetur = årsakTilRetur,
-            tidsstempel = LocalDateTime.now()
-        )
+        if (sisteEndring != null) {
+            historikk += sisteEndring.copy(
+                status = status,
+                begrunnelse = begrunnelse,
+                endretAv = vurdertAv,
+                årsakTilRetur = årsakTilRetur,
+                tidsstempel = LocalDateTime.now()
+            )
+        } else {
+            historikk += Endring(
+                status = status,
+                begrunnelse = begrunnelse,
+                endretAv = vurdertAv,
+                årsakTilRetur = årsakTilRetur,
+            )
+        }
     }
 
-    private fun sisteÅpneEndring(): Endring {
-        return checkNotNull(aktivHistorikk.lastOrNull { it.status.erÅpent() }) {
-            "Prøver å totrinnsvurdere avklaringsbehov $definisjon (id=$id) som ikke har noen åpne endringer i aktiv historikk. " +
-                    "Aktive statuser: ${aktivHistorikk.map { it.status }}."
-        }
+    private fun sisteÅpneEndring(): Endring? {
+        return aktivHistorikk.lastOrNull { it.status.erÅpent() }
     }
 
     internal fun reåpne(
