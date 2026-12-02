@@ -114,6 +114,7 @@ class BekreftVurderingerOppfølgingSteg(
     private fun sykdomsbehovLøstAvKontorIDenneBehandlingen(avklaringsbehovene: Avklaringsbehovene): List<Avklaringsbehov> {
         return avklaringsbehovene.alle().filter { it.løsesISteg().gruppe == StegGruppe.SYKDOM }
             .filterNot { it.løsesISteg() == type() }
+            .filterNot { it.erVentepunkt() }
             .filter { it.definisjon.løsesAv.contains(Rolle.SAKSBEHANDLER_OPPFOLGING) }
             .filter {
                 it.aktivHistorikk.any { endring ->
