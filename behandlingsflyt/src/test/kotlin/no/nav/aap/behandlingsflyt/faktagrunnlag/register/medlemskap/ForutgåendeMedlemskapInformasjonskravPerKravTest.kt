@@ -32,8 +32,6 @@ import java.time.LocalDate
 @Fakes
 class ForutgåendeMedlemskapInformasjonskravPerKravTest {
 
-    private val NY = RelevantKravType.NY_STØNADSPERIODE
-
     private val informasjonskrav = ForutgåendeMedlemskapInformasjonskrav.konstruer(
         inMemoryRepositoryProvider,
         testGatewayProvider()
@@ -44,7 +42,7 @@ class ForutgåendeMedlemskapInformasjonskravPerKravTest {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025, medKrav = false)
         lagreKrav(
             behandling,
-            1 mars 2025 to NY,
+            1 mars 2025 to RelevantKravType.NY_STØNADSPERIODE,
             1 januar 2026 to RelevantKravType.MIGRERT_STØNADSPERIODE
         )
 
@@ -61,7 +59,7 @@ class ForutgåendeMedlemskapInformasjonskravPerKravTest {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025, medKrav = false)
         lagreKrav(
             behandling,
-            1 mars 2025 to NY,
+            1 mars 2025 to RelevantKravType.NY_STØNADSPERIODE,
             1 februar 2026 to RelevantKravType.GJENOPPTAK_ETTER_STANS(listOf(Avslagsårsak.BRUDD_PÅ_AKTIVITETSPLIKT_STANS))
         )
 
@@ -83,7 +81,7 @@ class ForutgåendeMedlemskapInformasjonskravPerKravTest {
     @Test
     fun `samme registerdata to ganger gir ikke ny endring`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025, medKrav = false)
-        lagreKrav(behandling, 1 mars 2025 to NY, 1 januar 2026 to RelevantKravType.MIGRERT_STØNADSPERIODE)
+        lagreKrav(behandling, 1 mars 2025 to RelevantKravType.NY_STØNADSPERIODE, 1 januar 2026 to RelevantKravType.MIGRERT_STØNADSPERIODE)
         val kontekst = kontekst(sak.rettighetsperiode, behandling)
         val inntekt = forutgåendeRegisterdata().inntektPerDato.values.flatten()
         val registerdata = forutgåendeRegisterdata().copy(inntektPerDato = mapOf(1 mars 2025 to inntekt, 1 januar 2026 to inntekt))
@@ -97,7 +95,7 @@ class ForutgåendeMedlemskapInformasjonskravPerKravTest {
     @Test
     fun `henter inntekt for alle krav første gang, deretter kun siste og nye krav`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025, medKrav = false)
-        lagreKrav(behandling, 1 mars 2025 to NY, 1 januar 2026 to RelevantKravType.MIGRERT_STØNADSPERIODE)
+        lagreKrav(behandling, 1 mars 2025 to RelevantKravType.NY_STØNADSPERIODE, 1 januar 2026 to RelevantKravType.MIGRERT_STØNADSPERIODE)
         val kontekst = kontekst(sak.rettighetsperiode, behandling)
         val inntekt = forutgåendeRegisterdata().inntektPerDato.values.flatten()
 
@@ -121,7 +119,7 @@ class ForutgåendeMedlemskapInformasjonskravPerKravTest {
 
         lagreKrav(
             behandling,
-            1 mars 2025 to NY,
+            1 mars 2025 to RelevantKravType.NY_STØNADSPERIODE,
             1 januar 2026 to RelevantKravType.MIGRERT_STØNADSPERIODE,
             1 januar 2027 to RelevantKravType.MIGRERT_STØNADSPERIODE
         )
@@ -132,7 +130,7 @@ class ForutgåendeMedlemskapInformasjonskravPerKravTest {
     @Test
     fun `inntekt for krav som ikke hentes på nytt beholdes og gir ikke endring`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025, medKrav = false)
-        lagreKrav(behandling, 1 mars 2025 to NY, 1 januar 2026 to RelevantKravType.MIGRERT_STØNADSPERIODE)
+        lagreKrav(behandling, 1 mars 2025 to RelevantKravType.NY_STØNADSPERIODE, 1 januar 2026 to RelevantKravType.MIGRERT_STØNADSPERIODE)
         val kontekst = kontekst(sak.rettighetsperiode, behandling)
         val inntekt = forutgåendeRegisterdata().inntektPerDato.values.flatten()
         val registerdata = forutgåendeRegisterdata()
