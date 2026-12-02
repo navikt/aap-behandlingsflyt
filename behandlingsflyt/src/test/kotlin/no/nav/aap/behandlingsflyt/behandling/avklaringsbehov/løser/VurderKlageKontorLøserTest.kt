@@ -1,48 +1,39 @@
 package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser
 
-import io.mockk.checkUnnecessaryStub
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
-import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKontekst
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.VurderKlageKontorLøsning
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.Hjemmel
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.KlageInnstilling
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagebehandlingKontorRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagevurderingKontorLøsningDto
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetBehandlingRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetBehandlingVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetVedtakType
-import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
-import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekst
-import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
+import no.nav.aap.behandlingsflyt.help.avklaringsbehovKontekst
+import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgKlage
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryKlagebehandlingKontorRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryPåklagetBehandlingRepository
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import java.time.Instant
+import java.util.*
 
 class VurderKlageKontorLøserTest {
-    private val klagebehandlingKontorRepositoryMock = mockk<KlagebehandlingKontorRepository>()
-    private val påklagetBehandlingRepositoryMock = mockk<PåklagetBehandlingRepository>()
-
-    @AfterEach
-    fun afterEach() {
-        checkUnnecessaryStub(klagebehandlingKontorRepositoryMock, påklagetBehandlingRepositoryMock)
-    }
+    private val klagebehandlingKontorRepository = InMemoryKlagebehandlingKontorRepository
+    private val påklagetBehandlingRepository = InMemoryPåklagetBehandlingRepository
 
     @Test
     fun `løs skal returnere et løsningsresultat når vilkårSomOmgjøres inneholder gyldige hjemler`() {
-        every { påklagetBehandlingRepositoryMock.hentPåklagetVedtakstype(any()) } returns PåklagetVedtakType.KELVIN_BEHANDLING
-        every { klagebehandlingKontorRepositoryMock.lagre(any(), any()) } returns Unit
+        val klage = klageMedVurdering(type = PåklagetVedtakType.KELVIN_BEHANDLING)
 
-        val vurderKlageKontorLøser = lagLøser()
+        val vurderKlageKontorLøser = løser()
+        val kontekst = avklaringsbehovKontekst { this.behandling = klage }
 
         val løsning = vurderKlageKontorLøser.løs(
-            kontekst = lagAvklaringsbehovKontekst(), løsning = VurderKlageKontorLøsning(
+            kontekst = kontekst, løsning = VurderKlageKontorLøsning(
                 klagevurderingKontor = KlagevurderingKontorLøsningDto(
                     begrunnelse = "Begrunnelse for klage",
                     notat = "Notat",
@@ -58,10 +49,9 @@ class VurderKlageKontorLøserTest {
 
     @Test
     fun `løs skal kaste exception når vilkårSomOmgjøres inneholder hjemler som ikke kan mappes via tilÅrsak`() {
-        every { påklagetBehandlingRepositoryMock.hentPåklagetVedtakstype(any()) } returns PåklagetVedtakType.KELVIN_BEHANDLING
-        every { klagebehandlingKontorRepositoryMock.lagre(any(), any()) } returns Unit
+        val klage = klageMedVurdering(type = PåklagetVedtakType.KELVIN_BEHANDLING)
 
-        val vurderKlageKontorLøser = lagLøser()
+        val vurderKlageKontorLøser = løser()
 
         val løsning = VurderKlageKontorLøsning(
             klagevurderingKontor = KlagevurderingKontorLøsningDto(
@@ -75,7 +65,7 @@ class VurderKlageKontorLøserTest {
 
         val exception = assertThrows<UgyldigForespørselException> {
             vurderKlageKontorLøser.løs(
-                kontekst = lagAvklaringsbehovKontekst(), løsning = løsning
+                kontekst = avklaringsbehovKontekst { this.behandling = klage }, løsning = løsning
             )
         }
 
@@ -89,42 +79,40 @@ class VurderKlageKontorLøserTest {
         names = ["OMGJØR", "DELVIS_OMGJØR"]
     )
     fun `løs skal avvise omgjøring av tilbakekreving før vurderingen lagres`(innstilling: KlageInnstilling) {
-        every { påklagetBehandlingRepositoryMock.hentPåklagetVedtakstype(any()) } returns PåklagetVedtakType.TILBAKEKREVING
-
+        val klage = klageMedVurdering(type = PåklagetVedtakType.TILBAKEKREVING)
         val exception = assertThrows<UgyldigForespørselException> {
-            lagLøser().løs(
-                kontekst = lagAvklaringsbehovKontekst(),
+            løser().løs(
+                kontekst = avklaringsbehovKontekst { this.behandling = klage },
                 løsning = lagLøsning(innstilling)
             )
         }
 
         assertThat(exception.message)
             .isEqualTo("Omgjøring støttes ikke for tilbakekreving. Opprett manuell sak i Porten.")
-        verify(exactly = 0) { klagebehandlingKontorRepositoryMock.lagre(any(), any()) }
+        assertThat(klagebehandlingKontorRepository.hentHvisEksisterer(klage.id)).isNull()
     }
 
     @Test
     fun `løs skal kaste UgyldigForespørselException og ikke lagre når påklaget vedtak ikke er fastsatt`() {
-        every { påklagetBehandlingRepositoryMock.hentPåklagetVedtakstype(any()) } returns null
+        val (_, _, klage) = opprettInMemorySakOgKlage()
 
         val exception = assertThrows<UgyldigForespørselException> {
-            lagLøser().løs(
-                kontekst = lagAvklaringsbehovKontekst(),
+            løser().løs(
+                kontekst = avklaringsbehovKontekst { this.behandling = klage },
                 løsning = lagLøsning(KlageInnstilling.OPPRETTHOLD)
             )
         }
 
         assertThat(exception.message).isEqualTo("Påklaget vedtak er ikke fastsatt")
-        verify(exactly = 0) { klagebehandlingKontorRepositoryMock.lagre(any(), any()) }
+        assertThat(klagebehandlingKontorRepository.hentHvisEksisterer(klage.id)).isNull()
     }
 
     @Test
     fun `løs skal tillate opprettholdelse av tilbakekreving`() {
-        every { påklagetBehandlingRepositoryMock.hentPåklagetVedtakstype(any()) } returns PåklagetVedtakType.TILBAKEKREVING
-        every { klagebehandlingKontorRepositoryMock.lagre(any(), any()) } returns Unit
+        val klage = klageMedVurdering(type = PåklagetVedtakType.TILBAKEKREVING)
 
-        val resultat = lagLøser().løs(
-            kontekst = lagAvklaringsbehovKontekst(),
+        val resultat = løser().løs(
+            kontekst = avklaringsbehovKontekst { this.behandling = klage },
             løsning = lagLøsning(KlageInnstilling.OPPRETTHOLD)
         )
 
@@ -133,26 +121,23 @@ class VurderKlageKontorLøserTest {
 
     @Test
     fun `løs skal tillate opprettholdelse av flere hjemler uten støtte for omgjøring`() {
-        val kontekst = lagAvklaringsbehovKontekst()
+        val klage = klageMedVurdering(type = PåklagetVedtakType.KELVIN_BEHANDLING)
+
+        val kontekst = avklaringsbehovKontekst { this.behandling = klage }
         val hjemler = listOf(
             Hjemmel.FOLKETRYGDLOVEN_22_7,
             Hjemmel.FOLKETRYGDLOVEN_22_8,
             Hjemmel.FOLKETRYGDLOVEN_22_14_FJERDE_LEDD
         )
-        every { påklagetBehandlingRepositoryMock.hentPåklagetVedtakstype(any()) } returns PåklagetVedtakType.KELVIN_BEHANDLING
-        every { klagebehandlingKontorRepositoryMock.lagre(any(), any()) } returns Unit
 
-        lagLøser().løs(
+        løser().løs(
             kontekst = kontekst,
             løsning = lagLøsning(KlageInnstilling.OPPRETTHOLD, hjemler)
         )
 
-        verify(exactly = 1) {
-            klagebehandlingKontorRepositoryMock.lagre(
-                kontekst.kontekst.behandlingId,
-                match { it.vilkårSomOpprettholdes == hjemler && it.vilkårSomOmgjøres.isEmpty() }
-            )
-        }
+        val uthentet = klagebehandlingKontorRepository.hentHvisEksisterer(klage.id)?.vurdering!!
+        assertThat(uthentet.vilkårSomOpprettholdes).isEqualTo(hjemler)
+        assertThat(uthentet.vilkårSomOmgjøres).isEmpty()
     }
 
     @ParameterizedTest
@@ -161,13 +146,12 @@ class VurderKlageKontorLøserTest {
         names = ["FOLKETRYGDLOVEN_22_7", "FOLKETRYGDLOVEN_22_8", "FOLKETRYGDLOVEN_22_14_FJERDE_LEDD"]
     )
     fun `løs skal avvise hel og delvis omgjøring av nye hjemler`(hjemmel: Hjemmel) {
-        every { påklagetBehandlingRepositoryMock.hentPåklagetVedtakstype(any()) } returns PåklagetVedtakType.KELVIN_BEHANDLING
-        every { klagebehandlingKontorRepositoryMock.lagre(any(), any()) } returns Unit
+        val klage = klageMedVurdering(type = PåklagetVedtakType.KELVIN_BEHANDLING)
 
         for (innstilling in listOf(KlageInnstilling.OMGJØR, KlageInnstilling.DELVIS_OMGJØR)) {
             val exception = assertThrows<UgyldigForespørselException> {
-                lagLøser().løs(
-                    kontekst = lagAvklaringsbehovKontekst(),
+                løser().løs(
+                    kontekst = avklaringsbehovKontekst { this.behandling = klage },
                     løsning = lagLøsning(innstilling, listOf(hjemmel))
                 )
             }
@@ -176,10 +160,7 @@ class VurderKlageKontorLøserTest {
         }
     }
 
-    private fun lagLøser() = VurderKlageKontorLøser(
-        klagebehandlingKontorRepositoryMock,
-        påklagetBehandlingRepositoryMock
-    )
+    private fun løser() = VurderKlageKontorLøser(klagebehandlingKontorRepository, påklagetBehandlingRepository)
 
     private fun lagLøsning(
         innstilling: KlageInnstilling,
@@ -202,12 +183,20 @@ class VurderKlageKontorLøserTest {
         )
     )
 
-    private fun lagAvklaringsbehovKontekst(): AvklaringsbehovKontekst = AvklaringsbehovKontekst(
-        bruker = Bruker("12345678901"), kontekst = FlytKontekst(
-            sakId = SakId(1L),
-            behandlingId = BehandlingId(1L),
-            forrigeBehandlingId = null,
-            behandlingType = TypeBehandling.Klage
+    private fun klageMedVurdering(type: PåklagetVedtakType): Behandling {
+        val (_, behandling, klage) = opprettInMemorySakOgKlage()
+
+        påklagetBehandlingRepository.lagre(
+            klage.id, PåklagetBehandlingVurdering(
+                påklagetVedtakType = type,
+                påklagetBehandling = if (type == PåklagetVedtakType.KELVIN_BEHANDLING) behandling.id else null,
+                påklagetTilbakekrevingsbehandling = if (type == PåklagetVedtakType.TILBAKEKREVING) UUID.randomUUID() else null,
+                vurdertAv = Bruker("BRUKER"),
+                opprettet = Instant.now()
+            )
         )
-    )
+
+        return klage
+    }
+
 }
