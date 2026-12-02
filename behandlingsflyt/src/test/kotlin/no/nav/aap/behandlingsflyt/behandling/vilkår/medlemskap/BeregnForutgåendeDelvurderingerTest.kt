@@ -1,8 +1,9 @@
 package no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap
 
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapFaktaGrunnlag
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapRegisterOgSøknadGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntektINorgeGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterForKrav
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterINorgeRegisterGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.utenlandsopphold.UtenlandsOppholdData
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.FolkeregisterStatus
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Fødselsdato
@@ -98,7 +99,7 @@ class BeregnForutgåendeDelvurderingerTest {
         datoer: List<LocalDate>,
         forrige: List<ForutgåendeDelvurderingerGrunnlag> = emptyList(),
         eksisterende: List<ForutgåendeDelvurderingerGrunnlag> = emptyList(),
-        register: ForutgåendeMedlemskapFaktaGrunnlag,
+        register: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         behandling: BehandlingId = denneBehandlingen,
     ) = BeregnForutgåendeDelvurderinger.kjørMedSporing(
         ForutgåendeDelvurderingerSporingGrunnlag(
@@ -121,15 +122,17 @@ class BeregnForutgåendeDelvurderingerTest {
         vurdertIBehandling = vurdertIBehandling,
     )
 
-    private fun lagRegister(inntektsperiode: Periode) = ForutgåendeMedlemskapFaktaGrunnlag(
-        forutgåendeMedlemskapGrunnlag = ForutgåendeMedlemskapGrunnlag(
-            medlemskapUnntakGrunnlag = null,
-            inntekterINorgeGrunnlag = listOf(
-                InntektINorgeGrunnlag("1", 1.0, "NOR", "NOR", "type", inntektsperiode, "orgname")
-            ),
-            arbeiderINorgeGrunnlag = emptyList(),
-            vurderinger = emptyList(),
+    private fun lagRegister(inntektsperiode: Periode) = ForutgåendeMedlemskapRegisterOgSøknadGrunnlag(
+        medlemskapUnntakGrunnlag = null,
+        inntekterINorgeGrunnlag = InntekterINorgeRegisterGrunnlag(
+            setOf(
+                InntekterForKrav(
+                    inntektsperiode.tom,
+                    setOf(InntektINorgeGrunnlag("1", 1.0, "NOR", "NOR", "type", inntektsperiode, "orgname"))
+                )
+            )
         ),
+        arbeiderINorgeGrunnlag = emptyList(),
         personopplysningGrunnlag = PersonopplysningMedHistorikkGrunnlag(
             brukerPersonopplysning = PersonopplysningMedHistorikk(
                 fødselsdato = Fødselsdato(LocalDate.of(1990, 1, 1)),

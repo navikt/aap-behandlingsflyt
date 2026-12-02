@@ -3,8 +3,10 @@ package no.nav.aap.behandlingsflyt.test.inmemoryrepo
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.ArbeidINorgeGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.EnhetGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapRegisterGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterForKrav
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterINorgeRegisterGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
-import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.ArbeidsInntektMåned
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.ForutgåendeMedlemskapRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import java.util.concurrent.ConcurrentHashMap
@@ -17,7 +19,7 @@ object InMemoryForutgåendeMedlemskapRepository : ForutgåendeMedlemskapReposito
     override fun lagreArbeidsforholdOgInntektINorge(
         behandlingId: BehandlingId,
         arbeidGrunnlag: List<ArbeidINorgeGrunnlag>,
-        inntektGrunnlag: List<ArbeidsInntektMåned>,
+        inntekterForKrav: Set<InntekterForKrav>,
         medlId: Long?,
         enhetGrunnlag: List<EnhetGrunnlag>
     ) {
@@ -28,9 +30,17 @@ object InMemoryForutgåendeMedlemskapRepository : ForutgåendeMedlemskapReposito
                 ansettelsesdetaljer = arbeid.ansettelsesdetaljer.toList()
             )
         }
-        val inntekter = inntektGrunnlag.flatMap { it.tilDomene(enhetGrunnlag) }
+        // Som i databasen lagres ikke datoer uten inntekt
+        val inntekterMedDato = inntekterForKrav.filter { it.inntekter.isNotEmpty() }.toSet()
         grunnlag.compute(behandlingId) { _, eksisterende ->
-            ForutgåendeMedlemskapGrunnlag(medlemskap, inntekter, arbeider, eksisterende?.vurderinger.orEmpty())
+            ForutgåendeMedlemskapGrunnlag(
+                ForutgåendeMedlemskapRegisterGrunnlag(
+                    medlemskap,
+                    InntekterINorgeRegisterGrunnlag(inntekterMedDato),
+                    arbeider
+                ),
+                eksisterende?.vurderinger.orEmpty()
+            )
         }
     }
 
@@ -39,7 +49,10 @@ object InMemoryForutgåendeMedlemskapRepository : ForutgåendeMedlemskapReposito
         val nyeVurderinger = vurderinger.map { it.copy(overstyrt = overstyrt) }
         grunnlag.compute(behandlingId) { _, eksisterende ->
             eksisterende?.copy(vurderinger = nyeVurderinger)
-                ?: ForutgåendeMedlemskapGrunnlag(null, emptyList(), emptyList(), nyeVurderinger)
+                ?: ForutgåendeMedlemskapGrunnlag(
+                    ForutgåendeMedlemskapRegisterGrunnlag(null, InntekterINorgeRegisterGrunnlag(emptySet()), emptyList()),
+                    nyeVurderinger
+                )
         }
     }
 

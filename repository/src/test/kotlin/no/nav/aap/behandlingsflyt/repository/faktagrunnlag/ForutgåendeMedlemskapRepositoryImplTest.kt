@@ -12,6 +12,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.utenlandsopphold.UtenlandsOppholdData
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.ArbeidsInntektInformasjon
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.ArbeidsInntektMåned
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.tilDomene
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.Inntekt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.Virksomhet
 import no.nav.aap.behandlingsflyt.help.finnEllerOpprettBehandling
@@ -83,9 +84,13 @@ class ForutgåendeMedlemskapRepositoryImplTest {
 
             val lagretInntekt = medlemskapArbeidInntektForutgåendeRepo.hentHvisEksisterer(behandling.id)!!
 
-            val inntekt1 = lagretInntekt.inntekterINorgeGrunnlag.first { it.identifikator == "1234" }
-            val inntekt2 = lagretInntekt.inntekterINorgeGrunnlag.first { it.identifikator == "4321" }
+            val inntekt1 = lagretInntekt.registerGrunnlag.inntekterINorgeGrunnlag.alleInntekter().first { it.identifikator == "1234" }
+            val inntekt2 = lagretInntekt.registerGrunnlag.inntekterINorgeGrunnlag.alleInntekter().first { it.identifikator == "4321" }
 
+            assertEquals(
+                setOf(LocalDate.now()),
+                lagretInntekt.registerGrunnlag.inntekterINorgeGrunnlag.inntekterForKrav.map { it.relevantDato }.toSet()
+            )
             assertEquals("Bepis AS", inntekt1.organisasjonsNavn)
             assertEquals("1234", inntekt1.identifikator)
             assertEquals("Rotte AS", inntekt2.organisasjonsNavn)
@@ -118,12 +123,12 @@ class ForutgåendeMedlemskapRepositoryImplTest {
                         )
                     )
                 ),
-                inntektGrunnlag = emptyList(),
+                inntekterForKrav = emptySet(),
                 medlId = null,
                 enhetGrunnlag = emptyList()
             )
 
-            val lagretArbeid = repo.hentHvisEksisterer(behandling.id)!!.arbeiderINorgeGrunnlag.single()
+            val lagretArbeid = repo.hentHvisEksisterer(behandling.id)!!.registerGrunnlag.arbeiderINorgeGrunnlag.single()
             assertThat(lagretArbeid.ansettelsesdetaljer).hasSize(1)
             assertThat(lagretArbeid.ansettelsesdetaljer.first().skipsregister).isEqualTo(Skipsregister.NOR)
             assertThat(lagretArbeid.ansettelsesdetaljer.first().skipstype).isEqualTo(Skipstype.ANNET)
@@ -280,7 +285,7 @@ class ForutgåendeMedlemskapRepositoryImplTest {
         )
         forutgåendeRepository.lagreArbeidsforholdOgInntektINorge(
             behandlingId, emptyList(),
-            listOf(
+            mapOf(LocalDate.now() to listOf(
                 ArbeidsInntektMåned(
                     årMåned = YearMonth.now(),
                     arbeidsInntektInformasjon = ArbeidsInntektInformasjon(
@@ -310,7 +315,7 @@ class ForutgåendeMedlemskapRepositoryImplTest {
                         )
                     )
                 ),
-            ),
+            )).tilDomene(listOf(EnhetGrunnlag("1234", "Bepis AS"), EnhetGrunnlag("4321", "Rotte AS"))),
             null,
             enhetGrunnlag = listOf(
                 EnhetGrunnlag("1234", "Bepis AS"),

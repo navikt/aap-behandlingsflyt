@@ -1,6 +1,6 @@
 package no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap
 
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapFaktaGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapRegisterOgSøknadGrunnlag
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.etterlevelse.sporing.Sporbar
 import no.nav.aap.etterlevelse.sporing.Sporingsnøkkel
@@ -12,7 +12,7 @@ data class ForutgåendeDelvurderingerSporingGrunnlag(
     val relevanteDatoer: List<LocalDate>,
     val forrigeBehandlingsVurderinger: List<ForutgåendeDelvurderingerGrunnlag>,
     val eksisterendeVurderinger: List<ForutgåendeDelvurderingerGrunnlag>,
-    val register: ForutgåendeMedlemskapFaktaGrunnlag,
+    val register: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
 )
 
 /**
