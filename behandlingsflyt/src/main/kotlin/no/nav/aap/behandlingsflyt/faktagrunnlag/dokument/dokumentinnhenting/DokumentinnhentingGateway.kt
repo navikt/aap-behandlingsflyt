@@ -1,5 +1,7 @@
 package no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.dokumentinnhenting
 
+import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
+import no.nav.aap.dokumentinnhenting.kontrakt.AvbruttPåminnelse
 import no.nav.aap.dokumentinnhenting.kontrakt.BehandlingsflytToDokumentInnhentingBestillingDto
 import no.nav.aap.dokumentinnhenting.kontrakt.DialogmeldingForhåndsvisningDto
 import no.nav.aap.dokumentinnhenting.kontrakt.DialogmeldingStatusTilBehandslingsflytDto
@@ -22,7 +24,7 @@ interface DokumentinnhentingGateway : Gateway {
         journalpostIDer: List<String>,
         currentToken: OidcToken
     ): HentDokumentoversiktJournalpostListeResponse
-
+    fun hentAvbruttePåminnelserForSak(saksnummer: String): List<AvbruttPåminnelse>
     fun hentLegeerklæringForespørslerForSak(requestParams: HentLegeerklæringForespørslerForSakParams): List<FellesDialogmeldingDto>
     fun hentFastlege(request: HentFastlegeDto, currentToken: OidcToken): FastlegeDto
 }
