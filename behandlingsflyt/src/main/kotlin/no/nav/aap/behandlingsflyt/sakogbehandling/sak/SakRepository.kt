@@ -20,6 +20,8 @@ interface SakRepository : Repository {
 
     fun hent(saksnummer: Saksnummer): Sak
 
+    fun hentSaksnummer(sakId: SakId): Saksnummer
+
     fun hentHvisFinnes(saksnummer: Saksnummer): Sak?
 
     fun finnPersonId(sakId: SakId): PersonId

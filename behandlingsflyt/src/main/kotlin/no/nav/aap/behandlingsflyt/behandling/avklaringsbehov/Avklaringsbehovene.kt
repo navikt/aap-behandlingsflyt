@@ -45,7 +45,7 @@ class Avklaringsbehovene(
         legacyAutomatiskFrivillgeAvklaringsbehov: Set<Definisjon>
     ) {
         if (definisjon.erFrivillig() && definisjon in legacyAutomatiskFrivillgeAvklaringsbehov) {
-            if (hentBehovForDefinisjon(definisjon) == null) {
+            if (behovFinnesIkkeEllerHarIngenAktivHistorikk(definisjon)) {
                 // Legger til frivillig behov
                 leggTil(
                     definisjon = definisjon,
@@ -62,7 +62,7 @@ class Avklaringsbehovene(
 
     fun leggTilOverstyringHvisMangler(definisjon: Definisjon, bruker: Bruker) {
         if (definisjon.erOverstyring()) {
-            if (hentBehovForDefinisjon(definisjon) == null) {
+            if (behovFinnesIkkeEllerHarIngenAktivHistorikk(definisjon)) {
                 leggTil(
                     definisjon = definisjon,
                     funnetISteg = definisjon.løsesISteg,
@@ -74,6 +74,11 @@ class Avklaringsbehovene(
                 )
             }
         }
+    }
+
+    private fun behovFinnesIkkeEllerHarIngenAktivHistorikk(definisjon: Definisjon): Boolean {
+        val avklaringsbehovForDefinisjon = hentBehovForDefinisjon(definisjon)
+        return avklaringsbehovForDefinisjon == null || avklaringsbehovForDefinisjon.aktivHistorikk.isEmpty()
     }
 
     /**

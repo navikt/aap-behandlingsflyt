@@ -40,6 +40,7 @@ import no.nav.aap.behandlingsflyt.behandling.beregning.tidspunkt.beregningVurder
 import no.nav.aap.behandlingsflyt.behandling.brev.sykdomsvurderingForBrevApi
 import no.nav.aap.behandlingsflyt.behandling.etableringegenvirksomhet.etableringEgenVirksomhetApi
 import no.nav.aap.behandlingsflyt.behandling.foreslåvedtak.foreslaaVedtakApi
+import no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering.vilkaarsoppsummeringApi
 import no.nav.aap.behandlingsflyt.behandling.foreslåvedtak.foreslaaVedtakVedtakslengdeApi
 import no.nav.aap.behandlingsflyt.behandling.forutgåendemedlemskap.grunnlag.forutgåendeMedlemskapApi
 import no.nav.aap.behandlingsflyt.behandling.grunnlag.avslag_11_27.avslag11_27GrunnlagApi
@@ -308,6 +309,7 @@ internal fun Application.server(
                 avklaringsbehovApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 tilkjentYtelseApi(fellesDataSource, repositoryRegistry)
                 foreslaaVedtakApi(fellesDataSource, repositoryRegistry, gatewayProvider)
+                vilkaarsoppsummeringApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 foreslaaVedtakVedtakslengdeApi(fellesDataSource, repositoryRegistry)
                 trukketSøknadGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 avbrytRevurderingGrunnlagApi(fellesDataSource, repositoryRegistry)

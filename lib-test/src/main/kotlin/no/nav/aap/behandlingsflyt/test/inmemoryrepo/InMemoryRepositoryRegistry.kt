@@ -40,6 +40,7 @@ val inMemoryRepositoryRegistry = RepositoryRegistry().apply {
     register<InMemoryTjenestePensjonRepository>()
     register<InMemorySamVarslingRepository>()
     register<InMemoryLovvalgDelvurderingRepository>()
+    register<InMemoryForutgåendeDelvurderingRepository>()
     register<InMemorySporingRepository>()
     register<InMemoryLovvalgMedlemskapRepository>()
     register<InMemoryOppgittUtenlandsopplysningerRepository>()

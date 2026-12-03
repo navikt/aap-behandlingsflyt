@@ -16,6 +16,7 @@ import no.nav.aap.behandlingsflyt.behandling.vedtakslengde.VedtakslengdeService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.UnderveisRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.RettighetsType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Fødselsdato
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.UføreSøknadVedtakResultat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.flate.OvergangUføreLøsningDto
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
@@ -36,8 +37,10 @@ import no.nav.aap.behandlingsflyt.repository.postgresRepositoryRegistry
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.FakePersoner
 import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.fixedClock
+import no.nav.aap.behandlingsflyt.test.modell.TestPerson
 import no.nav.aap.bistandsbehov.BistandLøsningDto
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.transaction
@@ -51,6 +54,13 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+private fun personMedFastFødselsdato(): TestPerson = FakePersoner.leggTil(
+    TestPerson(
+        fødselsdato = Fødselsdato(1 desember 1995),
+        sykepenger = emptyList()
+    )
+)
+
 class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
     private val clock = fixedClock(1 desember 2025)
@@ -58,7 +68,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `skal sette sluttdato ett år frem i tid når siste oppfylte rettighetstype er bistand ved førstegangsbehandling`() {
         val søknadstidspunkt = LocalDateTime.now(clock)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
 
         førstegangsbehandling
@@ -85,7 +98,9 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
 
     @Test
     fun `skal holde sluttdato uendret når siste oppfylte rettighetstype fortsatt er bistand ved revurdering`() {
-        val sak = happyCaseFørstegangsbehandling(LocalDate.now(clock), sendMeldekort = false)
+        val sak = happyCaseFørstegangsbehandling(
+            LocalDate.now(clock), person = personMedFastFødselsdato(), sendMeldekort = false
+        )
         val endringsdato = sak.rettighetsperiode.fom.plusMonths(10)
 
         /* Gir AAP som arbeidssøker. */
@@ -110,7 +125,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `skal sette sluttdato 6 måneder frem i tid når siste oppfylte rettighetstype er overgang arbeid ved førstegangsbehandling`() {
         val søknadstidspunkt = LocalDateTime.now(clock)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
         val overgangDato = startDato.plusMonths(1)
 
@@ -192,7 +210,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `skal sette sluttdato 14 måneder frem i tid når siste oppfylte rettighetstype er overgang arbeid ved førstegangsbehandlin og overgang er 8 måneder frem i tid`() {
         val søknadstidspunkt = LocalDateTime.now(clock)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
         val overgangDato = startDato.plusMonths(8)
 
@@ -274,7 +295,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `skal sette sluttdato til og med unntaksvilkåret, også når siste oppfylte rettighetstype er bistand`() {
         val søknadstidspunkt = LocalDateTime.now(clock)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
         val overgangDato = startDato.plusMonths(8)
         val tilbakeTilBistandDato = startDato.plusMonths(14)
@@ -378,7 +402,9 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
 
     @Test
     fun `skal sette sluttdato 14 måneder frem i tid ved overgang arbeid som siste oppfylte rettighetstype ved revurdering`() {
-        val sak = happyCaseFørstegangsbehandling(LocalDate.now(clock), sendMeldekort = false)
+        val sak = happyCaseFørstegangsbehandling(
+            LocalDate.now(clock), person = personMedFastFødselsdato(), sendMeldekort = false
+        )
         val endringsdato = sak.rettighetsperiode.fom.plusMonths(8)
 
         /* Gir AAP som arbeidssøker. */
@@ -402,7 +428,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `skal sette sluttdato 8 måneder frem i tid når siste oppfylte rettighetstype er overgang uføre ved førstegangsbehandling`() {
         val søknadstidspunkt = LocalDateTime.now(clock)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
 
         førstegangsbehandling
@@ -444,6 +473,7 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
         val søknadstidspunkt = LocalDateTime.now(clock)
         val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
             søknad = TestSøknader.SØKNAD_STUDENT,
+            person = personMedFastFødselsdato(),
             mottattTidspunkt = søknadstidspunkt
         )
 
@@ -486,7 +516,9 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
 
     @Test
     fun `skal beholde vedtatte underveisperioder dersom vedtakslengde innskrenkes pga endret rettighetstype ved revurdering`() {
-        val sak = happyCaseFørstegangsbehandling(LocalDate.now(clock), sendMeldekort = false)
+        val sak = happyCaseFørstegangsbehandling(
+            LocalDate.now(clock), person = personMedFastFødselsdato(), sendMeldekort = false
+        )
         val endringsdato = sak.rettighetsperiode.fom.plusMonths(2)
 
         dataSource.transaction { connection ->
@@ -533,7 +565,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `forleng vedtak med passert slutt`() {
         val søknadstidspunkt = LocalDateTime.now(clock).minusYears(1)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val rettighetsperiode = sak.rettighetsperiode
         val startDato = sak.rettighetsperiode.fom
         val maksdato = startDato.plussEtÅrMedHverdager(ÅrMedHverdager.FØRSTE_ÅR)
@@ -613,6 +648,7 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
         val søknadstidspunkt = LocalDateTime.now(clock).minusYears(1)
         val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
             søknad = SØKNAD_INGEN_MEDLEMSKAP,
+            person = personMedFastFødselsdato(),
             mottattTidspunkt = søknadstidspunkt
         )
         val rettighetsperiode = sak.rettighetsperiode
@@ -653,7 +689,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `forlenger vedtak hvor bistandsbehov kun er oppfylt for en kort periode i andre året`() {
         val søknadstidspunkt = LocalDateTime.now(clock).minusYears(1)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val rettighetsperiode = sak.rettighetsperiode
         val startDato = sak.rettighetsperiode.fom
         val datoOppholdskravIkkeOppfyltFra = sak.rettighetsperiode.fom.plusYears(1).plusMonths(6)
@@ -732,7 +771,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `forlenger ikke vedtak hvor bistandsbehov ikke er oppfylt i to korte periode i andre året - oppretter manuell behandling`() {
         val søknadstidspunkt = LocalDateTime.now(clock).minusYears(1)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
         val forventetSluttdato = startDato.plussEtÅrMedHverdager(ÅrMedHverdager.FØRSTE_ÅR)
         val datoOppholdskravIkkeOppfyltFra = sak.rettighetsperiode.fom.plusYears(1).plusMonths(2)
@@ -821,7 +863,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `forleng også vedtak i åpen behandling dersom vedtaksutvidelse-jobb kjører`() {
         val søknadstidspunkt = LocalDateTime.now(clock).minusYears(1)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val rettighetsperiode = sak.rettighetsperiode
         val startDato = sak.rettighetsperiode.fom
 
@@ -936,7 +981,10 @@ class VedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::c
     @Test
     fun `forleng vedtak med passert slutt og gjør så en revurdering hvor sluttdato utvides pga overgang arbeid`() {
         val søknadstidspunkt = LocalDateTime.now(clock).minusYears(1)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
 
         førstegangsbehandling
@@ -1048,7 +1096,10 @@ class AvklarVedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnle
     @Test
     fun `skal trigge avklaringsbehov for vedtakslengde når vurderingsbehov VEDTAKSLENGDE_MANUELT er lagt til i førstegangsbehandling`() {
         val søknadstidspunkt = LocalDateTime.now(clock)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
 
         sak.leggTilVurderingsbehov(førstegangsbehandling.referanse, listOf(Vurderingsbehov.VEDTAKSLENGDE_MANUELT))
@@ -1117,7 +1168,9 @@ class AvklarVedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnle
 
     @Test
     fun `skal trigge avklaringsbehov for vedtakslengde når vurderingsbehov VEDTAKSLENGDE_MANUELT er lagt til i revurdering`() {
-        val sak = happyCaseFørstegangsbehandling(LocalDate.now(clock), sendMeldekort = false)
+        val sak = happyCaseFørstegangsbehandling(
+            LocalDate.now(clock), person = personMedFastFødselsdato(), sendMeldekort = false
+        )
         val automatiskSluttdato = sak.rettighetsperiode.fom.plussEtÅrMedHverdager(ÅrMedHverdager.FØRSTE_ÅR)
 
         dataSource.transaction { connection ->
@@ -1163,7 +1216,10 @@ class AvklarVedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnle
     @Test
     fun `skal kunne overstyre automatisk vurdering for vedtakslengde med manuell vurdering`() {
         val søknadstidspunkt = LocalDateTime.now(clock)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
         val forventetSluttdato = startDato.plussEtÅrMedHverdager(ÅrMedHverdager.FØRSTE_ÅR)
 
@@ -1221,7 +1277,10 @@ class AvklarVedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnle
     @Test
     fun `jobb oppretter manuell behandling når neste periode inneholder to korte perioder med bistand`() {
         val søknadstidspunkt = LocalDateTime.now(clock).minusYears(1)
-        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(mottattTidspunkt = søknadstidspunkt)
+        val (sak, førstegangsbehandling) = sendInnFørsteSøknad(
+            person = personMedFastFødselsdato(),
+            mottattTidspunkt = søknadstidspunkt
+        )
         val startDato = sak.rettighetsperiode.fom
         val forventetSluttdato = startDato.plussEtÅrMedHverdager(ÅrMedHverdager.FØRSTE_ÅR)
         val datoOppholdskravIkkeOppfyltFra = sak.rettighetsperiode.fom.plusYears(1).plusMonths(2)
