@@ -20,9 +20,10 @@ class VurderSøknadUtenlandsoppholdSteg(
         avklaringsbehovService.oppdaterAvklaringsbehovMedGrad(
             definisjon = Definisjon.VURDER_SØKNAD_UTENLANDSOPPHOLD,
             behov = { AvklaringsbehovService.Behov.PÅKREVD },
-            // Kalles bare når behovet har en løsning. Ved ingen endring er grunnlaget uendret fra forrige behandling,
-            // så grunnlaget kan ikke avgjøre om behovet er vurdert.
-            erTilstrekkeligVurdert = { true },
+            erTilstrekkeligVurdert = {
+                søknadOmUtenlandsoppholdRepository.hentHvisEksisterer(kontekst.behandlingId)
+                    ?.erVurdertI(kontekst.behandlingId) == true
+            },
             tilbakestillGrunnlag = {
                 søknadOmUtenlandsoppholdRepository.lagre(
                     kontekst.behandlingId,

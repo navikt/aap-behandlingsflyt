@@ -71,13 +71,15 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         val andre = opprettManuellUtenlandsoppholdBehandling()
         prosesserBehandling(andre)
         hentBehandling(andre.referanse)
-            .løsAvklaringsBehov(løsning(utfall = SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING))
+            .løsAvklaringsBehov(løsning(utfall = SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES))
             .medKontekst {
                 assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET)
                 assertThat(avklaringsbehovSomMåLøses).isEmpty()
             }
 
-        assertThat(hentGrunnlag(andre.id)).isEqualTo(hentGrunnlag(første.id))
+        val grunnlagAndre = hentGrunnlag(andre.id)
+        assertThat(grunnlagAndre.alleOpphold()).isEqualTo(hentGrunnlag(første.id).alleOpphold())
+        assertThat(grunnlagAndre.begrunnelser.last().utfall).isEqualTo(SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES)
     }
 
     @Test

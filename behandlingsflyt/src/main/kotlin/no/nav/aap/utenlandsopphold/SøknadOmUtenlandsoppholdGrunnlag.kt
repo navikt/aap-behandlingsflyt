@@ -32,10 +32,9 @@ enum class SøknadOmUtenlandsoppholdUtfall {
     ENDRET,
 
     /**
-     * Behandlingen endrer ingenting og sender ikke brev. Lagres ikke i grunnlaget. Begrunnelsen står bare på
-     * avklaringsbehovet.
+     * Ikke relevant å vurdere
      */
-    INGEN_ENDRING,
+    SKAL_IKKE_VURDERES,
 }
 
 data class SøknadOmUtenlandsoppholdBegrunnelse(
@@ -71,9 +70,6 @@ data class SøknadOmUtenlandsoppholdGrunnlag(
             vurdertTidspunkt: LocalDateTime,
             behandlingId: BehandlingId,
         ): SøknadOmUtenlandsoppholdGrunnlag {
-            require(utfall != SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING) {
-                "Ingen endring skal ikke lagres i grunnlaget"
-            }
             val slettede = innsending.slettede.toSet()
             fun List<Opphold>.utenSlettede() = filterNot { it.periode.fom in slettede }
             fun List<NyttOpphold>.tilOpphold() = map {

@@ -207,7 +207,8 @@ class BrevUtlederService(
                     ?.begrunnelser
                     ?.firstOrNull { it.vurdertIBehandling == behandlingId }
                     ?.utfall
-                if (utfall != null && utfall != SøknadOmUtenlandsoppholdUtfall.ENDRET) VedtakEndring else null
+                val utenBrev = setOf(SøknadOmUtenlandsoppholdUtfall.ENDRET, SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES)
+                if (utfall != null && utfall !in utenBrev) VedtakEndring else null
             }
         }
     }

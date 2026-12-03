@@ -76,7 +76,7 @@ object SøknadOmUtenlandsoppholdValidering {
             SøknadOmUtenlandsoppholdUtfall.ENDRET ->
                 "Endring krever at minst ett vedtatt opphold slettes.".takeIf { !harSlettede }
 
-            SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING ->
+            SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES ->
                 "Ved ingen endring kan det ikke registreres opphold.".takeIf { !nye.erTom() }
         }
         feil?.let { throw UgyldigForespørselException(it) }

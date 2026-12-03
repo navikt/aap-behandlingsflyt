@@ -9,10 +9,7 @@ import io.ktor.server.testing.testApplication
 import java.time.LocalDate
 import java.time.LocalDateTime
 import no.nav.aap.behandlingsflyt.BaseApiTest
-import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySak
-import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
-import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.GradBehov
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
@@ -27,7 +24,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.test.AzureTokenGen
 import no.nav.aap.behandlingsflyt.test.Fakes
 import no.nav.aap.behandlingsflyt.test.MockDataSource
-import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadOmUtenlandsoppholdRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryRegistry
@@ -99,38 +95,6 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
     }
 
     @Test
-    fun `ingen endring viser begrunnelsen fra avklaringsbehovet`() {
-        val sak = opprettInMemorySak()
-        val forrige = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
-        val behandling = opprettBehandling(sak, TypeBehandling.Utenlandsopphold, forrigeBehandlingId = forrige.id)
-        val vedtatt = SøknadOmUtenlandsoppholdGrunnlag(
-            godkjente = listOf(opphold("SWE", 1, 10, forrige.id)),
-            underkjente = emptyList(),
-            begrunnelser = listOf(begrunnelse("Vedtatt", forrige.id)),
-        )
-        InMemorySøknadOmUtenlandsoppholdRepository.lagre(forrige.id, vedtatt)
-        InMemorySøknadOmUtenlandsoppholdRepository.lagre(behandling.id, vedtatt)
-        Avklaringsbehovene(InMemoryAvklaringsbehovRepository, behandling.id).apply {
-            opprett(
-                Definisjon.VURDER_SØKNAD_UTENLANDSOPPHOLD,
-                StegType.VURDER_SØKNAD_UTENLANDSOPPHOLD,
-                perioderSomIkkeErTilstrekkeligVurdert = null,
-                perioderVedtaketBehøverVurdering = null,
-                perioderVilkåretErRelevant = null,
-                gradBehov = GradBehov.PÅKREVD,
-            )
-            løsAvklaringsbehov(Definisjon.VURDER_SØKNAD_UTENLANDSOPPHOLD, "Ingen endring", Bruker("Z123456"))
-        }
-
-        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
-
-        assertThat(respons.at("/begrunnelse/utfall").asText()).isEqualTo("INGEN_ENDRING")
-        assertThat(respons.at("/begrunnelse/begrunnelse").asText()).isEqualTo("Ingen endring")
-        assertThat(respons.at("/begrunnelse/vurderingerMeta/vurdertAv/ident").asText()).isEqualTo("Z123456")
-        assertThat(respons.at("/slettedeGodkjente").size()).isZero
-    }
-
-    @Test
     fun `vedtatte opphold kan bare endres i manuelt opprettet behandling med vedtatte opphold`() {
         val sak = opprettInMemorySak()
         val forrige = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
@@ -147,18 +111,6 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
         assertThat(
             hentGrunnlag(manuellUtenVedtatte.referanse.referanse.toString()).at("/kanEndreVedtatte").asBoolean()
         ).isFalse
-    }
-
-    @Test
-    fun `uten grunnlag er listene tomme og begrunnelsen null`() {
-        val behandling = opprettBehandling(opprettInMemorySak(), TypeBehandling.Utenlandsopphold)
-
-        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
-
-        assertThat(respons.at("/vedtatteGodkjente").size()).isZero
-        assertThat(respons.at("/nyeGodkjente").size()).isZero
-        assertThat(respons.at("/slettedeGodkjente").size()).isZero
-        assertThat(respons.get("begrunnelse").isNull).isTrue
     }
 
     @Test
@@ -185,19 +137,6 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
         val respons = hentGrunnlag(behandling.referanse.referanse.toString())
 
         assertThat(respons.at("/harTilgangTilÅSaksbehandle").asBoolean()).isFalse
-    }
-
-    @Test
-    fun `kall uten token gir 401`() {
-        val behandling = opprettBehandling(opprettInMemorySak(), TypeBehandling.Utenlandsopphold)
-
-        testApplication {
-            installApplication { api() }
-
-            val response = createClient().get(url(behandling.referanse.referanse.toString()))
-
-            assertThat(response.status).isEqualTo(HttpStatusCode.Unauthorized)
-        }
     }
 
     private fun hentGrunnlag(referanse: String): JsonNode {

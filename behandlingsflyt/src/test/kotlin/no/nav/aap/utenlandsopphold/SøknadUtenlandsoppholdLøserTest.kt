@@ -98,17 +98,19 @@ class SøknadUtenlandsoppholdLøserTest {
     }
 
     @Test
-    fun `ingen endring tilbakestiller grunnlaget til forrige behandling uten å vurdere det i behandlingen`() {
+    fun `skal ikke vurderes beholder vedtatte opphold og lagrer begrunnelsen på grunnlaget`() {
         løs(behandling1, null, "Z1", godkjente = listOf(opphold("SWE", 1, 10)))
         val vedtatt = repository.hentHvisEksisterer(behandling1)!!
         repository.kopier(behandling1, behandling2)
         løs(behandling2, behandling1, "Z2", godkjente = listOf(opphold("DNK", 20, 25)))
 
-        val resultat = løs(behandling2, behandling1, "Z2", utfall = SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING)
+        val resultat = løs(behandling2, behandling1, "Z2", utfall = SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES)
 
         val grunnlag = repository.hentHvisEksisterer(behandling2)!!
-        assertThat(grunnlag).isEqualTo(vedtatt)
-        assertThat(grunnlag.erVurdertI(behandling2)).isFalse
+        assertThat(grunnlag.godkjente).isEqualTo(vedtatt.godkjente)
+        assertThat(grunnlag.underkjente).isEqualTo(vedtatt.underkjente)
+        assertThat(grunnlag.erVurdertI(behandling2)).isTrue
+        assertThat(grunnlag.begrunnelser.last().utfall).isEqualTo(SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES)
         assertThat(resultat.begrunnelse).isEqualTo("begrunnelse Z2")
     }
 

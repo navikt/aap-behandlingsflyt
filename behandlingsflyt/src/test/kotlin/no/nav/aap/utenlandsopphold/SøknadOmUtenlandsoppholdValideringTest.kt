@@ -7,7 +7,7 @@ import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.ENDRET
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.GODKJENT
-import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.UNDERKJENT
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -62,14 +62,14 @@ class SøknadOmUtenlandsoppholdValideringTest {
     @Test
     fun `ingen endring er gyldig bare uten nye og slettede opphold`() {
         val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("SWE", 1, 10)))
-        assertDoesNotThrow { valider(NyeOpphold.INGEN, INGEN_ENDRING, "Ingen endring", vedtatt) }
+        assertDoesNotThrow { valider(NyeOpphold.INGEN, SKAL_IKKE_VURDERES, "Ingen endring", vedtatt) }
         assertThrows<UgyldigForespørselException> {
-            valider(nye(godkjente = listOf(NyttOpphold("DNK", periode(20, 25)))), INGEN_ENDRING, "b", vedtatt)
+            valider(nye(godkjente = listOf(NyttOpphold("DNK", periode(20, 25)))), SKAL_IKKE_VURDERES, "b", vedtatt)
         }
         assertThrows<UgyldigForespørselException> {
             valider(
                 InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(1))),
-                INGEN_ENDRING,
+                SKAL_IKKE_VURDERES,
                 "b",
                 vedtatt,
             )
@@ -79,7 +79,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
     @Test
     fun `blank begrunnelse avvises`() {
         assertThrows<UgyldigForespørselException> {
-            valider(NyeOpphold.INGEN, INGEN_ENDRING, "  ", null)
+            valider(NyeOpphold.INGEN, SKAL_IKKE_VURDERES, "  ", null)
         }
     }
 

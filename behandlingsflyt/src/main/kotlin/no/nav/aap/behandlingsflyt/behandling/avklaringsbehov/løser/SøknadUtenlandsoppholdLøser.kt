@@ -9,7 +9,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettels
 import no.nav.aap.lookup.repository.RepositoryProvider
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdGrunnlag
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepository
-import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdValidering
 
 class SøknadUtenlandsoppholdLøser(
@@ -40,11 +39,6 @@ class SøknadUtenlandsoppholdLøser(
             vedtatt,
             kanEndreVedtatte,
         )
-
-        if (løsning.utfall == SøknadOmUtenlandsoppholdUtfall.INGEN_ENDRING) {
-            søknadOmUtenlandsoppholdRepository.lagre(behandlingId, vedtatt)
-            return LøsningsResultat(løsning.begrunnelse)
-        }
 
         søknadOmUtenlandsoppholdRepository.lagre(
             behandlingId,
