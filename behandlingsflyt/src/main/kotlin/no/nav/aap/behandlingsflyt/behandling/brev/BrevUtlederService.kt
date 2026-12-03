@@ -93,6 +93,8 @@ import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.lookup.repository.RepositoryProvider
 import no.nav.aap.meldeplikt.MeldepliktGrunnlag
 import no.nav.aap.meldeplikt.MeldepliktRepository
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepository
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
 import org.slf4j.LoggerFactory
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -136,7 +138,8 @@ class BrevUtlederService(
     private val klagedokumentInformasjonUtleder: KlagedokumentInformasjonUtleder,
     private val påklagetBehandlingRepository: PåklagetBehandlingRepository,
     private val tilbakekrevingRepository: TilbakekrevingRepository,
-    private val vedtakService: VedtakService
+    private val vedtakService: VedtakService,
+    private val søknadOmUtenlandsoppholdRepository: SøknadOmUtenlandsoppholdRepository
 ) {
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         behandlingRepository = repositoryProvider.provide(),
@@ -177,7 +180,8 @@ class BrevUtlederService(
         klagedokumentInformasjonUtleder = KlagedokumentInformasjonUtleder(repositoryProvider),
         påklagetBehandlingRepository = repositoryProvider.provide(),
         tilbakekrevingRepository = repositoryProvider.provide(),
-        vedtakService = VedtakService(repositoryProvider, gatewayProvider)
+        vedtakService = VedtakService(repositoryProvider, gatewayProvider),
+        søknadOmUtenlandsoppholdRepository = repositoryProvider.provide()
     )
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -198,7 +202,14 @@ class BrevUtlederService(
             TypeBehandling.OppfølgingsBehandling -> null // TODO
 
             // TODO: Placeholder til egne brevmaler for søknad om opphold i utlandet er på plass
-            TypeBehandling.Utenlandsopphold -> VedtakEndring
+            TypeBehandling.Utenlandsopphold -> {
+                val utfall = søknadOmUtenlandsoppholdRepository.hentHvisEksisterer(behandlingId)
+                    ?.begrunnelser
+                    ?.firstOrNull { it.vurdertIBehandling == behandlingId }
+                    ?.utfall
+                val utenBrev = setOf(SøknadOmUtenlandsoppholdUtfall.ENDRET, SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES)
+                if (utfall != null && utfall !in utenBrev) VedtakEndring else null
+            }
         }
     }
 
