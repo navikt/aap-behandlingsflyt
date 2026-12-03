@@ -117,6 +117,7 @@ import no.nav.aap.komponenter.server.plugins.NavIdentInterceptor
 import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.meldeplikt.meldepliktOverstyringGrunnlagApi
 import no.nav.aap.meldeplikt.meldepliktsgrunnlagApi
+import no.nav.aap.utenlandsopphold.søknadOmUtenlandsoppholdGrunnlagApi
 import no.nav.aap.motor.Motor
 import no.nav.aap.motor.api.motorApi
 import no.nav.aap.motor.retry.RetryService
@@ -290,6 +291,7 @@ internal fun Application.server(
                 kvalitetssikringTilgangApi(fellesDataSource, repositoryRegistry)
                 bistandsgrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 meldepliktsgrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
+                søknadOmUtenlandsoppholdGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 meldepliktOverstyringGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 vedtakslengdeGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 arbeidsevneGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
