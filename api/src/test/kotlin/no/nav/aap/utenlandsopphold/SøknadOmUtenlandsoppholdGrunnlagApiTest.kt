@@ -1,6 +1,5 @@
 package no.nav.aap.utenlandsopphold
 
-import com.fasterxml.jackson.databind.JsonNode
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -57,13 +56,12 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
 
         val respons = hentGrunnlag(behandling.referanse.referanse.toString())
 
-        assertThat(respons.at("/vedtatteGodkjente/0/land").asText()).isEqualTo("SWE")
-        assertThat(respons.at("/vedtatteBegrunnelser").map { it.at("/begrunnelse").asText() }).containsExactly("Vedtatt")
-        assertThat(respons.at("/nyeGodkjente").size()).isZero
-        assertThat(respons.at("/nyeUnderkjente/0/land").asText()).isEqualTo("DNK")
-        assertThat(respons.at("/nyeUnderkjente/0/fom").asText()).isEqualTo("2026-01-20")
-        assertThat(respons.at("/begrunnelse/begrunnelse").asText()).isEqualTo("Ny")
-        assertThat(respons.at("/begrunnelse/utfall").asText()).isEqualTo("UNDERKJENT")
+        assertThat(respons.vedtatteGodkjente.map { it.land }).containsExactly("SWE")
+        assertThat(respons.vedtatteBegrunnelser.map { it.begrunnelse }).containsExactly("Vedtatt")
+        assertThat(respons.nyeGodkjente).isEmpty()
+        assertThat(respons.nyeUnderkjente.map { it.land to it.fom }).containsExactly("DNK" to LocalDate.of(2026, 1, 20))
+        assertThat(respons.begrunnelse?.begrunnelse).isEqualTo("Ny")
+        assertThat(respons.begrunnelse?.utfall).isEqualTo(SøknadOmUtenlandsoppholdUtfall.UNDERKJENT)
     }
 
     @Test
@@ -89,9 +87,9 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
 
         val respons = hentGrunnlag(behandling.referanse.referanse.toString())
 
-        assertThat(respons.at("/nyeGodkjente").map { it.at("/fom").asText() }).containsExactly("2026-01-21")
-        assertThat(respons.at("/slettedeUnderkjente/0/fom").asText()).isEqualTo("2026-01-20")
-        assertThat(respons.at("/slettedeGodkjente").size()).isZero
+        assertThat(respons.nyeGodkjente.map { it.fom }).containsExactly(LocalDate.of(2026, 1, 21))
+        assertThat(respons.slettedeUnderkjente.map { it.fom }).containsExactly(LocalDate.of(2026, 1, 20))
+        assertThat(respons.slettedeGodkjente).isEmpty()
     }
 
     @Test
@@ -106,11 +104,9 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
         val manuell = opprettManuellBehandling(sak, forrigeBehandlingId = forrige.id)
         val manuellUtenVedtatte = opprettManuellBehandling(opprettInMemorySak(), forrigeBehandlingId = null)
 
-        assertThat(hentGrunnlag(søknad.referanse.referanse.toString()).at("/kanEndreVedtatte").asBoolean()).isFalse
-        assertThat(hentGrunnlag(manuell.referanse.referanse.toString()).at("/kanEndreVedtatte").asBoolean()).isTrue
-        assertThat(
-            hentGrunnlag(manuellUtenVedtatte.referanse.referanse.toString()).at("/kanEndreVedtatte").asBoolean()
-        ).isFalse
+        assertThat(hentGrunnlag(søknad.referanse.referanse.toString()).kanEndreVedtatte).isFalse
+        assertThat(hentGrunnlag(manuell.referanse.referanse.toString()).kanEndreVedtatte).isTrue
+        assertThat(hentGrunnlag(manuellUtenVedtatte.referanse.referanse.toString()).kanEndreVedtatte).isFalse
     }
 
     @Test
@@ -126,7 +122,7 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
 
         val respons = hentGrunnlag(behandling.referanse.referanse.toString())
 
-        assertThat(respons.at("/harTilgangTilÅSaksbehandle").asBoolean()).isTrue
+        assertThat(respons.harTilgangTilÅSaksbehandle).isTrue
     }
 
     @Test
@@ -136,11 +132,11 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
 
         val respons = hentGrunnlag(behandling.referanse.referanse.toString())
 
-        assertThat(respons.at("/harTilgangTilÅSaksbehandle").asBoolean()).isFalse
+        assertThat(respons.harTilgangTilÅSaksbehandle).isFalse
     }
 
-    private fun hentGrunnlag(referanse: String): JsonNode {
-        lateinit var respons: JsonNode
+    private fun hentGrunnlag(referanse: String): SøknadOmUtenlandsoppholdGrunnlagResponse {
+        lateinit var respons: SøknadOmUtenlandsoppholdGrunnlagResponse
         testApplication {
             installApplication { api() }
 
