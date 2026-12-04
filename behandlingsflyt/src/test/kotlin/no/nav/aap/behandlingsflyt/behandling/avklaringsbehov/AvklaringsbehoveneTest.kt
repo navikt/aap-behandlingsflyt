@@ -1,6 +1,8 @@
 package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov
 
+import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.test.april
@@ -16,6 +18,53 @@ import kotlin.test.assertFailsWith
 
 class AvklaringsbehoveneTest {
     private val avklaringsbehovRepository = InMemoryAvklaringsbehovRepository
+
+    @Test
+    fun `skal gjenåpne avbrutt overstyringsbehov uten å legge til duplikater`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling()
+        val avklaringsbehovene = Avklaringsbehovene(avklaringsbehovRepository, behandling.id)
+        val definisjon = Definisjon.MANUELL_OVERSTYRING_LOVVALG
+        val bruker = Bruker("Z123456")
+
+        avklaringsbehovene.leggTilOverstyringHvisMangler(definisjon, bruker)
+        val opprinneligBehov = requireNotNull(avklaringsbehovene.hentBehovForDefinisjon(definisjon))
+        avklaringsbehovene.avbryt(definisjon)
+        assertThat(avklaringsbehovene.hentBehovForDefinisjon(definisjon)?.aktivHistorikk).isEmpty()
+
+        avklaringsbehovene.leggTilOverstyringHvisMangler(definisjon, bruker)
+        avklaringsbehovene.leggTilOverstyringHvisMangler(definisjon, bruker)
+
+        val gjenåpnetBehov = avklaringsbehovene.alle().single()
+        assertThat(gjenåpnetBehov.id).isEqualTo(opprinneligBehov.id)
+        assertThat(gjenåpnetBehov.historikk.map { it.status })
+            .containsExactly(Status.OPPRETTET, Status.AVBRUTT, Status.OPPRETTET)
+        assertThat(gjenåpnetBehov.aktivHistorikk.map { it.status }).containsExactly(Status.OPPRETTET)
+        assertThat(gjenåpnetBehov.aktivHistorikk.single().endretAv).isEqualTo(bruker)
+    }
+
+    @Test
+    fun `skal gjenåpne avbrutt frivillig behov uten å legge til duplikater`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling()
+        val avklaringsbehovene = Avklaringsbehovene(avklaringsbehovRepository, behandling.id)
+        val definisjon = Definisjon.ETABLERING_EGEN_VIRKSOMHET
+        val bruker = Bruker("Z123456")
+        val legacyFrivillige = Definisjon.legacyAutomatiskFrivillgeAvklaringsbehov
+
+        avklaringsbehovene.leggTilFrivilligHvisMangler(definisjon, bruker, legacyFrivillige)
+        val opprinneligBehov = requireNotNull(avklaringsbehovene.hentBehovForDefinisjon(definisjon))
+        avklaringsbehovene.avbryt(definisjon)
+        assertThat(avklaringsbehovene.hentBehovForDefinisjon(definisjon)?.aktivHistorikk).isEmpty()
+
+        avklaringsbehovene.leggTilFrivilligHvisMangler(definisjon, bruker, legacyFrivillige)
+        avklaringsbehovene.leggTilFrivilligHvisMangler(definisjon, bruker, legacyFrivillige)
+
+        val gjenåpnetBehov = avklaringsbehovene.alle().single()
+        assertThat(gjenåpnetBehov.id).isEqualTo(opprinneligBehov.id)
+        assertThat(gjenåpnetBehov.historikk.map { it.status })
+            .containsExactly(Status.OPPRETTET, Status.AVBRUTT, Status.OPPRETTET)
+        assertThat(gjenåpnetBehov.aktivHistorikk.map { it.status }).containsExactly(Status.OPPRETTET)
+        assertThat(gjenåpnetBehov.aktivHistorikk.single().endretAv).isEqualTo(bruker)
+    }
 
     @Test
     fun `skal kunne legge til nytt avklaringsbehov`() {

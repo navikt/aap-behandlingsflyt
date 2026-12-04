@@ -58,7 +58,7 @@ object FakeServers : AutoCloseable {
     private val oppgavestyring = OppgavestyringFake()
     private val sam = SamFake()
     private val gosys = GosysFake()
-    private val tilgang = TilgangFake()
+    val tilgang = TilgangFake()
     private val unleash = UnleashFake()
     private val aareg = AaregFake()
     private val ereg = EregFake()

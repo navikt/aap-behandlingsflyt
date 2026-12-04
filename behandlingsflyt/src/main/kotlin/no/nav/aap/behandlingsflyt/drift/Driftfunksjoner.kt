@@ -24,9 +24,9 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
 import no.nav.aap.behandlingsflyt.sakogbehandling.lås.TaSkriveLåsRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.IdentGateway
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
-import no.nav.aap.behandlingsflyt.sakogbehandling.sak.finnUgyldigRettighetsperiode
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.db.PersonRepository
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.finnUgyldigRettighetsperiode
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.repository.RepositoryProvider
@@ -220,7 +220,12 @@ class Driftfunksjoner(
             ?: throw UgyldigForespørselException("Finnes ingen vedtatt behandling for sak — avbryter oppdatering av meldeperioder")
 
         log.info("Oppdaterer meldeperioder (sakId: ${sak.id}, behandlingId: ${sisteBehandling.behandlingId}) i meldekort-backend")
-        flytJobbRepository.leggTil(MeldeperiodeTilMeldekortBackendJobbUtfører.nyJobb(sak.id, sisteBehandling.behandlingId))
+        flytJobbRepository.leggTil(
+            MeldeperiodeTilMeldekortBackendJobbUtfører.nyJobb(
+                sak.id,
+                sisteBehandling.behandlingId
+            )
+        )
     }
 
     private fun validerGyldigTilstandFørUtvidelseAvRettighetsperiode(
@@ -277,6 +282,10 @@ class Driftfunksjoner(
         val nyPeriode = sakRepository.finnUgyldigRettighetsperiode(sak.id)
         log.info("Tilbakestiller rettighetsperiode for trukket sak $saksnummer til $nyPeriode")
         sakService.overstyrRettighetsperioden(sak, nyPeriode)
+
+        val behandlingId = behandlingRepository.finnFørstegangsbehandling(sak.id).id
+        flytJobbRepository.leggTil(MeldeperiodeTilMeldekortBackendJobbUtfører.nyJobb(sak.id, behandlingId))
+
         return nyPeriode
     }
 }

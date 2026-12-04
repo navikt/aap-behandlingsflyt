@@ -112,6 +112,12 @@ object InMemoryBehandlingRepository : BehandlingRepository {
         }
     }
 
+    override fun hentSiste(antall: Int): List<Behandling> {
+        synchronized(lock) {
+            return memory.values.take(antall).toList()
+        }
+    }
+
     override fun oppdaterVurderingsbehovOgÅrsak(
         behandling: Behandling,
         vurderingsbehovOgÅrsak: VurderingsbehovOgÅrsak,

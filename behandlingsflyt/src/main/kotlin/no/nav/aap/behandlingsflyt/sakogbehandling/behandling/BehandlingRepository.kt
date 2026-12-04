@@ -42,6 +42,8 @@ interface BehandlingRepository : Repository {
 
     fun hent(referanse: BehandlingReferanse): Behandling
 
+    fun hentSiste(antall: Int): List<Behandling>
+
     fun oppdaterVurderingsbehovOgÅrsak(behandling: Behandling, vurderingsbehovOgÅrsak: VurderingsbehovOgÅrsak)
 
     fun hentVurderingsbehovOgÅrsaker(behandlingId: BehandlingId): List<VurderingsbehovOgÅrsak>

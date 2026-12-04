@@ -115,6 +115,7 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.HentInnLovvalgRegisterdataForNyesteAktuelleKrav to true,
         BehandlingsflytFeature.OvergangUfoereBrevbygger to true,
         BehandlingsflytFeature.VedtaksperiodeBeslutter to true,
+        BehandlingsflytFeature.VilkaarsoppsummeringForeslaaVedtak to true,
     )
 ) {
     override fun getVariantValue(featureToggle: FeatureToggle, variantName: String): String {
