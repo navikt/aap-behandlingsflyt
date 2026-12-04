@@ -82,6 +82,9 @@ fun NormalOpenAPIRoute.fatteVedtakGrunnlagApi(
                             gatewayProvider,
                         ),
                         vurderinger = vurderinger,
+                        vurderteAvklaringsbehov = avklaringsbehovene.vurderteAvklaringsbehov()
+                            .sortedWith(compareBy(flyt.stegComparator) { it.løsesISteg() })
+                            .map { it.definisjon.kode },
                         historikk = historikk,
                         besluttetAv = beslutter,
                         harGjortVilkårsvurderingerPåBehandling = brukerHarGjortVilkårsvurderingerPåBehandling(
