@@ -45,15 +45,13 @@ fun NormalOpenAPIRoute.søknadOmUtenlandsoppholdGrunnlagApi(
                 val journalpostId = mottattDokumentRepository
                     .hentDokumenterAvType(behandling.id, InnsendingType.SØKNAD_UTENLANDSOPPHOLD)
                     .firstOrNull()?.referanse?.verdi
-                val behandledeSøknaderOmUtenlandsoppholdJournalpostIder = mottattDokumentRepository
+                val (ubehandledeSøknader, behandledeSøknader) = mottattDokumentRepository
                     .hentDokumenterAvType(behandling.sakId, InnsendingType.SØKNAD_UTENLANDSOPPHOLD)
-                    .filter { it.status != Status.MOTTATT }
-                    .map { it.referanse.verdi }
-                    .sorted()
-                val ubehandledeSøknaderOmUtenlandsoppholdJournalpostIder = mottattDokumentRepository
-                    .hentUbehandledeDokumenterAvType(behandling.sakId, InnsendingType.SØKNAD_UTENLANDSOPPHOLD)
-                    .map { it.referanse.verdi }
-                    .sorted()
+                    .partition { it.status == Status.MOTTATT }
+                val behandledeSøknaderOmUtenlandsoppholdJournalpostIder =
+                    behandledeSøknader.map { it.referanse.verdi }.sorted()
+                val ubehandledeSøknaderOmUtenlandsoppholdJournalpostIder =
+                    ubehandledeSøknader.map { it.referanse.verdi }.sorted()
                 fun List<Opphold>.nye() = filter { it.vurdertIBehandling == behandling.id }
                 // Uten gjeldende grunnlag er ingenting vurdert i behandlingen, og ingenting er slettet.
                 fun List<Opphold>.slettede() = gjeldende?.let { g -> filterNot { it in g.alleOpphold() } }.orEmpty()
