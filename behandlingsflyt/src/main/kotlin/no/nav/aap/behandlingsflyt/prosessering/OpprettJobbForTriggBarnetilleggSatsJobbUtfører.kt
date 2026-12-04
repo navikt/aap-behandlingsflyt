@@ -11,10 +11,11 @@ import no.nav.aap.motor.ProvidersJobbSpesifikasjon
 import no.nav.aap.motor.cron.CronExpression
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /**
- * Denne jobben brukes til å automatisk sende ut brev ved endring av barnetillegg-sats. Jobben er konfigurert til å
- * kjøre 2.januar kl 09:00 hvert år. Dersom kjøringen skal ha effekt må følgende gjøres:
+ * Denne jobben brukes til å automatisk sende ut brev ved endring av barnetillegg-sats. Jobben må konfigureres til å
+ * kjøre første hverdagen i januar kl 09:00 hvert år. Dersom kjøringen skal ha effekt må følgende gjøres:
  * - Verifiser at brevet som sendes er oppdatert med riktig innhold
  * - Oppdater [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon]
  *   - [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.JobbKonfigurasjon.unikBrevreferanseForSak] må endres for at det
@@ -42,7 +43,9 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
             return
         }
 
-        val saker = sakRepository.finnSakerMedBarnetillegg(LocalDate.of(2026, 1, 1))
+        // forutsetter at jobb kjører i januar hvert år
+        val førsteDagMedNyttBarnetillegg = LocalDate.now().withDayOfYear(1)
+        val saker = sakRepository.finnSakerMedBarnetillegg(førsteDagMedNyttBarnetillegg)
         log.info("Fant ${saker.size} saker med barnetillegg.")
 
         saker.forEach {
@@ -51,9 +54,11 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
     }
 
     companion object : ProvidersJobbSpesifikasjon {
+        val formatter = DateTimeFormatter.ofPattern("ddMMyyyy")
+        val datoForJobb = LocalDate.now().format(formatter)
         var jobbKonfigurasjon: JobbKonfigurasjon = JobbKonfigurasjon(
             erAktiv = false,
-            unikBrevreferanseForSak = "02012026"
+            unikBrevreferanseForSak = datoForJobb
         )
 
         override val type = "satsendring-lag-jobber"
@@ -61,9 +66,13 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
         override val beskrivelse = ""
 
         /**
-         * Kjør hver 2 januar kl 09:00.
+         * Kjør 4. januar 2027 kl 09:00.
+         *
+         * Evt. hvis tid skriv om til å trigge daglig (cron) men sjekk med kjøreliste med datoer hvilke dager jobben
+         * faktisk skal opprette behandlinger for satsjustering. Men dette må da også justers i brev, så det burde
+         * gjøres i 2028 i god tid før årsskiftet.
          */
-        override val cron: CronExpression = CronExpression.createWithoutSeconds("0 9 2 1 *")
+        override val cron: CronExpression = CronExpression.createWithoutSeconds("0 9 4 1 *")
 
         override fun konstruer(
             repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider
