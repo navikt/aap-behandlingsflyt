@@ -8,9 +8,13 @@ import io.ktor.server.testing.testApplication
 import java.time.LocalDate
 import java.time.LocalDateTime
 import no.nav.aap.behandlingsflyt.BaseApiTest
+import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
+import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.arbeid.Status as DokumentStatus
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySak
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingReferanse
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingType
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.StegTilstand
@@ -24,11 +28,13 @@ import no.nav.aap.behandlingsflyt.test.AzureTokenGen
 import no.nav.aap.behandlingsflyt.test.Fakes
 import no.nav.aap.behandlingsflyt.test.MockDataSource
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryMottattDokumentRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySøknadOmUtenlandsoppholdRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryRegistry
 import no.nav.aap.behandlingsflyt.test.testGatewayProvider
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
+import no.nav.aap.verdityper.dokument.Kanal
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -110,6 +116,40 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
     }
 
     @Test
+    fun `viser journalpost for tilknyttet søknad`() {
+        val sak = opprettInMemorySak()
+        val behandling = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
+        lagreSøknad(behandling.sakId, behandling.id, "journalpost-123", DokumentStatus.BEHANDLET)
+
+        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
+
+        assertThat(respons.journalpostId).isEqualTo("journalpost-123")
+        assertThat(respons.behandledeSøknaderOmUtenlandsoppholdJournalpostIder).contains("journalpost-123")
+    }
+
+    @Test
+    fun `manuelt opprettet behandling har ingen journalpost`() {
+        val sak = opprettInMemorySak()
+        val behandling = opprettManuellBehandling(sak, forrigeBehandlingId = null)
+
+        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
+
+        assertThat(respons.journalpostId).isNull()
+    }
+
+    @Test
+    fun `viser ubehandlede søknader separat fra behandlede`() {
+        val sak = opprettInMemorySak()
+        val behandling = opprettBehandling(sak, TypeBehandling.Utenlandsopphold)
+        lagreSøknad(sak.id, null, "ubehandlet-456", DokumentStatus.MOTTATT)
+
+        val respons = hentGrunnlag(behandling.referanse.referanse.toString())
+
+        assertThat(respons.behandledeSøknaderOmUtenlandsoppholdJournalpostIder).doesNotContain("ubehandlet-456")
+        assertThat(respons.ubehandledeSøknaderOmUtenlandsoppholdJournalpostIder).containsExactly("ubehandlet-456")
+    }
+
+    @Test
     fun `saksbehandler har tilgang til å saksbehandle når aktivt steg er vurder søknad om utenlandsopphold`() {
         val behandling = opprettBehandling(opprettInMemorySak(), TypeBehandling.Utenlandsopphold)
         InMemoryBehandlingRepository.leggTilNyttAktivtSteg(
@@ -167,6 +207,26 @@ class SøknadOmUtenlandsoppholdGrunnlagApiTest : BaseApiTest() {
                 årsak = ÅrsakTilOpprettelse.MANUELL_OPPRETTELSE,
             ),
         )
+
+    private fun lagreSøknad(
+        sakId: no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId,
+        behandlingId: BehandlingId?,
+        journalpostId: String,
+        status: DokumentStatus,
+    ) {
+        InMemoryMottattDokumentRepository.lagre(
+            MottattDokument(
+                referanse = InnsendingReferanse(InnsendingReferanse.Type.JOURNALPOST, journalpostId),
+                sakId = sakId,
+                behandlingId = behandlingId,
+                mottattTidspunkt = LocalDateTime.now(),
+                type = InnsendingType.SØKNAD_UTENLANDSOPPHOLD,
+                kanal = Kanal.DIGITAL,
+                status = status,
+                strukturertDokument = null,
+            )
+        )
+    }
 
     private fun url(referanse: String) = "/api/behandling/$referanse/grunnlag/soknad-om-utenlandsopphold"
 
