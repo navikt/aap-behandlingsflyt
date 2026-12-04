@@ -293,14 +293,20 @@ where not exists (
 
     override fun finnSakerMedBarnetillegg(påDato: LocalDate): List<SakId> {
         // gjeldende_vedtatte_behandliger er definert view i db/flyway
+        // Barnetillegg og rett til AAP må gjelde samtidig, og overlappet må vare til påDato eller senere.
+        // `x * y` er snittet av to daterange, og upper() er eksklusiv sluttdato, så
+        // `upper(tp.periode * rp.periode) > påDato` betyr at begge gjelder samtidig på påDato eller senere.
         val sql = """
             select distinct gvb.sak_id as id
             from tilkjent_ytelse ty
                 join gjeldende_vedtatte_behandlinger gvb on ty.behandling_id = gvb.behandling_id
-                join public.tilkjent_periode tp on ty.id = tp.tilkjent_ytelse_id
-            where aktiv = true
+                join tilkjent_periode tp on ty.id = tp.tilkjent_ytelse_id
+                join rettighetstype_grunnlag rg on rg.behandling_id = gvb.behandling_id and rg.aktiv = true
+                join rettighetstype_periode rp on rp.perioder_id = rg.perioder_id
+            where ty.aktiv = true
                 and tp.barnetillegg > 0
-                and upper(tp.periode) > ?::date;
+                and tp.periode && rp.periode
+                and upper(tp.periode * rp.periode) > ?::date;
         """.trimIndent()
 
         return connection.queryList(sql) {

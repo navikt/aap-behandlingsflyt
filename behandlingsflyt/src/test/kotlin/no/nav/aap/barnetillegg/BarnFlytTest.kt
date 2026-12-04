@@ -4,7 +4,9 @@ import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.AvklarBarn
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.FastsettBeregningstidspunktLøsning
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.ForeslåVedtakLøsning
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
+import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.Tilkjent
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.TilkjentYtelseRepository
+import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.aktivBarnetilleggsatsTidslinje
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.UnderveisRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Dødsdato
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Fødselsdato
@@ -39,6 +41,7 @@ import no.nav.aap.behandlingsflyt.test.FakePersoner
 import no.nav.aap.behandlingsflyt.test.PersonNavn
 import no.nav.aap.behandlingsflyt.test.modell.TestPerson
 import no.nav.aap.komponenter.dbconnect.transaction
+import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.tidslinje.orEmpty
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Beløp
@@ -125,19 +128,11 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
         val barnBlirAttenPå = barnfødseldato.plusYears(18)
 
         val periodeBarnUnderAtten = Periode(fom, barnBlirAttenPå.minusDays(1))
-        val barnErAtten = barnetillegg.begrensetTil(periodeBarnUnderAtten)
+        val barnErAtten = uthentetTilkjentYtelse.begrensetTil(periodeBarnUnderAtten)
 
         assertThat(barnErAtten.segmenter()).isNotEmpty
         // Verifiser at barnetillegg kun gis fram til barnet er 18 år
-        assertTidslinje(
-            barnErAtten,
-            Periode(fom = periodeBarnUnderAtten.fom, tom = LocalDate.of(2025, 12, 31)) to {
-                assertThat(it).isEqualTo(Beløp(37))
-            },
-            Periode(fom = LocalDate.of(2026, 1, 1), tom = periodeBarnUnderAtten.tom) to {
-                assertThat(it).isEqualTo(Beløp(38))
-            }
-        )
+        assertAntallBarnOgBarnetillegg(barnErAtten, antallBarn = 1)
 
         val periodeBarnOverAtten = Periode(barnBlirAttenPå, uthentetTilkjentYtelse.perioder().maxOf { it.tom })
         val barnErOverAtten = barnetillegg.begrensetTil(periodeBarnOverAtten)
@@ -262,16 +257,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
         assertThat(tilkjentYtelse.segmenter()).isNotEmpty
 
         // Skal kun gi barnetillegg for det unge barnet
-        assertTidslinje(
-            tilkjentYtelse,
-            Periode(fom = fom, tom = LocalDate.of(2025, 12, 31)) to {
-                assertThat(it.barnetillegg).isEqualTo(Beløp(37))
-                assertThat(it.antallBarn).isEqualTo(1)
-            },
-            Periode(fom = LocalDate.of(2026, 1, 1), tom = tilkjentYtelsePeriode.tom) to {
-                assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                assertThat(it.antallBarn).isEqualTo(1)
-            })
+        assertAntallBarnOgBarnetillegg(tilkjentYtelse, antallBarn = 1)
     }
 
     @Test
@@ -568,25 +554,16 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
                 val periodeEttBarn = Periode(fraDatoOppgitteBarn, fraDatoRegisterBarn.minusDays(1))
                 val tilkjentYtelseEttBarn = tilkjentYtelse.begrensetTil(periodeEttBarn)
-                assertTidslinje(tilkjentYtelseEttBarn, periodeEttBarn to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                    assertThat(it.antallBarn).isEqualTo(1)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelseEttBarn, antallBarn = 1)
 
                 val periodeToBarn = Periode(fraDatoRegisterBarn, fraDatoSaksbehandlerOppgitteBarn.minusDays(1))
                 val tilkjentYtelseToBarn = tilkjentYtelse.begrensetTil(periodeToBarn)
-                assertTidslinje(tilkjentYtelseToBarn, periodeToBarn to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(76))
-                    assertThat(it.antallBarn).isEqualTo(2)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelseToBarn, antallBarn = 2)
 
                 val periodeTreBarn =
                     Periode(fraDatoSaksbehandlerOppgitteBarn, tilkjentYtelse.helePerioden().tom)
                 val tilkjentYtelseTreBarn = tilkjentYtelse.begrensetTil(periodeTreBarn)
-                assertTidslinje(tilkjentYtelseTreBarn, periodeTreBarn to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(114))
-                    assertThat(it.antallBarn).isEqualTo(3)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelseTreBarn, antallBarn = 3)
             }
     }
 
@@ -642,10 +619,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
                 val tilkjentYtelsePeriode = tilkjentYtelse.helePerioden()
 
                 assertTrue(tilkjentYtelse.isNotEmpty())
-                assertTidslinje(tilkjentYtelse, tilkjentYtelsePeriode to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                    assertThat(it.antallBarn).isEqualTo(1)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelse, antallBarn = 1)
             }
             .løsAvklaringsBehov(ForeslåVedtakLøsning())
             .medKontekst {
@@ -729,18 +703,12 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
                 // Verifiser at barnetillegg øker når det andre barnet legges til
                 val periodeEttBarn = Periode(periode.fom, fomSaksbehandlerOppgitteBarn.minusDays(1))
                 val tilkjentYtelseEtBarn = tilkjentYtelse.begrensetTil(periodeEttBarn)
-                assertTidslinje(tilkjentYtelseEtBarn, periodeEttBarn to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                    assertThat(it.antallBarn).isEqualTo(1)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelseEtBarn, antallBarn = 1)
 
                 val periodeToBarn =
                     Periode(fomSaksbehandlerOppgitteBarn, tilkjentYtelse.helePerioden().tom)
                 val tilkjentYtelseToBarn = tilkjentYtelse.begrensetTil(periodeToBarn)
-                assertTidslinje(tilkjentYtelseToBarn, periodeToBarn to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(76))
-                    assertThat(it.antallBarn).isEqualTo(2)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelseToBarn, antallBarn = 2)
             }
     }
 
@@ -794,10 +762,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
                 val periodeEttBarn =
                     Periode(fraDatoOppgitteBarn, tilkjentYtelse.helePerioden().tom)
                 val tilkjentYtelseEttBarn = tilkjentYtelse.begrensetTil(periodeEttBarn)
-                assertTidslinje(tilkjentYtelseEttBarn, periodeEttBarn to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                    assertThat(it.antallBarn).isEqualTo(1)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelseEttBarn, antallBarn = 1)
             }
             // Gi avslag på 11-13
             .løsSykdom(vurderingGjelderFra = periode.fom, erOppfylt = false)
@@ -847,10 +812,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
                 val tilkjentYtelsePeriode = tilkjentYtelse.helePerioden()
 
                 assertTrue(tilkjentYtelse.isNotEmpty())
-                assertTidslinje(tilkjentYtelse, tilkjentYtelsePeriode to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                    assertThat(it.antallBarn).isEqualTo(1)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelse, antallBarn = 1)
             }
             .løsAvklaringsBehov(ForeslåVedtakLøsning())
             .fattVedtak()
@@ -945,10 +907,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
                 val tilkjentYtelsePeriode = tilkjentYtelse.helePerioden()
                 val barnetillegg = tilkjentYtelse.begrensetTil(tilkjentYtelsePeriode)
-                assertTidslinje(barnetillegg, tilkjentYtelsePeriode to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(76))
-                    assertThat(it.antallBarn).isEqualTo(2)
-                })
+                assertAntallBarnOgBarnetillegg(barnetillegg, antallBarn = 2)
             }
             // Gå tilbake til barnetillegg-steget og fjerne saksbehandler-oppgitte barn
             .løsBarnetillegg() // Her sender man inn tom liste for saksbehandler-oppgitte barn
@@ -967,10 +926,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
                 val tilkjentYtelsePeriode = tilkjentYtelse.helePerioden()
                 val barnetillegg = tilkjentYtelse.begrensetTil(tilkjentYtelsePeriode)
-                assertTidslinje(barnetillegg, tilkjentYtelsePeriode to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                    assertThat(it.antallBarn).isEqualTo(1)
-                })
+                assertAntallBarnOgBarnetillegg(barnetillegg, antallBarn = 1)
             }
     }
 
@@ -1006,10 +962,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
                     val tilkjentYtelsePeriode = tilkjentYtelse.helePerioden()
                     val barnetillegg = tilkjentYtelse.begrensetTil(tilkjentYtelsePeriode)
-                    assertTidslinje(barnetillegg, tilkjentYtelsePeriode to {
-                        assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                        assertThat(it.antallBarn).isEqualTo(1)
-                    })
+                    assertAntallBarnOgBarnetillegg(barnetillegg, antallBarn = 1)
                 }
 
         // Gå tilbake til barnetillegg-steget og legge til et nytt barn
@@ -1051,10 +1004,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
                 val tilkjentYtelsePeriode = tilkjentYtelse.helePerioden()
                 val barnetillegg = tilkjentYtelse.begrensetTil(tilkjentYtelsePeriode)
-                assertTidslinje(barnetillegg, tilkjentYtelsePeriode to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(76))
-                    assertThat(it.antallBarn).isEqualTo(2)
-                })
+                assertAntallBarnOgBarnetillegg(barnetillegg, antallBarn = 2)
             }
     }
 
@@ -1094,10 +1044,7 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
                 val periodeMedBarnetillegg = Periode(fom, dødtBarnDødsdato.toLocalDate())
                 val tilkjentYtelseMedBarnetillegg = tilkjentYtelse.begrensetTil(periodeMedBarnetillegg)
-                assertTidslinje(tilkjentYtelseMedBarnetillegg, periodeMedBarnetillegg to {
-                    assertThat(it.barnetillegg).isEqualTo(Beløp(38))
-                    assertThat(it.antallBarn).isEqualTo(1)
-                })
+                assertAntallBarnOgBarnetillegg(tilkjentYtelseMedBarnetillegg, antallBarn = 1)
 
                 val periodeUtenBarnetillegg =
                     Periode(dødtBarnDødsdato.toLocalDate().plusDays(1), tilkjentYtelse.maxDato())
@@ -1156,4 +1103,19 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
         return sak to behandling
     }
 
+    /**
+     * Forventer at hver dag har [antallBarn] barn, og at barnetillegget er gjeldende sats per barn ganger [antallBarn].
+     * Satsen endres 1. januar hvert år, så vi kan ikke sammenligne med én fast verdi over hele perioden.
+     */
+    private fun assertAntallBarnOgBarnetillegg(tilkjentYtelse: Tidslinje<Tilkjent>, antallBarn: Int) {
+        val forventet: Tidslinje<(Tilkjent) -> Unit> = aktivBarnetilleggsatsTidslinje(inkluder2027Justering = true)
+            .begrensetTil(tilkjentYtelse.helePerioden())
+            .map { sats ->
+                { tilkjent: Tilkjent ->
+                    assertThat(tilkjent.barnetillegg).isEqualTo(sats.multiplisert(antallBarn))
+                    assertThat(tilkjent.antallBarn).isEqualTo(antallBarn)
+                }
+            }
+        tilkjentYtelse.assertTidslinje(forventet)
+    }
 }
