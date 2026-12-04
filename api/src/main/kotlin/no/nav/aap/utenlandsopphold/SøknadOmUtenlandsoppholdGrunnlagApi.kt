@@ -3,9 +3,12 @@ package no.nav.aap.utenlandsopphold
 import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.route
+import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokumentRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.arbeid.Status
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingType
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingReferanseService
@@ -34,10 +37,23 @@ fun NormalOpenAPIRoute.søknadOmUtenlandsoppholdGrunnlagApi(
                 val behandling = BehandlingReferanseService(repositoryProvider.provide<BehandlingRepository>())
                     .behandling(req)
                 val repository = repositoryProvider.provide<SøknadOmUtenlandsoppholdRepository>()
+                val mottattDokumentRepository = repositoryProvider.provide<MottattDokumentRepository>()
                 val vurdertAvService = VurdertAvService(repositoryProvider, gatewayProvider)
 
                 val vedtatt = behandling.forrigeBehandlingId?.let { repository.hentHvisEksisterer(it) }
                 val gjeldende = repository.hentHvisEksisterer(behandling.id)
+                val journalpostId = mottattDokumentRepository
+                    .hentDokumenterAvType(behandling.id, InnsendingType.SØKNAD_UTENLANDSOPPHOLD)
+                    .firstOrNull()?.referanse?.verdi
+                val behandledeSøknaderOmUtenlandsoppholdJournalpostIder = mottattDokumentRepository
+                    .hentDokumenterAvType(behandling.sakId, InnsendingType.SØKNAD_UTENLANDSOPPHOLD)
+                    .filter { it.status != Status.MOTTATT }
+                    .map { it.referanse.verdi }
+                    .sorted()
+                val ubehandledeSøknaderOmUtenlandsoppholdJournalpostIder = mottattDokumentRepository
+                    .hentUbehandledeDokumenterAvType(behandling.sakId, InnsendingType.SØKNAD_UTENLANDSOPPHOLD)
+                    .map { it.referanse.verdi }
+                    .sorted()
                 fun List<Opphold>.nye() = filter { it.vurdertIBehandling == behandling.id }
                 // Uten gjeldende grunnlag er ingenting vurdert i behandlingen, og ingenting er slettet.
                 fun List<Opphold>.slettede() = gjeldende?.let { g -> filterNot { it in g.alleOpphold() } }.orEmpty()
@@ -58,6 +74,9 @@ fun NormalOpenAPIRoute.søknadOmUtenlandsoppholdGrunnlagApi(
                     begrunnelse = gjeldende?.begrunnelser
                         ?.firstOrNull { it.vurdertIBehandling == behandling.id }
                         ?.tilResponse(vurdertAvService),
+                    journalpostId = journalpostId,
+                    behandledeSøknaderOmUtenlandsoppholdJournalpostIder = behandledeSøknaderOmUtenlandsoppholdJournalpostIder,
+                    ubehandledeSøknaderOmUtenlandsoppholdJournalpostIder = ubehandledeSøknaderOmUtenlandsoppholdJournalpostIder,
                 )
             }
             respond(respons)
