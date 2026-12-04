@@ -61,13 +61,15 @@ class EtableringEgenVirksomhetSteg(
 
         val grunnlag = etableringEgenVirksomhetRepository.hentHvisEksisterer(kontekst.behandlingId)
 
+        val vurdererEtablering = Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET in kontekst.vurderingsbehovRelevanteForSteg
+
         return Tidslinje.map2(tidligereVurderingsutfall, relevantPeriode) { utfall, relevantPeriode ->
             when (utfall) {
                 null -> false
                 TidligereVurderinger.IkkeBehandlingsgrunnlag -> false
                 is TidligereVurderinger.UunngåeligAvslag -> false
                 is TidligereVurderinger.PotensieltOppfylt -> {
-                    return@map2 relevantPeriode != null && (!grunnlag?.vurderinger.isNullOrEmpty() || (Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET in kontekst.vurderingsbehovRelevanteForSteg))
+                    return@map2 relevantPeriode != null && (!grunnlag?.vurderinger.isNullOrEmpty() || vurdererEtablering)
                 }
             }
         }
@@ -81,8 +83,9 @@ class EtableringEgenVirksomhetSteg(
         }
 
         val feil = etableringEgenVirksomhetService.validerVurdering(
-                behandlingId = kontekst.behandlingId,
-                vurderinger = grunnlag.vurderinger,)
+            behandlingId = kontekst.behandlingId,
+            vurderinger = grunnlag.vurderinger,
+        )
 
         return Tidslinje(kontekst.rettighetsperiode, feil == null)
     }
