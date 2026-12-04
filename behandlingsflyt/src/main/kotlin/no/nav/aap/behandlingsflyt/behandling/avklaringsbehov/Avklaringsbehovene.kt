@@ -340,7 +340,7 @@ class Avklaringsbehovene(
     }
 
     fun vurderteAvklaringsbehov(): List<Avklaringsbehov> {
-        return alle().filter { it.harLøsning() }
+        return alle().filter { it.erManueltLøst() }
     }
 
     /**

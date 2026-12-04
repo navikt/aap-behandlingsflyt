@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov
 
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
+import no.nav.aap.behandlingsflyt.erSystembruker
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.ÅrsakTilSettPåVent
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.GradBehov
@@ -271,6 +272,11 @@ class Avklaringsbehov(
 
     fun harLøsning(): Boolean {
         return aktivHistorikk.any { it.status == Status.AVSLUTTET }
+    }
+
+    fun erManueltLøst(): Boolean {
+        return !definisjon.erVentebehov() &&
+                aktivHistorikk.any { it.status == Status.AVSLUTTET && !it.endretAv.erSystembruker() }
     }
 
     fun sistAvsluttet(): LocalDateTime {
