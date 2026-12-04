@@ -5,8 +5,10 @@ import no.nav.aap.behandlingsflyt.behandling.lovvalg.ArbeidAnsettelsesdetaljGrun
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Arbeidsforholdtype
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Fartsomraade
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapGrunnlag
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapFaktaGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapRegisterOgSøknadGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntektINorgeGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterForKrav
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterINorgeRegisterGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Skipsregister
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Skipstype
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Yrke
@@ -368,19 +370,17 @@ class ForutgåendeMedlemskapVurderingServiceTest {
         val grunnlag = lagGrunnlag(false, true, false)
 
         fun medLovvalgsland(periode: Periode) = grunnlag.copy(
-            forutgåendeMedlemskapGrunnlag = grunnlag.forutgåendeMedlemskapGrunnlag!!.copy(
-                medlemskapUnntakGrunnlag = MedlemskapUnntakGrunnlag(
-                    unntak = listOf(
-                        Segment(
-                            periode = periode,
-                            verdi = Unntak("unntak", null, true, "grunnlag", "lovvalg", false, "SWE", null)
-                        )
+            medlemskapUnntakGrunnlag = MedlemskapUnntakGrunnlag(
+                unntak = listOf(
+                    Segment(
+                        periode = periode,
+                        verdi = Unntak("unntak", null, true, "grunnlag", "lovvalg", false, "SWE", null)
                     )
                 )
             )
         )
 
-        fun annetLovvalgsland(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) = ForutgåendeMedlemskapVurderingService
+        fun annetLovvalgsland(grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag) = ForutgåendeMedlemskapVurderingService
             .vurderTilhørighetForRelevantDato(grunnlag, relevantDato)
             .tilhørighetVurdering
             .single { it.opplysning == "Vedtak om annet lovvalgsland finnes" }
@@ -404,7 +404,7 @@ class ForutgåendeMedlemskapVurderingServiceTest {
             )
         )
 
-        fun utenlandskAdresse(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) = ForutgåendeMedlemskapVurderingService
+        fun utenlandskAdresse(grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag) = ForutgåendeMedlemskapVurderingService
             .vurderTilhørighetForRelevantDato(grunnlag, relevantDato)
             .tilhørighetVurdering
             .single { it.opplysning == "Har hatt utenlandsk adresse i perioden" }
@@ -422,7 +422,7 @@ class ForutgåendeMedlemskapVurderingServiceTest {
 
     /** Kjører både hele vurderingen og vurderingen per relevant dato, og krever lik vurdering fra begge. */
     private fun vurderOgSammenlign(
-        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+        grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         rettighetsperiode: Periode
     ): KanBehandlesAutomatiskVurdering {
         val hele = ForutgåendeMedlemskapVurderingService.vurderTilhørighet(grunnlag, rettighetsperiode)
@@ -437,7 +437,7 @@ class ForutgåendeMedlemskapVurderingServiceTest {
         godkjentPgaUnntakIMedl: Boolean,
         godkjentPgaInntekt: Boolean,
         inntektHarHull: Boolean
-    ): ForutgåendeMedlemskapFaktaGrunnlag {
+    ): ForutgåendeMedlemskapRegisterOgSøknadGrunnlag {
         val inntekterINorgeGrunnlag = if (godkjentPgaInntekt) {
             listOf(
                 InntektINorgeGrunnlag(
@@ -502,13 +502,10 @@ class ForutgåendeMedlemskapVurderingServiceTest {
             )
         } else null
 
-        return ForutgåendeMedlemskapFaktaGrunnlag(
-            forutgåendeMedlemskapGrunnlag = ForutgåendeMedlemskapGrunnlag(
-                medlemskapUnntakGrunnlag = medlUnntak,
-                inntekterINorgeGrunnlag = inntekterINorgeGrunnlag,
-                arbeiderINorgeGrunnlag = emptyList(),
-                vurderinger = emptyList()
-            ),
+        return ForutgåendeMedlemskapRegisterOgSøknadGrunnlag(
+            medlemskapUnntakGrunnlag = medlUnntak,
+            inntekterINorgeGrunnlag = inntekterINorgeGrunnlag.somRegistergrunnlag(),
+            arbeiderINorgeGrunnlag = emptyList(),
             personopplysningGrunnlag = PersonopplysningMedHistorikkGrunnlag(
                 brukerPersonopplysning = PersonopplysningMedHistorikk(
                     fødselsdato = Fødselsdato(LocalDate.now().minusYears(18)),
@@ -532,7 +529,7 @@ class ForutgåendeMedlemskapVurderingServiceTest {
         godkjentPgaUnntakIMedl: Boolean,
         godkjentPgaInntekt: Boolean,
         inntektHarHull: Boolean
-    ): ForutgåendeMedlemskapFaktaGrunnlag {
+    ): ForutgåendeMedlemskapRegisterOgSøknadGrunnlag {
         val inntekterINorgeGrunnlag = if (godkjentPgaInntekt) {
             listOf(
                 InntektINorgeGrunnlag(
@@ -597,13 +594,10 @@ class ForutgåendeMedlemskapVurderingServiceTest {
             )
         } else null
 
-        return ForutgåendeMedlemskapFaktaGrunnlag(
-            forutgåendeMedlemskapGrunnlag = ForutgåendeMedlemskapGrunnlag(
-                medlemskapUnntakGrunnlag = medlUnntak,
-                inntekterINorgeGrunnlag = inntekterINorgeGrunnlag,
-                arbeiderINorgeGrunnlag = emptyList(),
-                vurderinger = emptyList()
-            ),
+        return ForutgåendeMedlemskapRegisterOgSøknadGrunnlag(
+            medlemskapUnntakGrunnlag = medlUnntak,
+            inntekterINorgeGrunnlag = inntekterINorgeGrunnlag.somRegistergrunnlag(),
+            arbeiderINorgeGrunnlag = emptyList(),
             personopplysningGrunnlag = PersonopplysningMedHistorikkGrunnlag(
                 brukerPersonopplysning = PersonopplysningMedHistorikk(
                     fødselsdato = Fødselsdato(LocalDate.now().minusYears(18)),
@@ -635,7 +629,7 @@ class ForutgåendeMedlemskapVurderingServiceTest {
         inntektHarHull: Boolean,
         harNorskStatsborgerskap: Boolean = true,
         norskStatsborgerskapUtgåttFørPerioden: Boolean = false
-    ): ForutgåendeMedlemskapFaktaGrunnlag {
+    ): ForutgåendeMedlemskapRegisterOgSøknadGrunnlag {
         val inntekterINorgeGrunnlag = if (godkjentPgaInntekt) {
             listOf(
                 InntektINorgeGrunnlag(
@@ -700,13 +694,10 @@ class ForutgåendeMedlemskapVurderingServiceTest {
             )
         } else null
 
-        return ForutgåendeMedlemskapFaktaGrunnlag(
-            forutgåendeMedlemskapGrunnlag = ForutgåendeMedlemskapGrunnlag(
-                medlemskapUnntakGrunnlag = medlUnntak,
-                inntekterINorgeGrunnlag = inntekterINorgeGrunnlag,
-                arbeiderINorgeGrunnlag = emptyList(),
-                vurderinger = emptyList()
-            ),
+        return ForutgåendeMedlemskapRegisterOgSøknadGrunnlag(
+            medlemskapUnntakGrunnlag = medlUnntak,
+            inntekterINorgeGrunnlag = inntekterINorgeGrunnlag.somRegistergrunnlag(),
+            arbeiderINorgeGrunnlag = emptyList(),
             personopplysningGrunnlag = PersonopplysningMedHistorikkGrunnlag(
                 brukerPersonopplysning = PersonopplysningMedHistorikk(
                     fødselsdato = Fødselsdato(LocalDate.now().minusYears(18)),
@@ -745,20 +736,17 @@ class ForutgåendeMedlemskapVurderingServiceTest {
         )
     }
 
-    private fun lagGrunnlagMedFlereInntekterSammeMåned(): ForutgåendeMedlemskapFaktaGrunnlag {
+    private fun lagGrunnlagMedFlereInntekterSammeMåned(): ForutgåendeMedlemskapRegisterOgSøknadGrunnlag {
         val fullCoverage = Periode(LocalDate.now().minusYears(5), LocalDate.now())
         val inntekterINorgeGrunnlag = listOf(
             InntektINorgeGrunnlag("virksomhet-A", 1000.0, "NOR", "NOR", "type", fullCoverage, "Virksomhet A"),
             InntektINorgeGrunnlag("virksomhet-B", 2000.0, "NOR", "NOR", "type", fullCoverage, "Virksomhet B"),
         )
 
-        return ForutgåendeMedlemskapFaktaGrunnlag(
-            forutgåendeMedlemskapGrunnlag = ForutgåendeMedlemskapGrunnlag(
-                medlemskapUnntakGrunnlag = null,
-                inntekterINorgeGrunnlag = inntekterINorgeGrunnlag,
-                arbeiderINorgeGrunnlag = emptyList(),
-                vurderinger = emptyList()
-            ),
+        return ForutgåendeMedlemskapRegisterOgSøknadGrunnlag(
+            medlemskapUnntakGrunnlag = null,
+            inntekterINorgeGrunnlag = inntekterINorgeGrunnlag.somRegistergrunnlag(),
+            arbeiderINorgeGrunnlag = emptyList(),
             personopplysningGrunnlag = PersonopplysningMedHistorikkGrunnlag(
                 brukerPersonopplysning = PersonopplysningMedHistorikk(
                     fødselsdato = Fødselsdato(LocalDate.now().minusYears(18)),
@@ -781,7 +769,7 @@ class ForutgåendeMedlemskapVurderingServiceTest {
     private fun lagGrunnlagMedAkkumulerteEnMånedsgap(
         rettighetsFom: LocalDate,
         antallGapMåneder: Int
-    ): ForutgåendeMedlemskapFaktaGrunnlag {
+    ): ForutgåendeMedlemskapRegisterOgSøknadGrunnlag {
         val startMåned = YearMonth.from(rettighetsFom.minusYears(5))
         val sluttMåned = YearMonth.from(rettighetsFom)
         val inntekterINorgeGrunnlag = mutableListOf<InntektINorgeGrunnlag>()
@@ -811,13 +799,10 @@ class ForutgåendeMedlemskapVurderingServiceTest {
             månedIndeks++
         }
 
-        return ForutgåendeMedlemskapFaktaGrunnlag(
-            forutgåendeMedlemskapGrunnlag = ForutgåendeMedlemskapGrunnlag(
-                medlemskapUnntakGrunnlag = null,
-                inntekterINorgeGrunnlag = inntekterINorgeGrunnlag,
-                arbeiderINorgeGrunnlag = emptyList(),
-                vurderinger = emptyList()
-            ),
+        return ForutgåendeMedlemskapRegisterOgSøknadGrunnlag(
+            medlemskapUnntakGrunnlag = null,
+            inntekterINorgeGrunnlag = inntekterINorgeGrunnlag.somRegistergrunnlag(),
+            arbeiderINorgeGrunnlag = emptyList(),
             personopplysningGrunnlag = PersonopplysningMedHistorikkGrunnlag(
                 brukerPersonopplysning = PersonopplysningMedHistorikk(
                     fødselsdato = Fødselsdato(LocalDate.now().minusYears(18)),
@@ -856,34 +841,31 @@ class ForutgåendeMedlemskapVurderingServiceTest {
         skipstype: Skipstype = Skipstype.ANNET,
         fartsomraade: Fartsomraade = Fartsomraade.INNENRIKS,
         yrke: Yrke = Yrke(kode = "6411104", beskrivelse = "FISKER"),
-    ): ForutgåendeMedlemskapFaktaGrunnlag =
-        ForutgåendeMedlemskapFaktaGrunnlag(
-            forutgåendeMedlemskapGrunnlag = ForutgåendeMedlemskapGrunnlag(
-                medlemskapUnntakGrunnlag = null,
-                inntekterINorgeGrunnlag = listOf(
-                    InntektINorgeGrunnlag(
-                        "1", 1.0, "NOR", "NOR", "type",
-                        Periode(LocalDate.now().minusYears(5), LocalDate.now()),
-                        "orgname"
-                    )
-                ),
-                arbeiderINorgeGrunnlag = listOf(
-                    ArbeidINorgeGrunnlag(
-                        identifikator = "123412341",
-                        arbeidsforholdKode = Arbeidsforholdtype.MARITIMT_ARBEIDSFORHOLD,
-                        startdato = startdato,
-                        sluttdato = sluttdato,
-                        ansettelsesdetaljer = listOf(
-                            ArbeidAnsettelsesdetaljGrunnlag(
-                                skipsregister = skipsregister,
-                                skipstype = skipstype,
-                                fartsomraade = fartsomraade,
-                                yrke = yrke,
-                            )
+    ): ForutgåendeMedlemskapRegisterOgSøknadGrunnlag =
+        ForutgåendeMedlemskapRegisterOgSøknadGrunnlag(
+            medlemskapUnntakGrunnlag = null,
+            inntekterINorgeGrunnlag = listOf(
+                InntektINorgeGrunnlag(
+                    "1", 1.0, "NOR", "NOR", "type",
+                    Periode(LocalDate.now().minusYears(5), LocalDate.now()),
+                    "orgname"
+                )
+            ).somRegistergrunnlag(),
+            arbeiderINorgeGrunnlag = listOf(
+                ArbeidINorgeGrunnlag(
+                    identifikator = "123412341",
+                    arbeidsforholdKode = Arbeidsforholdtype.MARITIMT_ARBEIDSFORHOLD,
+                    startdato = startdato,
+                    sluttdato = sluttdato,
+                    ansettelsesdetaljer = listOf(
+                        ArbeidAnsettelsesdetaljGrunnlag(
+                            skipsregister = skipsregister,
+                            skipstype = skipstype,
+                            fartsomraade = fartsomraade,
+                            yrke = yrke,
                         )
                     )
-                ),
-                vurderinger = emptyList()
+                )
             ),
             personopplysningGrunnlag = PersonopplysningMedHistorikkGrunnlag(
                 brukerPersonopplysning = PersonopplysningMedHistorikk(
@@ -902,4 +884,7 @@ class ForutgåendeMedlemskapVurderingServiceTest {
             ),
             nyeSoknadGrunnlag = UtenlandsOppholdData(true, true, false, false, null)
         )
+
+    private fun List<InntektINorgeGrunnlag>.somRegistergrunnlag() =
+        InntekterINorgeRegisterGrunnlag(setOf(InntekterForKrav(LocalDate.now(), toSet())))
 }

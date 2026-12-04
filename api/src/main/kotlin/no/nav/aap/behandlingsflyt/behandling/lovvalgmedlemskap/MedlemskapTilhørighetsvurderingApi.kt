@@ -5,7 +5,7 @@ import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.route
 import no.nav.aap.behandlingsflyt.Tags
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapFaktaGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapRegisterOgSøknadGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.MedlemskapLovvalgRegisterGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeMedlemskapVurderingService
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.KanBehandlesAutomatiskVurdering
@@ -95,7 +95,7 @@ fun NormalOpenAPIRoute.medlemskapTilhørighetsvurderingApi(
                             )
 
                     ForutgåendeMedlemskapVurderingService.vurderTilhørighet(
-                        ForutgåendeMedlemskapFaktaGrunnlag(
+                        ForutgåendeMedlemskapRegisterOgSøknadGrunnlag.fra(
                             medlemskapArbeidInntektGrunnlag, personopplysningGrunnlag, oppgittUtenlandsOppholdGrunnlag
                         ),
                         sak.rettighetsperiode
