@@ -19,6 +19,18 @@ data class SøknadOmUtenlandsoppholdGrunnlagResponse(
     val slettedeGodkjente: List<UtenlandsoppholdResponse>,
     val slettedeUnderkjente: List<UtenlandsoppholdResponse>,
     val begrunnelse: UtenlandsoppholdBegrunnelseResponse?,
+    /**
+     * Journalposten med søknaden om utenlandsopphold som opprettet denne behandlingen.
+     * `null` når behandlingen er opprettet manuelt. Er alltid også med i
+     * [behandledeSøknaderOmUtenlandsoppholdJournalpostIder].
+     */
+    val journalpostId: String?,
+    val behandledeSøknaderOmUtenlandsoppholdJournalpostIder: List<String>,
+    /**
+     * Journalpost-ID-er til søknader om utenlandsopphold som er mottatt på saken, men ikke
+     * knyttet til noen behandling ennå (status `MOTTATT`, står i kø). Utelater søknaden som behandles nå.
+     */
+    val ubehandledeSøknaderOmUtenlandsoppholdJournalpostIder: List<String>,
 )
 
 /** @param land landkode etter ISO 3166-1 alfa-3 */
