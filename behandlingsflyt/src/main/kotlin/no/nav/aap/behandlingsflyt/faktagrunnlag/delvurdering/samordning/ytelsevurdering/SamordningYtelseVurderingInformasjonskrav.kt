@@ -236,7 +236,7 @@ class SamordningYtelseVurderingInformasjonskrav(
                         // Vi er interessert i graderingsendringer på foreldrepenger, men om det er sykepenger, er vi bare interessert dersom vi ikke allerede har registrert en 100% gradering. Da regnes det om at "vi kjenner til" Sykepenger
                         .filter { it.gradering == nyPeriode.gradering || (it.gradering == Prosent.`100_PROSENT` && ny.ytelseType == Ytelse.SYKEPENGER) }
 
-                    if (!isPeriodeDekketAvEksisterendePerioder(relevanteEksPerioder, nyPeriode)) {
+                    if (!isPeriodeDekketAvEksisterendePerioder(relevanteEksPerioder, nyPeriode.periode)) {
                         return true
                     }
                 }
@@ -257,12 +257,19 @@ class SamordningYtelseVurderingInformasjonskrav(
                 if (eksisterendeForType.isEmpty()) return true
 
                 for (nyPeriode in ny.ytelsePerioder) {
+                    val periodeSomSkalDekkes = if (ny.ytelseType == Ytelse.SYKEPENGER) {
+                        nyPeriode.periode.overlapp(rettighetsperiode) ?: continue
+                    } else {
+                        nyPeriode.periode
+                    }
                     val relevanteEksPerioder = eksisterendeForType
                         .flatMap { it.vurderingPerioder }
                         // Vi er interessert i graderingsendringer på foreldrepenger, men om det er sykepenger, er vi bare interessert dersom vi ikke allerede har registrert en 100% gradering. Da regnes det om at "vi kjenner til" Sykepenger
                         .filter { it.gradering == nyPeriode.gradering || (it.gradering == Prosent.`100_PROSENT` && ny.ytelseType == Ytelse.SYKEPENGER) }
 
-                    if (!isPeriodeDekketAvEksisterendePerioder(relevanteEksPerioder, nyPeriode) && nyPeriode.periode.overlapper(rettighetsperiode)) {
+                    if (!isPeriodeDekketAvEksisterendePerioder(relevanteEksPerioder, periodeSomSkalDekkes)
+                        && nyPeriode.periode.overlapper(rettighetsperiode)
+                    ) {
                         return true
                     }
                 }
@@ -274,13 +281,13 @@ class SamordningYtelseVurderingInformasjonskrav(
 
 private fun <T : SamordningPeriode> isPeriodeDekketAvEksisterendePerioder(
     eksisterendePerioder: List<T>,
-    target: T
+    target: Periode
 ): Boolean =
     eksisterendePerioder
         .tilTidslinje()
         .komprimer()
         .perioder()
-        .any { it.inneholder(target.periode) }
+        .any { it.inneholder(target) }
 
 
 fun <T : SamordningPeriode> List<T>.tilTidslinje(): Tidslinje<Boolean> =

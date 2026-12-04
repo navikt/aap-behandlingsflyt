@@ -22,10 +22,10 @@ class ForutgåendeMedlemskapvilkåret(
 
     override fun vurder(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) {
         val brukManuellVurderingForForutgåendeMedlemskap =
-            grunnlag.forutgåendeMedlemskapGrunnlag?.vurderinger?.isNotEmpty() ?: false
+            grunnlag.manuelleVurderinger.isNotEmpty()
 
         if (brukManuellVurderingForForutgåendeMedlemskap) {
-            val gjeldendeVurderinger = grunnlag.forutgåendeMedlemskapGrunnlag.gjeldendeVurderinger()
+            val gjeldendeVurderinger = grunnlag.gjeldendeManuelleVurderinger()
 
             val vilkårsvurderinger = gjeldendeVurderinger
                 .map { vurdering ->
@@ -51,17 +51,17 @@ class ForutgåendeMedlemskapvilkåret(
 
             // No-op: av kun norske, hvor mange får nei på manuell vurdering av forutgående medlemskap (11-2)?
             val kunNorskStatsborgerskap =
-                grunnlag.personopplysningGrunnlag?.brukerPersonopplysning?.statsborgerskap?.singleOrNull()?.land == "NOR"
+                grunnlag.register.personopplysningGrunnlag?.brukerPersonopplysning?.statsborgerskap?.singleOrNull()?.land == "NOR"
             val ikkeoppfyltePerioder = vilkårsvurderinger.filter { it.verdi.utfall == Utfall.IKKE_OPPFYLT }.isNotEmpty()
             prometheus.forutgåendeMedlemskapNorskOgAvslag(kunNorskStatsborgerskap && ikkeoppfyltePerioder).increment()
 
             vilkår.leggTilVurderinger(vilkårsvurderinger)
-        } else if (grunnlag.nyeSoknadGrunnlag == null) {
+        } else if (grunnlag.register.nyeSoknadGrunnlag == null) {
             val vurderingsResultat = VurderingsResultat(Utfall.IKKE_RELEVANT, null, null)
             leggTilVurdering(grunnlag, vurderingsResultat)
         } else {
-            val kanBehandlesAutomatisk = ForutgåendeMedlemskapVurderingService().vurderTilhørighet(
-                grunnlag,
+            val kanBehandlesAutomatisk = ForutgåendeMedlemskapVurderingService.vurderTilhørighet(
+                grunnlag.register,
                 rettighetsPeriode
             ).kanBehandlesAutomatisk
             val utfall = if (kanBehandlesAutomatisk) Utfall.OPPFYLT else Utfall.IKKE_VURDERT

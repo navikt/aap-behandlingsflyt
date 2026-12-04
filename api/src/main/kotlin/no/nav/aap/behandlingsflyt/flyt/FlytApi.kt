@@ -425,7 +425,7 @@ private fun lagProsessering(
         )
     })
 
-private fun utledVisning(
+internal fun utledVisning(
     aktivtSteg: StegType,
     flyt: BehandlingFlyt,
     avklaringsbehovene: Avklaringsbehovene,
@@ -447,17 +447,12 @@ private fun utledVisning(
     val erTilKvalitetssikring =
         avklaringsbehovene.erÅpent(Definisjon.KVALITETSSIKRING) && aktivtSteg == StegType.KVALITETSSIKRING
 
-    val saksbehandlerReadOnly = if (brukerHarIngenValidering) {
-        erTilKvalitetssikring || erEtterBeslutterstegetHvisEksisterer(
-            flyt,
-            aktivtSteg
-        ) || behandlingStatus == Status.AVSLUTTET
-    } else {
-        erTilKvalitetssikring || erEtterBeslutterstegetHvisEksisterer(
-            flyt,
-            aktivtSteg
-        ) || brukerHarKvalitetssikret || brukerHarBesluttet || behandlingStatus == Status.AVSLUTTET
-    }
+    val saksbehandlerReadOnly = erTilKvalitetssikring ||
+            // Trenger denne i tilfelle det skjer feil i flyten innen vi når IVERKSETTES-status
+            erEtterBeslutterstegetHvisEksisterer(flyt, aktivtSteg) ||
+            // Trenger denne for flyter som ikke har beslutter-steg
+            behandlingStatus.erVedtatt() ||
+            (!brukerHarIngenValidering && (brukerHarKvalitetssikret || brukerHarBesluttet))
 
     val visBeslutterKort =
         !beslutterReadOnly || (!saksbehandlerReadOnly && avklaringsbehovene.harVærtSendtTilbakeFraBeslutterTidligere())
