@@ -23,31 +23,31 @@ data class VurdertAvIdent(val bruker: Bruker, val dato: LocalDate, val erRetur: 
     override fun toString() = "VurdertAvIdent"
 }
 
-data class TidligereVurdering(
+data class TidligerePeriodevurdering(
     val fom: LocalDate?,
     val tom: LocalDate?,
     val status: VurderingStatus?,
     val innhold: VurderingInnhold,
     val vurdertAv: VurdertAvIdent?
 ) {
-    override fun toString() = "TidligereVurdering"
+    override fun toString() = "TidligerePeriodevurdering"
 }
 
-data class Vurderingsperiode(
+data class Periodevurdering(
     val fom: LocalDate?,
     val tom: LocalDate?,
     val status: VurderingStatus?,
     val innhold: VurderingInnhold,
-    val erNy: Boolean,
+    val vurdertIDenneBehandlingen: Boolean,
     val vurdertAv: VurdertAvIdent?,
-    val tidligereVurderinger: List<TidligereVurdering>
+    val tidligereVurderinger: List<TidligerePeriodevurdering>
 ) {
-    override fun toString() = "Vurderingsperiode"
+    override fun toString() = "Periodevurdering"
 }
 
-data class Vurderingskort(
+data class AvklaringsbehovVurderinger(
     val avklaringsbehovKode: AvklaringsbehovKode,
-    val perioder: List<Vurderingsperiode>,
+    val vurderinger: List<Periodevurdering>,
     val kvalitetssikretAv: VurdertAvIdent? = null,
     val besluttetAv: VurdertAvIdent? = null,
 )
@@ -94,7 +94,7 @@ class VilkårsoppsummeringService(private val repositoryProvider: RepositoryProv
     private val behandlingRepository = repositoryProvider.provide<BehandlingRepository>()
     private val avklaringsbehovRepository = repositoryProvider.provide<AvklaringsbehovRepository>()
 
-    fun utled(behandling: Behandling): List<Vurderingskort> {
+    fun utled(behandling: Behandling): List<AvklaringsbehovVurderinger> {
         val behovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
         val kandidater = behovene.avklaringsbehovSomKreverToTrinn().filter { it.definisjon !in ikkeIOppsummering } +
                 listOfNotNull(behovene.hentBehovForDefinisjon(Definisjon.SKRIV_SYKDOMSVURDERING_BREV))
@@ -109,11 +109,11 @@ class VilkårsoppsummeringService(private val repositoryProvider: RepositoryProv
                 val gjeldende = mapper.hent(behandling)
                 if (gjeldende.isEmpty()) return@mapNotNull null
                 val vurderingerFraForrigeBehandling = forrigeBehandling?.let { mapper.hent(it) }.orEmpty()
-                val perioder = byggPerioder(
+                val perioder = byggPeriodevurderinger(
                     behandling.id, gjeldende, forrigeBehandling?.id, vurderingerFraForrigeBehandling
                 )
                 perioder.takeIf { it.isNotEmpty() }?.let {
-                    Vurderingskort(
+                    AvklaringsbehovVurderinger(
                         behov.definisjon.kode,
                         it,
                         kvalitetssikretAv = behovene.hentNyesteKvalitetssikringGittDefinisjon(behov.definisjon)
@@ -126,21 +126,21 @@ class VilkårsoppsummeringService(private val repositoryProvider: RepositoryProv
     }
 }
 
-internal fun byggPerioder(
+internal fun byggPeriodevurderinger(
     behandlingId: BehandlingId,
     vurderinger: List<Oppsummeringsvurdering>,
     forrigeBehandlingId: BehandlingId?,
     vurderingerFraForrigeBehandling: List<Oppsummeringsvurdering>
-): List<Vurderingsperiode> {
+): List<Periodevurdering> {
     val kjede = Behandlingskjede(behandlingId, forrigeBehandlingId, vurderingerFraForrigeBehandling)
     val gjeldende = vurderinger.map { kjede.fyllInnOpphavsbehandling(it, behandlingId) }
         .filter { kjede.posisjon(it.vurdertIBehandling) != null }
         .distinct()
     val vurderingerIForrigeBehandling = kjede.vurderingerIForrigeBehandling()
 
-    fun tilPeriode(vurdering: Oppsummeringsvurdering, periode: Periode?): Vurderingsperiode {
+    fun tilPeriode(vurdering: Oppsummeringsvurdering, periode: Periode?): Periodevurdering {
         val historiske = kjede.historiskeVurderinger(vurderingerIForrigeBehandling, vurdering, periode)
-        return vurdering.tilVurderingsperiode(periode, behandlingId, historiske)
+        return vurdering.tilPeriodevurdering(periode, behandlingId, historiske)
     }
 
     return gjeldende.groupBy { it.gruppe }.values.flatMap { gruppe ->
@@ -154,7 +154,7 @@ internal fun byggPerioder(
             .filter { it.verdi.bruker != SYSTEMBRUKER }
             .map { tilPeriode(it.verdi, it.periode) }
         listOfNotNull(periodeløs) + perioder
-    }.sortedWith(compareBy<Vurderingsperiode> { it.fom }.thenBy { it.tom })
+    }.sortedWith(compareBy<Periodevurdering> { it.fom }.thenBy { it.tom })
 }
 
 /** Behandlingene vi laster vurderinger fra: forrige og denne, i rekkefølge. */
@@ -205,13 +205,13 @@ private class Behandlingskjede(
         vurderingerIForrigeBehandling: List<Oppsummeringsvurdering>,
         vurdering: Oppsummeringsvurdering,
         periode: Periode?
-    ): List<TidligereVurdering> =
+    ): List<TidligerePeriodevurdering> =
         vurderingerIForrigeBehandling.filter { gammel ->
             gammel.gruppe == vurdering.gruppe &&
                     requireNotNull(posisjon(gammel.vurdertIBehandling)) <
                     requireNotNull(posisjon(vurdering.vurdertIBehandling)) &&
                     (periode == null || gammel.periode == null || gammel.periode.overlapper(periode))
-        }.sortedWith(sortering.reversed()).map { it.tilTidligereVurdering() }
+        }.sortedWith(sortering.reversed()).map { it.tilTidligerePeriodevurdering() }
 }
 
 private fun gjeldendePerioder(
@@ -223,7 +223,7 @@ private fun gjeldendePerioder(
                 .somTidslinje { requireNotNull(it.periode) }.segmenter()
                 .map { it.verdi.copy(periode = it.periode) }
 
-private fun Oppsummeringsvurdering.tilTidligereVurdering() = TidligereVurdering(
+private fun Oppsummeringsvurdering.tilTidligerePeriodevurdering() = TidligerePeriodevurdering(
     periode?.fom,
     periode?.tom?.takeUnless { it == Tid.MAKS },
     status,
@@ -231,11 +231,11 @@ private fun Oppsummeringsvurdering.tilTidligereVurdering() = TidligereVurdering(
     vurdertAv()
 )
 
-private fun Oppsummeringsvurdering.tilVurderingsperiode(
+private fun Oppsummeringsvurdering.tilPeriodevurdering(
     periode: Periode?,
     behandlingId: BehandlingId,
-    historiske: List<TidligereVurdering>
-) = Vurderingsperiode(
+    historiske: List<TidligerePeriodevurdering>
+) = Periodevurdering(
     periode?.fom,
     periode?.tom?.takeUnless { it == Tid.MAKS },
     status,
