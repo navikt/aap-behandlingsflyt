@@ -243,11 +243,16 @@ open class AbstraktFlytOrkestratorTest(
                 """
                 DO $$
                 DECLARE
-                    r RECORD;
+                    tabeller TEXT;
                 BEGIN
-                    FOR r IN (SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'flyway_%') LOOP
-                        EXECUTE 'TRUNCATE TABLE public.' || quote_ident(r.tablename) || ' RESTART IDENTITY CASCADE';
-                    END LOOP;
+                    SELECT string_agg(format('%I.%I', schemaname, tablename), ', ')
+                    INTO tabeller
+                    FROM pg_tables
+                    WHERE schemaname = 'public' AND tablename NOT LIKE 'flyway_%';
+
+                    IF tabeller IS NOT NULL THEN
+                        EXECUTE 'TRUNCATE TABLE ' || tabeller || ' RESTART IDENTITY CASCADE';
+                    END IF;
                 END;
                 $$;
             """.trimIndent()
