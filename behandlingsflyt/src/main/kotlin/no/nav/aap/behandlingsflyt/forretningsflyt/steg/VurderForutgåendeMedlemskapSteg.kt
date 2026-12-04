@@ -4,7 +4,7 @@ import no.nav.aap.behandlingsflyt.arena.ArenaMigreringMapper
 import no.nav.aap.behandlingsflyt.arena.ArenaMigreringService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovMetadataUtleder
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovService
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapGrunnlag
+import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapFaktaGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderingerImpl
@@ -83,7 +83,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
                     .orEmpty()
             },
             kontekst = kontekst,
-            tilbakestillGrunnlag = { tilbakestillGrunnlagNy(kontekst, grunnlag.forutgåendeMedlemskapGrunnlag) },
+            tilbakestillGrunnlag = { tilbakestillGrunnlagNy(kontekst, grunnlag.manuelleVurderinger) },
         )
 
         when (kontekst.vurderingType) {
@@ -112,14 +112,14 @@ class VurderForutgåendeMedlemskapSteg private constructor(
 
     private fun tilbakestillGrunnlagNy(
         kontekst: FlytKontekstMedPerioder,
-        grunnlag: ForutgåendeMedlemskapGrunnlag?
+        eksisterendeVurderinger: List<ManuellVurderingForForutgåendeMedlemskap>
     ) {
         val forrigeVurderinger = kontekst.forrigeBehandlingId?.let { forrigeBehandlingId ->
             forutgåendeMedlemskapRepository.hentHvisEksisterer(forrigeBehandlingId)
                 ?.vurderinger
         } ?: emptyList()
 
-        if (forrigeVurderinger.toSet() != grunnlag?.vurderinger?.toSet()) {
+        if (forrigeVurderinger.toSet() != eksisterendeVurderinger.toSet()) {
             forutgåendeMedlemskapRepository.lagreVurderinger(
                 kontekst.behandlingId,
                 forrigeVurderinger,
@@ -134,7 +134,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
         val relevantTidslinje = nårVurderingErRelevant(kontekst)
         val automatiskVilkårsvurderingLovvalg =
             vilkårsvurderingForutgåendeMedlemskapUtenManuelleVurderinger(kontekst, grunnlag).mapValue { it.erOppfylt() }
-        val manuelleVurderinger = grunnlag.forutgåendeMedlemskapGrunnlag?.gjeldendeVurderinger()
+        val manuelleVurderinger = grunnlag.gjeldendeManuelleVurderinger()
 
         return Tidslinje.map3(relevantTidslinje, manuelleVurderinger.orEmpty(), automatiskVilkårsvurderingLovvalg) { relevant, manuellVurdering, automatiskVurdering ->
             relevant == true && manuellVurdering == null && automatiskVurdering != true
@@ -201,11 +201,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
         grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
     ): Tidslinje<Vilkårsvurdering> {
         val vilkårsresultat = Vilkårsresultat()
-        val grunnlagUtenManuellVurdering = grunnlag.copy(
-            forutgåendeMedlemskapGrunnlag = grunnlag.forutgåendeMedlemskapGrunnlag?.copy(
-                vurderinger = emptyList()
-            )
-        )
+        val grunnlagUtenManuellVurdering = grunnlag.copy(manuelleVurderinger = emptyList())
 
         if (harYrkesskadeSammenheng(kontekst)) {
             ForutgåendeMedlemskapvilkåret(
@@ -232,12 +228,11 @@ class VurderForutgåendeMedlemskapSteg private constructor(
                     sakId
                 )
 
-        val grunnlag = ForutgåendeMedlemskapFaktaGrunnlag(
+        return ForutgåendeMedlemskapFaktaGrunnlag.fra(
             forutgåendeMedlemskapArbeidInntektGrunnlag,
             personopplysningForutgåendeGrunnlag,
             oppgittUtenlandsOppholdGrunnlag
         )
-        return grunnlag
     }
 
     private fun vurderingsbehovSomTvingerAvklaringsbehov(): Set<Vurderingsbehov> =

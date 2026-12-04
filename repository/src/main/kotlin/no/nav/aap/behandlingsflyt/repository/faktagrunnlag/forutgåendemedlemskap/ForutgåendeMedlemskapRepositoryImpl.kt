@@ -6,12 +6,14 @@ import no.nav.aap.behandlingsflyt.behandling.lovvalg.Arbeidsforholdtype
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.EnhetGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Fartsomraade
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterForKrav
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapRegisterGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterINorgeRegisterGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntektINorgeGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Skipsregister
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Skipstype
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Yrke
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
-import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.ArbeidsInntektMåned
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.KildesystemKode
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.KildesystemMedl
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.ForutgåendeMedlemskapRepository
@@ -24,6 +26,7 @@ import no.nav.aap.komponenter.tidslinje.Segment
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDate
 
 class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection) :
     ForutgåendeMedlemskapRepository {
@@ -46,10 +49,13 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
                 setLong(1, behandlingId.toLong())
             }
             setRowMapper {
+                val inntekter = hentInntekterINorgeGrunnlag(it.getLongOrNull("inntekter_i_norge_id"), behandlingId)
                 ForutgåendeMedlemskapGrunnlag(
-                    medlemskapUnntakGrunnlag = hentMedlemskapGrunnlag(it.getLongOrNull("medlemskap_unntak_person_id")),
-                    inntekterINorgeGrunnlag = hentInntekterINorgeGrunnlag(it.getLongOrNull("inntekter_i_norge_id")),
-                    arbeiderINorgeGrunnlag = hentArbeiderINorgeGrunnlag(it.getLongOrNull("arbeider_id")),
+                    registerGrunnlag = ForutgåendeMedlemskapRegisterGrunnlag(
+                        medlemskapUnntakGrunnlag = hentMedlemskapGrunnlag(it.getLongOrNull("medlemskap_unntak_person_id")),
+                        inntekterINorgeGrunnlag = InntekterINorgeRegisterGrunnlag(inntekter.perKrav()),
+                        arbeiderINorgeGrunnlag = hentArbeiderINorgeGrunnlag(it.getLongOrNull("arbeider_id")),
+                    ),
                     vurderinger = hentVurderinger(it.getLongOrNull("vurderinger_id"))
                 )
             }
@@ -136,7 +142,7 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
     override fun lagreArbeidsforholdOgInntektINorge(
         behandlingId: BehandlingId,
         arbeidGrunnlag: List<ArbeidINorgeGrunnlag>,
-        inntektGrunnlag: List<ArbeidsInntektMåned>,
+        inntekterForKrav: Set<InntekterForKrav>,
         medlId: Long?,
         enhetGrunnlag: List<EnhetGrunnlag>
     ) {
@@ -147,7 +153,7 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
         }
 
         val arbeiderId = lagreArbeidGrunnlag(arbeidGrunnlag, enhetGrunnlag)
-        val inntekterINorgeId = lagreArbeidsInntektGrunnlag(inntektGrunnlag, enhetGrunnlag)
+        val inntekterINorgeId = lagreArbeidsInntektGrunnlag(inntekterForKrav)
 
         val grunnlagQuery = """
             INSERT INTO FORUTGAAENDE_MEDLEMSKAP_ARBEID_OG_INNTEKT_I_NORGE_GRUNNLAG (behandling_id, arbeider_id, inntekter_i_norge_id, medlemskap_unntak_person_id, vurderinger_id) VALUES (?, ?, ?, ?, ?)
@@ -304,51 +310,32 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
         }
     }
 
-    private fun lagreArbeidsInntektGrunnlag(
-        arbeidsInntektGrunnlag: List<ArbeidsInntektMåned>,
-        enhetGrunnlag: List<EnhetGrunnlag>
-    ): Long? {
-        if (arbeidsInntektGrunnlag.isEmpty()) return null
+    private fun lagreArbeidsInntektGrunnlag(inntekterForKrav: Set<InntekterForKrav>): Long? {
+        // Relevant dato lagres per inntekt, så datoer uten inntekter tas ikke vare på
+        val inntekterMedDato = inntekterForKrav.flatMap { forKrav ->
+            forKrav.inntekter.map { Pair(forKrav.relevantDato, it) }
+        }
+        if (inntekterMedDato.isEmpty()) return null
 
-        val inntekterINorgeQuery = """
-            INSERT INTO INNTEKTER_I_NORGE_FORUTGAAENDE DEFAULT VALUES
-        """.trimIndent()
-        val inntekterINorgeId = connection.executeReturnKey(inntekterINorgeQuery)
+        val inntekterINorgeId = connection.executeReturnKey(
+            "INSERT INTO INNTEKTER_I_NORGE_FORUTGAAENDE DEFAULT VALUES"
+        )
 
         val inntektQuery = """
-                    INSERT INTO INNTEKT_I_NORGE_FORUTGAAENDE (identifikator, beloep, skattemessig_bosatt_land, opptjenings_land, inntekt_type, inntekter_i_norge_id, periode, organisasjonsnavn) VALUES (?, ?, ?, ?, ?, ?, ?::daterange, ?)
-                """.trimIndent()
+            INSERT INTO INNTEKT_I_NORGE_FORUTGAAENDE (identifikator, beloep, skattemessig_bosatt_land, opptjenings_land, inntekt_type, inntekter_i_norge_id, periode, organisasjonsnavn, relevant_dato) VALUES (?, ?, ?, ?, ?, ?, ?::daterange, ?, ?)
+        """.trimIndent()
 
-        connection.executeBatch(
-            inntektQuery,
-            arbeidsInntektGrunnlag.flatMap {
-                it.arbeidsInntektInformasjon.inntektListe.map { inntekt ->
-                    Pair(
-                        it.årMåned,
-                        inntekt
-                    )
-                }
-            }
-        ) {
-            setParams { (årMåned, inntekt) ->
-                val orgNavn =
-                    enhetGrunnlag.firstOrNull { it.orgnummer == inntekt.virksomhet.identifikator }?.orgNavn
-                val tomFallback = inntekt.opptjeningsperiodeFom ?: årMåned.atDay(1)
-
-                setString(1, inntekt.virksomhet.identifikator)
-                setDouble(2, inntekt.beløp)
+        connection.executeBatch(inntektQuery, inntekterMedDato) {
+            setParams { (relevantDato, inntekt) ->
+                setString(1, inntekt.identifikator)
+                setDouble(2, inntekt.beloep)
                 setString(3, inntekt.skattemessigBosattLand)
-                setString(4, inntekt.opptjeningsland)
-                setString(5, inntekt.beskrivelse)
+                setString(4, inntekt.opptjeningsLand)
+                setString(5, inntekt.inntektType)
                 setLong(6, inntekterINorgeId)
-                setPeriode(
-                    7,
-                    Periode(
-                        inntekt.opptjeningsperiodeFom ?: årMåned.atDay(1),
-                        inntekt.opptjeningsperiodeTom ?: tomFallback
-                    )
-                )
-                setString(8, orgNavn)
+                setPeriode(7, inntekt.periode)
+                setString(8, inntekt.organisasjonsNavn)
+                setLocalDate(9, relevantDato)
             }
         }
         return inntekterINorgeId
@@ -453,29 +440,51 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
         }
     }
 
-    private fun hentInntekterINorgeGrunnlag(inntekterINorgeId: Long?): List<InntektINorgeGrunnlag> {
+    /**
+     * Rader uten relevant dato er hentet før datoen ble lagret, i forhold til rettighetsperiodens start.
+     * Fallbacken kan fjernes når alle rader er backfylt.
+     */
+    private fun hentInntekterINorgeGrunnlag(
+        inntekterINorgeId: Long?,
+        behandlingId: BehandlingId
+    ): List<Pair<LocalDate, InntektINorgeGrunnlag>> {
         if (inntekterINorgeId == null) return emptyList()
 
         val query = """
-            SELECT * FROM INNTEKT_I_NORGE_FORUTGAAENDE WHERE inntekter_i_norge_id = ?
+            SELECT i.*,
+                   COALESCE(
+                       i.relevant_dato,
+                       (SELECT LOWER(s.rettighetsperiode) FROM BEHANDLING b JOIN SAK s ON s.id = b.sak_id WHERE b.id = ?)
+                   ) AS dato
+            FROM INNTEKT_I_NORGE_FORUTGAAENDE i
+            WHERE i.inntekter_i_norge_id = ?
         """.trimIndent()
         return connection.queryList(query) {
             setParams {
-                setLong(1, inntekterINorgeId)
+                setLong(1, behandlingId.toLong())
+                setLong(2, inntekterINorgeId)
             }
             setRowMapper {
-                InntektINorgeGrunnlag(
-                    identifikator = it.getString("identifikator"),
-                    beloep = it.getDouble("beloep"),
-                    skattemessigBosattLand = it.getStringOrNull("skattemessig_bosatt_land"),
-                    opptjeningsLand = it.getStringOrNull("opptjenings_land"),
-                    inntektType = it.getStringOrNull("inntekt_type"),
-                    periode = it.getPeriode("periode"),
-                    organisasjonsNavn = it.getStringOrNull("organisasjonsnavn")
+                Pair(
+                    it.getLocalDate("dato"),
+                    InntektINorgeGrunnlag(
+                        identifikator = it.getString("identifikator"),
+                        beloep = it.getDouble("beloep"),
+                        skattemessigBosattLand = it.getStringOrNull("skattemessig_bosatt_land"),
+                        opptjeningsLand = it.getStringOrNull("opptjenings_land"),
+                        inntektType = it.getStringOrNull("inntekt_type"),
+                        periode = it.getPeriode("periode"),
+                        organisasjonsNavn = it.getStringOrNull("organisasjonsnavn")
+                    )
                 )
             }
         }
     }
+
+    private fun List<Pair<LocalDate, InntektINorgeGrunnlag>>.perKrav(): Set<InntekterForKrav> =
+        groupBy({ it.first }, { it.second })
+            .map { (dato, inntekter) -> InntekterForKrav(dato, inntekter.toSet()) }
+            .toSet()
 
     private fun hentGrunnlag(behandlingId: BehandlingId): GrunnlagOppslag? {
         val query = """
