@@ -21,7 +21,7 @@
         <appender-ref ref="pretty"/>
     </root>
 
-    <logger level="TRACE" name="team-logs"  additivity="false">
+    <logger level="INFO" name="team-logs"  additivity="false">
         <appender-ref ref="pretty"/>
     </logger>
 
