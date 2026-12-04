@@ -592,7 +592,9 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
     @Test
     fun `revurdering barnetillegg med ekstra saksbehandler-oppgitt barn øker utbetaling fra et til to barn`() {
-        val periode = Periode(LocalDate.of(2026, 1, 1), Tid.MAKS)
+        // VedtakslengdeSteg bruker systemklokka og stopper på AVKLAR_VEDTAKSLENGDE når det er under 28 dager igjen av
+        // vedtaket. Starter derfor et par måneder bak i tid, slik at sluttdatoen alltid er langt fram.
+        val periode = Periode(LocalDate.now().withDayOfMonth(1).minusMonths(2), Tid.MAKS)
         val oppgitteBarn = lagTestPerson("Lilly", "Løve", periode.fom.minusYears(6))
 
         // Sender inn en søknad
