@@ -88,7 +88,6 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.ForvaltningsmeldingBrevbygger to true,
 
         // --- Krav ---
-        BehandlingsflytFeature.BackfillKrav to true,
         BehandlingsflytFeature.KravSteg to true,
         BehandlingsflytFeature.KravManuellVurdering to true,
         BehandlingsflytFeature.NyttKravPeriodiserteAvklaringsbehov to true,
@@ -124,10 +123,6 @@ object LokalUnleash : FakeUnleashBase(
                 BehandlingsflytFeature.NyttKravPeriodiserteAvklaringsbehov,
                 "saksnumre"
             ) -> "LoCAL_4LDW2A8"
-            Pair(
-                BehandlingsflytFeature.BackfillKrav,
-                "backfill-saker-ider"
-            ) -> "2,3" //LoCAL_4LDSUJK,LoCAL_4LDRRYo
             else -> "1,100"
         }
     }

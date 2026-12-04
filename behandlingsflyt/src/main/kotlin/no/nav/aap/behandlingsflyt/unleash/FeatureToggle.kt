@@ -27,7 +27,6 @@ enum class BehandlingsflytFeature(
     ForvaltningsmeldingBrevbygger,
 
     // --- Krav ---
-    BackfillKrav,
     KravSteg, // Visning
     KravManuellVurdering,
     NyttKravPeriodiserteAvklaringsbehov,
