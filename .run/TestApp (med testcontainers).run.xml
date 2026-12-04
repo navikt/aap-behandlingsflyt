@@ -2,6 +2,8 @@
   <configuration default="false" name="TestApp (med testcontainers)" type="KtorApplicationConfigurationType" factoryName="Ktor">
     <envs>
       <env name="NAIS_CLUSTER_NAME" value="LOCAL" />
+      <env name="DOCKER_HOST" value="unix://$USER_HOME$/.colima/default/docker.sock" />
+      <env name="TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE" value="/var/run/docker.sock" />
     </envs>
     <option name="MAIN_CLASS_NAME" value="no.nav.aap.behandlingsflyt.TestAppKt" />
     <module name="behandlingsflyt.app.test" />
