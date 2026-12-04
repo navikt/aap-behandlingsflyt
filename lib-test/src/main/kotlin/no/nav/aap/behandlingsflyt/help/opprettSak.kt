@@ -139,12 +139,11 @@ fun opprettInMemorySakOgRevurdering(
         sak.id,
         VurderingsbehovOgÅrsak(vurderingsbehovMedPeriode, årsakTilOpprettelse)
     )
-
     if (medKrav) {
         InMemoryKravRepository.kopier(førstegangsbehandling.id, revurdering.id)
         InMemoryStønadsperiodeRepository.kopier(førstegangsbehandling.id, revurdering.id)
     }
-    
+
     check(førstegangsbehandling.id != revurdering.id)
     return Triple(sak, InMemoryBehandlingRepository.hent(førstegangsbehandling.id), revurdering)
 }

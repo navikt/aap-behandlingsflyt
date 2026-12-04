@@ -253,7 +253,6 @@ internal fun Application.server(
     TilgangGateway.initialiserPrometheus(prometheus)
 
     BackfillStansOpphør(fellesDataSource, gatewayProvider).kjør()
-    BackfillKrav(fellesDataSource, gatewayProvider).kjør()
 
     BackfillEtableringVurderinger(fellesDataSource, dryRun = false).kjør()
     BackfillRedusertDagsats(fellesDataSource, gatewayProvider).kjør()
