@@ -82,19 +82,17 @@ fun opprettInMemorySakOgBehandling(
     return sak to behandling
 }
 
-fun opprettInMemorySakOgKlage(
-    søknadsdato: LocalDate = LocalDate.now(),
-    ident: Ident = ident()
-): Pair<Sak, Behandling> {
-    val (sak, _) = opprettInMemorySakOgBehandling(søknadsdato = søknadsdato, ident = ident)
+fun opprettInMemorySakOgKlage(): Triple<Sak, Behandling, Behandling> {
+    val (sak, behandling) = opprettInMemorySakOgBehandling()
+
+    val vurderingsbehovMedPeriode = listOf(Vurderingsbehov.MOTATT_KLAGE).map { VurderingsbehovMedPeriode(it) }
+
     val klage = InMemoryBehandlingService.finnEllerOpprettOrdinærBehandling(
         sak.id,
-        VurderingsbehovOgÅrsak(
-            vurderingsbehov = listOf(VurderingsbehovMedPeriode(Vurderingsbehov.MOTATT_KLAGE)),
-            årsak = ÅrsakTilOpprettelse.KLAGE
-        )
+        VurderingsbehovOgÅrsak(vurderingsbehovMedPeriode, ÅrsakTilOpprettelse.KLAGE)
     )
-    return sak to klage
+
+    return Triple(sak, behandling, klage)
 }
 
 fun opprettInMemorySakOgRevurdering(

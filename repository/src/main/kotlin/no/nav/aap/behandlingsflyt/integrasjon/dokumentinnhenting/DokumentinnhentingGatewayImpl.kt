@@ -2,6 +2,7 @@ package no.nav.aap.behandlingsflyt.integrasjon.dokumentinnhenting
 
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.dokumentinnhenting.DokumentinnhentingGateway
 import no.nav.aap.behandlingsflyt.prometheus
+import no.nav.aap.dokumentinnhenting.kontrakt.AvbruttPåminnelse
 import no.nav.aap.dokumentinnhenting.kontrakt.BehandlingsflytToDokumentInnhentingBestillingDto
 import no.nav.aap.dokumentinnhenting.kontrakt.DialogmeldingForhåndsvisningDto
 import no.nav.aap.dokumentinnhenting.kontrakt.DialogmeldingStatusTilBehandslingsflytDto
@@ -26,6 +27,8 @@ import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.azurecc.AzureM
 import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.azurecc.AzureOBOTokenProvider
 import no.nav.aap.komponenter.json.DefaultJsonMapper
 import java.net.URI
+import java.time.LocalDateTime
+import java.util.UUID
 
 /**
  * Bestiller dokumenter fra dokumentinnhenting
@@ -126,6 +129,23 @@ class DokumentinnhentingGatewayImpl : DokumentinnhentingGateway {
         )
 
         return requireNotNull(oboClient.post(uri = URI.create("$dokumenterUri/api/dokumenter/dokumentliste"), request))
+    }
+
+    override fun hentAvbruttePåminnelserForSak(saksnummer: String): List<AvbruttPåminnelse> {
+        val request = GetRequest(
+            additionalHeaders = listOf(
+                Header("Nav-Consumer-Id", "aap-behandlingsflyt"),
+                Header("Accept", "application/json")
+            )
+        )
+
+        return requireNotNull(
+            client.get(
+                uri = URI.create("$dialogmeldingUri/$saksnummer/avbruttePaaminnelser"),
+                request = request,
+                mapper = { body, _ -> DefaultJsonMapper.fromJson(body) }
+            )
+        )
     }
 
     override fun hentLegeerklæringForespørslerForSak(requestParams: HentLegeerklæringForespørslerForSakParams): List<FellesDialogmeldingDto> {

@@ -52,7 +52,7 @@ class HentBehandlerDialogServiceTest : BaseApiTest() {
     )
 
     @Test
-    fun `hente ut dialogmeldinger og legeerklæring`() {
+    fun `hente ut dialogmeldinger, legeerklæring og avbrutte påminnelser`() {
         // arrange
         val sak = opprettInMemorySak()
         val behandling = opprettBehandling(
@@ -69,6 +69,14 @@ class HentBehandlerDialogServiceTest : BaseApiTest() {
         val navnSaksbehandler = "Saksbehandler hos NAV"
         val tekstFørsteMelding = "Hei, kan dere sende over legeerklæring for pasienten?"
         val token = getToken()
+        val avbruttPåminnelse = no.nav.aap.dokumentinnhenting.kontrakt.AvbruttPåminnelse(
+            avbruttAv = "Z123456",
+            avbruttTidspunkt = LocalDateTime.now(clock),
+            navnBehandler = "Saksbehandler hos NAV",
+            tidspunktOpprinneligForespørsel = LocalDateTime.now(clock),
+            bestillingId = UUID.randomUUID(),
+            behandlingsReferanse = UUID.randomUUID()
+        )
 
         InMemoryMottattDokumentRepository.lagre(
             lagLegeerklæring(journalpostIdMottattMelding, sak, behandling)
@@ -113,6 +121,9 @@ class HentBehandlerDialogServiceTest : BaseApiTest() {
             dokumentinnhentingGateway.hentDialogmeldingerForSak(HentDialogmeldingerForSakParams(saksnummer))
         } returns dialogmeldingerForSakResponse
         every {
+            dokumentinnhentingGateway.hentAvbruttePåminnelserForSak(saksnummer)
+        } returns listOf(avbruttPåminnelse)
+        every {
             dokumentinnhentingGateway.hentDokumentoversiktForJournalpostListe(
                 journalpostIDer =
                     listOf(
@@ -137,6 +148,16 @@ class HentBehandlerDialogServiceTest : BaseApiTest() {
         assertThat(result.meldinger[2].melding.bestillerNavIdent).isNull()
         assertThat(result.meldinger[2].dokumentIdListe.size).isEqualTo(1)
         assertThat(result.meldinger[2].dokumentIdListe[0].tittel).isEqualTo("Legeerklæring")
+        assertThat(result.avbruttePåminnelser).containsExactly(
+            AvbruttPåminnelseDto(
+                avbruttAv = avbruttPåminnelse.avbruttAv,
+                avbruttTidspunkt = avbruttPåminnelse.avbruttTidspunkt,
+                navnBehandler = avbruttPåminnelse.navnBehandler,
+                tidspunktOpprinneligForespørsel = avbruttPåminnelse.tidspunktOpprinneligForespørsel,
+                bestillingId = avbruttPåminnelse.bestillingId,
+                behandlingsReferanse = avbruttPåminnelse.behandlingsReferanse
+            )
+        )
     }
 
     @Test
@@ -173,6 +194,9 @@ class HentBehandlerDialogServiceTest : BaseApiTest() {
         )
         val token = getToken()
         every { dokumentinnhentingGateway.hentDialogmeldingerForSak(any()) } returns dialogmeldingerForSakResponse
+        every {
+            dokumentinnhentingGateway.hentAvbruttePåminnelserForSak(sak.saksnummer.toString())
+        } returns emptyList()
         every {
             dokumentinnhentingGateway.hentDokumentoversiktForJournalpostListe(
                 any(), token

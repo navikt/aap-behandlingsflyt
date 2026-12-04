@@ -33,7 +33,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status as Avklaringsb
 
 @Execution(ExecutionMode.SAME_THREAD)
 class FormkravStegTest {
-    private val klage = opprettInMemorySakOgKlage().second
+    private val klage = opprettInMemorySakOgKlage().third
     private val gatewayProvider = minimalGatewayProvider {
         register<AlleAvskruddUnleash>()
         register<FakeOppgavestyringGateway>()

@@ -54,6 +54,7 @@ enum class BehandlingsflytFeature(
     OvergangUfoereBrevbygger,
     BackfillRedusertDagsats,
     VedtaksperiodeBeslutter,
+    VilkaarsoppsummeringForeslaaVedtak,
 
     // -- Lovvalg
     HentInnLovvalgRegisterdataForNyesteAktuelleKrav,

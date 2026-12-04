@@ -1,5 +1,11 @@
 package no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap
 
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.ForutgåendeMedlemskapRepository
+import java.time.Instant
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
+import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.faktagrunnlag.Informasjonskrav
 import no.nav.aap.behandlingsflyt.help.finnEllerOpprettBehandling
 import no.nav.aap.behandlingsflyt.help.flytKontekstMedPerioder
@@ -49,15 +55,33 @@ class ForutgåendeMedlemskapInformasjonskravDbTest {
                 this.behandling = behandling
                 this.rettighetsperiode = sak.rettighetsperiode
             }
-            val input = ForutgåendeMedlemskapInformasjonskrav.MedlemsskapInput(sak)
+            val grunnlagRepository = repositoryProvider.provide<ForutgåendeMedlemskapRepository>()
+            fun input() = ForutgåendeMedlemskapInformasjonskrav.MedlemsskapInput(
+                sak,
+                listOf(
+                    StønadsperiodeVurdering(
+                        referanse = Kravreferanse.ny(),
+                        opprettet = Instant.now(),
+                        vurdertIBehandling = behandling.id,
+                        vurdertAv = SYSTEMBRUKER,
+                        begrunnelse = "Test",
+                        harHattOrdinærSiste52Uker = false,
+                        harGjenværendeKvote = false,
+                        relevantKravType = RelevantKravType.NY_STØNADSPERIODE,
+                        startDato = sak.rettighetsperiode.fom,
+                    )
+                ),
+                datoerSomInntektSkalHentesIForholdTil = setOf(sak.rettighetsperiode.fom),
+                eksisterendeData = grunnlagRepository.hentHvisEksisterer(behandling.id)
+            )
 
-            val førsteGang = informasjonskrav.oppdater(input, forutgåendeRegisterdata(), kontekst)
+            val førsteGang = informasjonskrav.oppdater(input(), forutgåendeRegisterdata(), kontekst)
             val antallEtterFørste = antallGrunnlagsrader(connection, behandling.id)
 
-            val andreGang = informasjonskrav.oppdater(input, forutgåendeRegisterdata(), kontekst)
+            val andreGang = informasjonskrav.oppdater(input(), forutgåendeRegisterdata(), kontekst)
             val antallEtterAndre = antallGrunnlagsrader(connection, behandling.id)
 
-            val tredjeGang = informasjonskrav.oppdater(input, forutgåendeRegisterdata(beløp = 20_000.0), kontekst)
+            val tredjeGang = informasjonskrav.oppdater(input(), forutgåendeRegisterdata(beløp = 20_000.0), kontekst)
             val antallEtterTredje = antallGrunnlagsrader(connection, behandling.id)
 
             assertThat(førsteGang).isEqualTo(Informasjonskrav.Endret.ENDRET)
