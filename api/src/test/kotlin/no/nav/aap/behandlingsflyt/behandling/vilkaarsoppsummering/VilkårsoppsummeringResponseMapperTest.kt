@@ -43,18 +43,19 @@ class VilkårsoppsummeringResponseMapperTest {
 
     @Test
     fun `slår opp samme ansvarlig en gang og bevarer dato for hver vurdering`() {
-        val kort = kort("Z123456")
-        val periode = kort.perioder.single()
-        val medHistorikk = kort.copy(perioder = listOf(periode.copy(
+        val behov = avklaringsbehovVurderinger("Z123456")
+        val periode = behov.vurderinger.single()
+        val medHistorikk = behov.copy(vurderinger = listOf(periode.copy(
             tidligereVurderinger = listOf(
-                TidligereVurdering(
+                TidligerePeriodevurdering(
                     null, null, null, TekstInnhold("Tidligere"),
                     VurdertAvIdent(Bruker("Z123456"), 1 januar 2026)
                 )
             )
         )))
 
-        val resultat = listOf(medHistorikk).tilResponse(ansattGateway, enhetGateway).kort.single().perioder.single()
+        val resultat = listOf(medHistorikk).tilResponse(ansattGateway, enhetGateway)
+            .avklaringsbehov.single().vurderinger.single()
         assertThat(ansattoppslag).isEqualTo(1)
         assertThat(enhetsoppslag).isEqualTo(1)
         assertThat(resultat.vurdertAv?.dato).isEqualTo(2 januar 2026)
@@ -66,12 +67,12 @@ class VilkårsoppsummeringResponseMapperTest {
 
     @Test
     fun `kvalitetssikrer og beslutter deler oppslag med vurdert av`() {
-        val kort = kort("Z123456").copy(
+        val behov = avklaringsbehovVurderinger("Z123456").copy(
             kvalitetssikretAv = VurdertAvIdent(Bruker("Z123456"), 3 januar 2026),
             besluttetAv = VurdertAvIdent(Bruker("Z999999"), 4 januar 2026, erRetur = true)
         )
 
-        val resultat = listOf(kort).tilResponse(ansattGateway, enhetGateway).kort.single()
+        val resultat = listOf(behov).tilResponse(ansattGateway, enhetGateway).avklaringsbehov.single()
 
         assertThat(ansattoppslag).isEqualTo(2)
         assertThat(resultat.kvalitetssikretAv?.dato).isEqualTo(3 januar 2026)
@@ -81,9 +82,10 @@ class VilkårsoppsummeringResponseMapperTest {
 
     @Test
     fun `systemkilder bruker ikke ansattoppslag`() {
-        val resultat = listOf(kort("Kelvin"), kort("ArenaMigrering")).tilResponse(ansattGateway, enhetGateway)
+        val resultat = listOf(avklaringsbehovVurderinger("Kelvin"), avklaringsbehovVurderinger("ArenaMigrering"))
+            .tilResponse(ansattGateway, enhetGateway)
 
-        assertThat(resultat.kort.map { it.perioder.single().vurdertAv?.kilde })
+        assertThat(resultat.avklaringsbehov.map { it.vurderinger.single().vurdertAv?.kilde })
             .containsExactly(VurderingKilde.AUTOMATISK, VurderingKilde.MIGRERT_FRA_ARENA)
         assertThat(ansattoppslag).isZero()
         assertThat(enhetsoppslag).isZero()
@@ -92,8 +94,8 @@ class VilkårsoppsummeringResponseMapperTest {
     @Test
     fun `oppslagsfeil gir ident og dato uten navn og enhet`() {
         oppslagFeiler = true
-        val resultat = listOf(kort("Z123456")).tilResponse(ansattGateway, enhetGateway)
-            .kort.single().perioder.single().vurdertAv
+        val resultat = listOf(avklaringsbehovVurderinger("Z123456")).tilResponse(ansattGateway, enhetGateway)
+            .avklaringsbehov.single().vurderinger.single().vurdertAv
 
         assertThat(resultat?.ident).isEqualTo("Z123456")
         assertThat(resultat?.dato).isEqualTo(2 januar 2026)
@@ -103,11 +105,11 @@ class VilkårsoppsummeringResponseMapperTest {
 
     @Test
     fun `manglende ansvarlig gir null uten oppslag`() {
-        val kort = kort("Z123456")
-        val resultat = listOf(kort.copy(perioder = listOf(kort.perioder.single().copy(vurdertAv = null))))
+        val behov = avklaringsbehovVurderinger("Z123456")
+        val resultat = listOf(behov.copy(vurderinger = listOf(behov.vurderinger.single().copy(vurdertAv = null))))
             .tilResponse(ansattGateway, enhetGateway)
 
-        assertThat(resultat.kort.single().perioder.single().vurdertAv).isNull()
+        assertThat(resultat.avklaringsbehov.single().vurderinger.single().vurdertAv).isNull()
         assertThat(ansattoppslag).isZero()
         assertThat(enhetsoppslag).isZero()
     }
@@ -115,49 +117,49 @@ class VilkårsoppsummeringResponseMapperTest {
     @Test
     fun `beholder ansattnavnet når enhetsoppslaget feiler`() {
         enhetsoppslagFeiler = true
-        val ansvarlig = listOf(kort("Z123456")).tilResponse(ansattGateway, enhetGateway)
-            .kort.single().perioder.single().vurdertAv
+        val ansvarlig = listOf(avklaringsbehovVurderinger("Z123456")).tilResponse(ansattGateway, enhetGateway)
+            .avklaringsbehov.single().vurderinger.single().vurdertAv
 
         assertThat(ansvarlig?.ansattnavn).isEqualTo("Test Saksbehandler")
         assertThat(ansvarlig?.enhetsnavn).isNull()
     }
 
     @Test
-    fun `serialiserer innhold med type per kort`() {
-        val kort = kort("Z123456")
+    fun `serialiserer innhold med type per avklaringsbehov`() {
+        val behov = avklaringsbehovVurderinger("Z123456")
         val bistand = BistandInnhold("Bistand", true, false, null, null, null)
         val sykepenger = SykepengeerstatningInnhold("Sykepenger", false, SykepengerGrunn.SAMME_SYKDOM_INNEN_ETT_AAR)
         val resultat = listOf(
-            kort,
-            kort.copy(perioder = listOf(kort.perioder.single().copy(innhold = bistand))),
-            kort.copy(perioder = listOf(kort.perioder.single().copy(innhold = sykepenger)))
+            behov,
+            behov.copy(vurderinger = listOf(behov.vurderinger.single().copy(innhold = bistand))),
+            behov.copy(vurderinger = listOf(behov.vurderinger.single().copy(innhold = sykepenger)))
         ).tilResponse(ansattGateway, enhetGateway)
         val lest = DefaultJsonMapper.fromJson<JsonNode>(DefaultJsonMapper.toJson(resultat))
 
-        assertThat(lest.at("/kort/0/perioder/0/innhold/type").asText()).isEqualTo("TekstInnhold")
-        assertThat(lest.at("/kort/1/perioder/0/innhold/type").asText()).isEqualTo("BistandInnhold")
-        assertThat(lest.at("/kort/1/perioder/0/innhold/erBehovForAktivBehandling").asBoolean()).isTrue()
-        assertThat(lest.at("/kort/2/perioder/0/innhold/type").asText()).isEqualTo("SykepengeerstatningInnhold")
-        assertThat(lest.at("/kort/2/perioder/0/innhold/grunn").asText()).isEqualTo("SAMME_SYKDOM_INNEN_ETT_AAR")
+        assertThat(lest.at("/avklaringsbehov/0/vurderinger/0/innhold/type").asText()).isEqualTo("TekstInnhold")
+        assertThat(lest.at("/avklaringsbehov/1/vurderinger/0/innhold/type").asText()).isEqualTo("BistandInnhold")
+        assertThat(lest.at("/avklaringsbehov/1/vurderinger/0/innhold/erBehovForAktivBehandling").asBoolean()).isTrue()
+        assertThat(lest.at("/avklaringsbehov/2/vurderinger/0/innhold/type").asText()).isEqualTo("SykepengeerstatningInnhold")
+        assertThat(lest.at("/avklaringsbehov/2/vurderinger/0/innhold/grunn").asText()).isEqualTo("SAMME_SYKDOM_INNEN_ETT_AAR")
     }
 
     @Test
     fun `serialiserer kode og datoer uten tittel og uten å eksponere innhold i toString`() {
-        val resultat = listOf(kort("Z123456")).tilResponse(ansattGateway, enhetGateway)
+        val resultat = listOf(avklaringsbehovVurderinger("Z123456")).tilResponse(ansattGateway, enhetGateway)
         val json = DefaultJsonMapper.toJson(resultat)
         val lest = DefaultJsonMapper.fromJson<JsonNode>(json)
 
-        assertThat(lest.at("/kort/0/avklaringsbehovKode").asText()).isEqualTo("5003")
-        assertThat(lest.at("/kort/0/perioder/0/vurdertAv/dato").asText()).isEqualTo("2026-01-02")
+        assertThat(lest.at("/avklaringsbehov/0/avklaringsbehovKode").asText()).isEqualTo("5003")
+        assertThat(lest.at("/avklaringsbehov/0/vurderinger/0/vurdertAv/dato").asText()).isEqualTo("2026-01-02")
         assertThat(json).doesNotContain("\"tittel\"")
         assertThat(resultat.toString()).doesNotContain("Test Saksbehandler", "Z123456", "Begrunnelse")
-        assertThat(resultat.kort.single().perioder.single().toString()).doesNotContain("Begrunnelse")
+        assertThat(resultat.avklaringsbehov.single().vurderinger.single().toString()).doesNotContain("Begrunnelse")
     }
 
-    private fun kort(ident: String) = Vurderingskort(
+    private fun avklaringsbehovVurderinger(ident: String) = AvklaringsbehovVurderinger(
         Definisjon.AVKLAR_SYKDOM.kode,
         listOf(
-            Vurderingsperiode(
+            Periodevurdering(
                 null, null, null, TekstInnhold("Begrunnelse"), true,
                 VurdertAvIdent(Bruker(ident), 2 januar 2026), emptyList()
             )

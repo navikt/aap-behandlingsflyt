@@ -255,7 +255,7 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                     val ytelser = grunnlag.vurderinger.filter { it.ytelseType.type == AvklaringsType.MANUELL }
                         .flatMap { ytelse -> ytelse.vurderingPerioder.map { ytelse.ytelseType to it } }
                         .sortedBy { (_, periode) -> periode.periode.fom }
-                    // Alle ytelsene vises sammen i ett kort uten periode og status, som i vurderingssteget.
+                    // Alle ytelsene vises sammen i én vurdering uten periode og status, som i vurderingssteget.
                     listOf(
                         Oppsummeringsvurdering(
                             null,
@@ -275,7 +275,7 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
 
             Definisjon.AVKLAR_SAMORDNING_UFØRE ->
                 repositories.provide<SamordningUføreRepository>().hentHvisEksisterer(id)?.vurdering?.let { v ->
-                    // Alle periodene vises sammen i ett kort uten periode og status, som i vurderingssteget.
+                    // Alle periodene vises sammen i én vurdering uten periode og status, som i vurderingssteget.
                     listOf(
                         Oppsummeringsvurdering(
                             null, null, v.begrunnelse, v.vurdertAv, v.vurdertTidspunkt?.tilInstant(),
@@ -313,7 +313,7 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                 repositories.provide<SamordningAndreStatligeYtelserRepository>().hentHvisEksisterer(id)
                     ?.vurdering?.let { v ->
                         val perioder = v.vurderingPerioder.sortedBy { it.periode.fom }
-                        // Alle ytelsene vises sammen i ett kort uten periode, som i vurderingssteget.
+                        // Alle ytelsene vises sammen i én vurdering uten periode, som i vurderingssteget.
                         listOf(
                             Oppsummeringsvurdering(
                                 null,
@@ -346,7 +346,7 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
 
             Definisjon.AVKLAR_SAMORDNING_SYKESTIPEND ->
                 repositories.provide<SykestipendRepository>().hentHvisEksisterer(id)?.vurdering?.let { v ->
-                    // Alle periodene vises sammen i ett kort uten periode og status, som i vurderingssteget.
+                    // Alle periodene vises sammen i én vurdering uten periode og status, som i vurderingssteget.
                     listOf(
                         Oppsummeringsvurdering(
                             null, null, v.begrunnelse, v.vurdertAv, v.opprettet, v.vurdertIBehandling,
