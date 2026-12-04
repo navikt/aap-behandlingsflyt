@@ -226,7 +226,7 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
 
     override fun hentSakerMedSisteUnderveisperiodeFørDato(sisteUnderveisDato: LocalDate): Set<SakId> {
         val query = """
-            WITH siste_underveisperiode AS (SELECT ug.behandling_id, max(upper(periode)) AS siste_dato
+            WITH siste_underveisperiode AS (SELECT ug.behandling_id, max(upper(periode)) - 1 AS siste_dato
                 FROM underveis_grunnlag ug
                     JOIN underveis_periode on ug.perioder_id = underveis_periode.perioder_id
                     JOIN underveis_perioder on underveis_periode.perioder_id = underveis_perioder.id
@@ -237,7 +237,7 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
             SELECT s.id as sakId FROM siste_underveisperiode sup
                 JOIN behandling b ON sup.behandling_id = b.id
                 JOIN sak s ON b.sak_id = s.id
-            WHERE sup.siste_dato < ? AND upper(s.rettighetsperiode) >= ?;
+            WHERE sup.siste_dato <= ? AND upper(s.rettighetsperiode) >= ?;
         """.trimIndent()
 
         return connection.queryList(query) {

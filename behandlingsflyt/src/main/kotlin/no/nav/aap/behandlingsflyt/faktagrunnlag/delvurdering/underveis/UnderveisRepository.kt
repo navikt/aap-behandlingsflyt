@@ -17,6 +17,10 @@ interface UnderveisRepository : Repository {
         underveisperioder: List<Underveisperiode>,
         input: Faktagrunnlag
     )
+    /**
+     * Returnerer saker der siste dag med underveisperiode i gjeldende vedtatte behandling er på eller før
+     * [sisteUnderveisDato]. Bare saker der rettighetsperioden ikke har noen sluttdato, er med.
+     */
     fun hentSakerMedSisteUnderveisperiodeFørDato(sisteUnderveisDato: LocalDate): Set<SakId>
     fun hentSakerForGRegulering(datoForGJustering: LocalDate, nyttGrunnbeløp: Beløp): Set<SakId>
 
