@@ -44,9 +44,33 @@ class HelligdagsunntakMeldekortTest {
     }
 
     @Test
+    fun `prodmiljø har fritaksunntak for 2026-12-16`() {
+        val prodUnntak = helligdagsunntakFritaksUtbetalingDato(erProd = true)
+        assertThat(prodUnntak).containsEntry(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 14))
+    }
+
+    @Test
+    fun `prodmiljø har fritaksunntak for 2026-12-23`() {
+        val prodUnntak = helligdagsunntakFritaksUtbetalingDato(erProd = true)
+        assertThat(prodUnntak).containsEntry(LocalDate.of(2026, 12, 23), LocalDate.of(2026, 12, 16))
+    }
+
+    @Test
+    fun `prodmiljø har fritaksunntak for 2026-12-30`() {
+        val prodUnntak = helligdagsunntakFritaksUtbetalingDato(erProd = true)
+        assertThat(prodUnntak).containsEntry(LocalDate.of(2026, 12, 30), LocalDate.of(2026, 12, 28))
+    }
+
+    @Test
     fun `prodmiljø har meldedagsunntak for 2025-12-22`() {
         val prodUnntak = helligdagsunntakFastsattMeldedag(erProd = true)
         assertThat(prodUnntak).containsEntry(LocalDate.of(2025, 12, 22), LocalDate.of(2025, 12, 17))
+    }
+
+    @Test
+    fun `prodmiljø har meldedagsunntak for 2026-12-21`() {
+        val prodUnntak = helligdagsunntakFastsattMeldedag(erProd = true)
+        assertThat(prodUnntak).containsEntry(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 16))
     }
 
     @Test
@@ -59,6 +83,10 @@ class HelligdagsunntakMeldekortTest {
             LocalDate.of(2025, 12, 31) to LocalDate.of(2025, 12, 29),
             LocalDate.of(2026, 4, 1) to LocalDate.of(2026, 3, 30),
             LocalDate.of(2026, 5, 13) to LocalDate.of(2026, 5, 12),
+
+            LocalDate.of(2026, 12, 16) to LocalDate.of(2026, 12, 14),
+            LocalDate.of(2026, 12, 23) to LocalDate.of(2026, 12, 16),
+            LocalDate.of(2026, 12, 30) to LocalDate.of(2026, 12, 28),
         )
 
         assertThat(prodUnntak).isEqualTo(forventetUtvalg)
@@ -92,6 +120,7 @@ class HelligdagsunntakMeldekortTest {
 
         val forventetUtvalg = mapOf(
             LocalDate.of(2025, 12, 22) to LocalDate.of(2025, 12, 17),
+            LocalDate.of(2026, 12, 21) to LocalDate.of(2026, 12, 16),
         )
 
         assertThat(prodUnntak).isEqualTo(forventetUtvalg)
