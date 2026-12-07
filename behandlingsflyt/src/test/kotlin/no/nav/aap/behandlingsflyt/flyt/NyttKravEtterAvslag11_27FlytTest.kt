@@ -71,20 +71,40 @@ class NyttKravEtterAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(NyttKravEtt
             .containsExactly(Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP)
         assertThat(hentKravgrunnlag(nyBehandling.id).gjeldendeSøknadKrav()).hasSize(2)
 
-        // Løserne krever vurderinger som dekker hele Sak.rettighetsperiode, som starter ved første krav.
-        // Hvert avklaringsbehov løses bare hvis det er åpent, siden vi ikke vet hvilke steg som gjenåpnes.
+        // Ved nytt krav etter avslag skal alt som åpnes i en vanlig førstegangsbehandling gjenåpnes. Hvert steg
+        // verifiseres derfor som åpent før det løses. Alle løses med det nye kravets startdato, uten å røre
+        // vurderingene i perioden til det første kravet.
+        //
+        // Linjer som er kommentert ut under er asserter eller krav som ikke holder i dag. Fjern kommentaren for å
+        // jobbe med å fikse det, og slett omveien rett under.
         val vedtatt = nyBehandling
-            .løsHvisÅpent(Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP) { løsLovvalgHeleRettighetsperioden() }
-            .løsHvisÅpent(Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP) { løsForutgåendeMedlemskap(nySøknadMottatt) }
-            .løsHvisÅpent(Definisjon.AVKLAR_SYKDOM) { løsSykdom(nySøknadMottatt) }
-            .løsHvisÅpent(Definisjon.AVKLAR_BISTANDSBEHOV) { løsBistand(nySøknadMottatt) }
-            .løsHvisÅpent(Definisjon.REFUSJON_KRAV) { løsRefusjonskrav() }
-            .løsHvisÅpent(Definisjon.SKRIV_SYKDOMSVURDERING_BREV) { løsSykdomsvurderingBrev() }
-            .løsHvisÅpent(Definisjon.BEKREFT_VURDERINGER_OPPFØLGING) { bekreftVurderinger() }
-            .løsHvisÅpent(Definisjon.KVALITETSSIKRING) { kvalitetssikre() }
-            .løsHvisÅpent(Definisjon.FASTSETT_BEREGNINGSTIDSPUNKT) { løsBeregningstidspunkt(nySøknadMottatt) }
-            .løsHvisÅpent(Definisjon.AVKLAR_OPPHOLDSKRAV) { løsOppholdskrav(nySøknadMottatt) }
-            .løsHvisÅpent(Definisjon.SAMORDNING_ANDRE_STATLIGE_YTELSER) { løsAndreStatligeYtelser() }
+            .forventÅpent(Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP)
+            // TODO: skal løses fra nytt krav, men løseren krever vurdering fra Sak.rettighetsperiode.fom (se KDoc til
+            //  løsLovvalgHeleRettighetsperioden). Bytt ut linjen under med denne når lovvalg er per krav:
+            // .løsLovvalg(nySøknadMottatt)
+            .løsLovvalgHeleRettighetsperioden()
+            .forventÅpent(Definisjon.AVKLAR_SYKDOM)
+            .løsSykdom(nySøknadMottatt)
+            .forventÅpent(Definisjon.AVKLAR_BISTANDSBEHOV)
+            .løsBistand(nySøknadMottatt)
+            .forventÅpent(Definisjon.REFUSJON_KRAV)
+            .løsRefusjonskrav()
+            .forventÅpent(Definisjon.SKRIV_SYKDOMSVURDERING_BREV)
+            .løsSykdomsvurderingBrev()
+            .forventÅpent(Definisjon.BEKREFT_VURDERINGER_OPPFØLGING)
+            .bekreftVurderinger()
+            .forventÅpent(Definisjon.KVALITETSSIKRING)
+            .kvalitetssikre()
+            .forventÅpent(Definisjon.FASTSETT_BEREGNINGSTIDSPUNKT)
+            .løsBeregningstidspunkt(nySøknadMottatt)
+            // Åpnes ikke av nytt krav, og heller ikke i en vanlig førstegangsbehandling med standardsøknaden
+            // (forutgående medlemskap avgjøres automatisk). Fjern kommentaren hvis steget skal åpnes:
+            // .forventÅpent(Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP)
+            // .løsForutgåendeMedlemskap(nySøknadMottatt)
+            .forventÅpent(Definisjon.AVKLAR_OPPHOLDSKRAV)
+            .løsOppholdskrav(nySøknadMottatt)
+            .forventÅpent(Definisjon.SAMORDNING_ANDRE_STATLIGE_YTELSER)
+            .løsAndreStatligeYtelser()
             .medKontekst {
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .describedAs("Når forutgående behov er løst, skal bare foreslå vedtak gjenstå")
@@ -97,25 +117,6 @@ class NyttKravEtterAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(NyttKravEtt
         vedtatt.medKontekst {
             assertThat(this.behandling.status()).isEqualTo(Status.AVSLUTTET)
         }
-        // FUNN 2: uten nytt krav åpner den nye behandlingen ingen av disse (kontroll med toggle av). De åpnes av det
-        // nye kravet fordi periodene i kravtidslinjen ikke er vurdert. Alle løses med det nye kravets startdato, uten å
-        // røre vurderingene i perioden til det første kravet. Rekkefølgen og settet er bevisst fastlåst her, så nye
-        // eller manglende behov blir synlige.
-        assertThat(løsteBehov)
-            .describedAs("FUNN 2: behov som åpnes av det nye kravet")
-            .containsExactly(
-                Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP,
-                Definisjon.AVKLAR_SYKDOM,
-                Definisjon.AVKLAR_BISTANDSBEHOV,
-                Definisjon.REFUSJON_KRAV,
-                Definisjon.SKRIV_SYKDOMSVURDERING_BREV,
-                Definisjon.BEKREFT_VURDERINGER_OPPFØLGING,
-                Definisjon.KVALITETSSIKRING,
-                Definisjon.FASTSETT_BEREGNINGSTIDSPUNKT,
-                Definisjon.AVKLAR_OPPHOLDSKRAV,
-                Definisjon.SAMORDNING_ANDRE_STATLIGE_YTELSER,
-            )
-
         val vilkårsresultat = hentVilkårsresultat(vedtatt.id)
 
         val avslagPå1127 = vilkårsresultat.optionalVilkår(Vilkårtype.SAMORDNING)
@@ -195,12 +196,11 @@ class NyttKravEtterAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(NyttKravEtt
      */
     private fun Behandling.løsLovvalgHeleRettighetsperioden(): Behandling = løsLovvalg(førsteSøknadMottatt)
 
-    private val løsteBehov = mutableListOf<Definisjon>()
-
-    private fun Behandling.løsHvisÅpent(definisjon: Definisjon, løs: Behandling.() -> Behandling): Behandling {
-        val erÅpent = hentAvklaringsbehovSomMåLøses(this).any { it.definisjon == definisjon }
-        if (erÅpent) løsteBehov += definisjon
-        return if (erÅpent) løs() else this
+    private fun Behandling.forventÅpent(definisjon: Definisjon): Behandling {
+        assertThat(hentAvklaringsbehovSomMåLøses(this).map { it.definisjon })
+            .describedAs("$definisjon skal være åpent")
+            .contains(definisjon)
+        return this
     }
 
     private fun hentKravgrunnlag(behandlingId: BehandlingId): KravGrunnlag =
