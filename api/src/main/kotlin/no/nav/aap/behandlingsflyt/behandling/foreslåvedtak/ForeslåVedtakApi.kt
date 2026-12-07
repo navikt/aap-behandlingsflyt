@@ -61,7 +61,7 @@ fun NormalOpenAPIRoute.foreslaaVedtakApi(
                     val stansOpphørGrunnlag =
                         repositoryProvider.provide<StansOpphørRepository>().hentHvisEksisterer(behandling.id)
                     val stansOgOpphør = stansOpphørGrunnlag?.gjeldendeStansOgOpphør()
-                        ?.associate({ it.fom to listOf(it) })
+                        ?.associate { it.fom to listOf(it) }
                         .orEmpty()
                     val referanseOppslag = behandlingRepository
                         .hentAlleFor(behandling.sakId, TypeBehandling.ytelseBehandlingstyper())
