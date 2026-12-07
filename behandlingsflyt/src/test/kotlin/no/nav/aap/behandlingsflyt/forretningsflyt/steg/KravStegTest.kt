@@ -62,7 +62,6 @@ import no.nav.aap.verdityper.dokument.JournalpostId
 import no.nav.aap.verdityper.dokument.Kanal
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -97,7 +96,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
-            avslagSomGirNyttKrav = IngenAvslag,
+            avslagSomGirNyttKrav = ingenAvslag,
         )
 
         every { sakService.overstyrRettighetsperioden(any(), any(), any()) } just Runs
@@ -113,7 +112,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
-            avslagSomGirNyttKrav = IngenAvslag,
+            avslagSomGirNyttKrav = ingenAvslag,
         )
         val sak = opprettInMemorySak()
         every { sakService.hent(sak.id) } returns sak
@@ -135,7 +134,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
-            avslagSomGirNyttKrav = IngenAvslag,
+            avslagSomGirNyttKrav = ingenAvslag,
         )
         val sak = opprettInMemorySak()
         every { sakService.hent(sak.id) } returns sak
@@ -338,7 +337,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
-            avslagSomGirNyttKrav = IngenAvslag,
+            avslagSomGirNyttKrav = ingenAvslag,
         )
 
         val resultat = stegUtenManuellVurdering.utfør(flytKontekstMedPerioder {
@@ -414,7 +413,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
-            avslagSomGirNyttKrav = IngenAvslag,
+            avslagSomGirNyttKrav = ingenAvslag,
         )
 
         steg.utfør(flytKontekstMedPerioder {
@@ -468,7 +467,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
-            avslagSomGirNyttKrav = IngenAvslag,
+            avslagSomGirNyttKrav = ingenAvslag,
         )
         val kontekst = flytKontekstMedPerioder {
             this.behandling = revurdering
@@ -520,7 +519,7 @@ class KravStegTest {
         avklaringsbehovService = avklaringsbehovService,
         sakRepository = InMemorySakRepository,
         sakService = sakService,
-        avslagSomGirNyttKrav = IngenAvslag,
+        avslagSomGirNyttKrav = ingenAvslag,
         arenaMigreringService = arenaOppslagGateway?.let {
             ArenaMigreringService(
                 arenaMigreringRepository = mockk {
@@ -1043,7 +1042,7 @@ class KravStegTest {
         muligRettFra = overstyrMuligRettFra?.dato ?: mottattDato,
     )
     
-    private val IngenAvslag = AvslagSomGirNyttKrav { emptySet() }
+    private val ingenAvslag = AvslagSomGirNyttKrav { emptySet() }
 
     private object AlleAvskruddUnleash : FakeUnleashBaseWithDefaultDisabled(emptyList())
 
