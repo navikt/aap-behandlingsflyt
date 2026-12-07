@@ -291,14 +291,23 @@ where not exists (
         }
     }
 
+    /**
+     * Henter saker hvor barnetillegg er relevant fra og med gitt dato
+     *
+     * Barnetillegg og rett til AAP må gjelde samtidig og overlappet må vare til påDato eller senere
+     */
     override fun finnSakerMedBarnetillegg(påDato: LocalDate): List<SakId> {
-        // gjeldende_vedtatte_behandliger er definert view i db/flyway
-        // Barnetillegg og rett til AAP må gjelde samtidig, og overlappet må vare til påDato eller senere.
-        // `x * y` er snittet av to daterange, og upper() er eksklusiv sluttdato, så
-        // `upper(tp.periode * rp.periode) > påDato` betyr at begge gjelder samtidig på påDato eller senere.
+        /* `x * y` er snittet av to daterange.
+           Postgres lagrer daterange som [fom, tom + 1): nedre grense er inklusiv, men upper() er EKSKLUSIV,
+           altså første dag etter siste gyldige dag. En periode som slutter 31.12.2026 har upper() = 1.1.2027.
+           Derfor er `upper(...) > påDato` (strengt større enn, ikke >=) riktig:
+           siste gyldige dag >= påDato  <=>  upper() - 1 >= påDato  <=>  upper() > påDato
+           Med >= ville en periode som slutter dagen før påDato blitt med feilaktig.
+           Betyr at begge gjelder samtidig på påDato eller senere. */
         val sql = """
             select distinct gvb.sak_id as id
             from tilkjent_ytelse ty
+                -- gjeldende_vedtatte_behandliger er database-view definert i flyway
                 join gjeldende_vedtatte_behandlinger gvb on ty.behandling_id = gvb.behandling_id
                 join tilkjent_periode tp on ty.id = tp.tilkjent_ytelse_id
                 join rettighetstype_grunnlag rg on rg.behandling_id = gvb.behandling_id and rg.aktiv = true

@@ -89,6 +89,16 @@ class SakRepositoryImplBarnetilleggTest {
     }
 
     @Test
+    fun `tar med sak der barnetillegg og rett bare overlapper på selve datoen for ny barnetilleggsats`() {
+        val sakId = opprettSak(
+            barnetilleggPeriode = Periode(1 januar 2026, 1 januar 2027),
+            rettPeriode = Periode(1 januar 2026, 1 januar 2027),
+        )
+
+        assertThat(finnSaker()).contains(sakId)
+    }
+
+    @Test
     fun `tar ikke med sak der barnetillegg og rett ikke gjelder samtidig`() {
         val sakId = opprettSak(
             barnetilleggPeriode = Periode(1 januar 2026, 31 desember 2026),
