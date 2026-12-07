@@ -74,8 +74,7 @@ fun NormalOpenAPIRoute.medlemskapTilhørighetsvurderingApi(
                     val behandling =
                         repositoryProvider.provide<BehandlingRepository>().hent(BehandlingReferanse(req.referanse))
                     val lagretDelvurdering = repositoryProvider.provide<ForutgåendeDelvurderingRepository>()
-                        .hentAlle(behandling.id)
-                        .minByOrNull { it.relevantDato }
+                        .hentHvisEksisterer(behandling.id)
                     lagretDelvurdering?.vurdering()
                         ?: utledFallbackForutgåendeVurdering(repositoryProvider, behandling)
                 }
