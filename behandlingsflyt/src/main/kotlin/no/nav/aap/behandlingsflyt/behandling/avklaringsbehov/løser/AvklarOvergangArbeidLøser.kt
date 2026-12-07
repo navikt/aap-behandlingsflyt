@@ -4,9 +4,10 @@ import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKont
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.AvklarOvergangArbeidLøsning
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderingerImpl
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårsresultatRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.uføre.UføreRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.uføre.tilTidslinje
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.OvergangUføreRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.periodisering.FlytKontekstMedPeriodeService
@@ -32,7 +33,7 @@ class AvklarOvergangArbeidLøser(
     private val sykdomRepository: SykdomRepository,
     private val bistandRepository: BistandRepository,
     private val uføreRepository: UføreRepository,
-    private val overgangUføreRepository: OvergangUføreRepository,
+    private val vilkårsresultatRepository: VilkårsresultatRepository,
     private val flytKontekstMedPeriodeService: FlytKontekstMedPeriodeService
 ) : AvklaringsbehovsLøser<AvklarOvergangArbeidLøsning> {
 
@@ -43,7 +44,7 @@ class AvklarOvergangArbeidLøser(
         sykdomRepository = repositoryProvider.provide(),
         bistandRepository = repositoryProvider.provide(),
         uføreRepository = repositoryProvider.provide(),
-        overgangUføreRepository = repositoryProvider.provide(),
+        vilkårsresultatRepository = repositoryProvider.provide(),
         flytKontekstMedPeriodeService = FlytKontekstMedPeriodeService(repositoryProvider, gatewayProvider),
     )
 
@@ -98,16 +99,14 @@ class AvklarOvergangArbeidLøser(
         val uføreTidslinje =
             uføreRepository.hentHvisEksisterer(kontekst.behandlingId)?.vedtak?.tilTidslinje().orEmpty()
 
-        val overgangUføreTidslinje =
-            overgangUføreRepository.hentHvisEksisterer(kontekst.behandlingId)?.somOvergangUforevurderingstidslinje()
-                .orEmpty()
-
+        val overgangUføreVilkårTidslinje = vilkårsresultatRepository.hent(kontekst.behandlingId)
+            .tidslinjeFor(Vilkårtype.OVERGANGUFØREVILKÅRET)
 
         val relevantePerioder = nårVurderingErKonsistent(
             vurderingerTidslinje,
             sykdomsvurderinger,
             bistandsvurderinger,
-            overgangUføreTidslinje,
+            overgangUføreVilkårTidslinje,
             uføreTidslinje,
             utfall,
             flytKontekstMedPerioder.rettighetsperiode

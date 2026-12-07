@@ -2,7 +2,8 @@ package no.nav.aap.overgangarbeid
 
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.RettighetsType
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.OvergangUføreVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårsvurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
 import no.nav.aap.bistandsbehov.Bistandsvurdering
 import no.nav.aap.komponenter.tidslinje.Tidslinje
@@ -51,7 +52,7 @@ object OvergangArbeidValidering {
         overgangArbeidTidslinje: Tidslinje<OvergangArbeidVurdering>,
         sykdomstidslinje: Tidslinje<Sykdomsvurdering>,
         bistandtidslinje: Tidslinje<Bistandsvurdering>,
-        overgangUføretidslinje: Tidslinje<OvergangUføreVurdering>,
+        overgangUføreVilkårTidslinje: Tidslinje<Vilkårsvurdering>,
         uføregradTidslinje: Tidslinje<Prosent>,
         behandlingsutfall: Tidslinje<TidligereVurderinger.Behandlingsutfall>,
         rettighetsperiode: Periode
@@ -59,16 +60,19 @@ object OvergangArbeidValidering {
         val forutgåendeSykdomsstegTillaterOvergangArbeid = Tidslinje.map4(
             sykdomstidslinje,
             bistandtidslinje,
-            overgangUføretidslinje,
+            overgangUføreVilkårTidslinje,
             uføregradTidslinje
-        ) { sykdomsvurdering, bistandsvurdering, overgangUførevurdering, uføregrad ->
+        ) { sykdomsvurdering, bistandsvurdering, overgangUføreVilkår, uføregrad ->
             val erSykdomOppfylt =
                 sykdomsvurdering?.erOppfyltForOrdinærEllerYrkesskadeSettBortIfraÅrsakssammenheng()
             val erBistandOppfylt = bistandsvurdering?.erBehovForBistand()
-            val erOvergangUføreOppfylt = overgangUførevurdering?.harRettPåAAPMedOvergangUføre()
+            val overgangUføreIkkeOppfylt = overgangUføreVilkår?.utfall == Utfall.IKKE_OPPFYLT
 
             erSykdomOppfylt == false ||
-                    (erSykdomOppfylt == true && erBistandOppfylt == false && erOvergangUføreOppfylt == false && erDelvisUfør(uføregrad))
+                    (erSykdomOppfylt == true &&
+                            erBistandOppfylt == false &&
+                            overgangUføreIkkeOppfylt &&
+                            erDelvisUfør(uføregrad))
         }
 
         return Tidslinje.map3(

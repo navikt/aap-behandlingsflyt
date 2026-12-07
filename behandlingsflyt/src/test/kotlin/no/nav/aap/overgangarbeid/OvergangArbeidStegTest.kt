@@ -59,7 +59,7 @@ class OvergangArbeidStegTest {
                 uføregradTidslinje = Tidslinje.empty()
             )
 
-            assertThat(relevans.segment(data.overgangsdato)?.verdi)
+            assertThat(relevans.segment(data.overgangArbeidFraDato)?.verdi)
                 .describedAs("$nåværendeUtfall").isFalse()
         }
     }
