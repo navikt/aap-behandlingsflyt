@@ -10,6 +10,8 @@ import no.nav.aap.motor.Prioritet
 import no.nav.aap.motor.ProvidersJobbSpesifikasjon
 import no.nav.aap.motor.cron.CronExpression
 import org.slf4j.LoggerFactory
+import java.time.Clock
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -43,8 +45,13 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
             return
         }
 
-        // forutsetter at jobb kjører i januar hvert år
-        val førsteDagMedNyttBarnetillegg = LocalDate.now().withDayOfYear(1)
+        val iDag = LocalDate.now(klokke)
+        if (iDag != førsteHverdagEtterNyttår(iDag.year)) {
+            log.info("Hopper over kjøring $iDag: ikke første hverdag etter nyttår.")
+            return
+        }
+
+        val førsteDagMedNyttBarnetillegg = iDag.withDayOfYear(1)
         val saker = sakRepository.finnSakerMedBarnetillegg(førsteDagMedNyttBarnetillegg)
         log.info("Fant ${saker.size} saker med barnetillegg.")
 
@@ -54,8 +61,10 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
     }
 
     companion object : ProvidersJobbSpesifikasjon {
-        val formatter = DateTimeFormatter.ofPattern("ddMMyyyy")
-        val datoForJobb = LocalDate.now().format(formatter)
+        var klokke: Clock = Clock.systemDefaultZone()
+
+        private val formatter = DateTimeFormatter.ofPattern("ddMMyyyy")
+        private val datoForJobb = LocalDate.now().format(formatter)
         var jobbKonfigurasjon: JobbKonfigurasjon = JobbKonfigurasjon(
             erAktiv = false,
             unikBrevreferanseForSak = datoForJobb
@@ -66,13 +75,19 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
         override val beskrivelse = ""
 
         /**
-         * Kjør 4. januar 2027 kl 09:00.
-         *
-         * Evt. hvis tid skriv om til å trigge daglig (cron) men sjekk med kjøreliste med datoer hvilke dager jobben
-         * faktisk skal opprette behandlinger for satsjustering. Men dette må da også justers i brev, så det burde
-         * gjøres i 2028 i god tid før årsskiftet.
+         * Kjører kl 09:00 hver dag 2.-6. januar. [utfør] gjør bare noe på første hverdag etter nyttår, så
+         * jobben fortsetter å treffe riktig dag uavhengig av hvilken ukedag 1. januar faller på.
          */
-        override val cron: CronExpression = CronExpression.createWithoutSeconds("0 9 4 1 *")
+        override val cron: CronExpression = CronExpression.createWithoutSeconds("0 9 2-6 1 *")
+
+        // 1. januar er alltid helligdag, og 2.-6. januar har ingen helligdager
+        internal fun førsteHverdagEtterNyttår(år: Int): LocalDate {
+            var dato = LocalDate.of(år, 1, 2)
+            while (dato.dayOfWeek == DayOfWeek.SATURDAY || dato.dayOfWeek == DayOfWeek.SUNDAY) {
+                dato = dato.plusDays(1)
+            }
+            return dato
+        }
 
         override fun konstruer(
             repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider

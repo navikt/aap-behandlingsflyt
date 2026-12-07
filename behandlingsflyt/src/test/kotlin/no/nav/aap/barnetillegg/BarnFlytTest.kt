@@ -49,11 +49,20 @@ import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.motor.FlytJobbRepository
 import no.nav.aap.motor.JobbInput
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.assertTrue
 
 class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
+
+    @AfterEach
+    fun tilbakestillKlokke() {
+        OpprettJobbForTriggBarnetilleggSatsJobbUtfører.klokke = Clock.systemDefaultZone()
+    }
+
     @Test
     fun `barnetillegg gis fram til 18 år`() {
         val fom = LocalDate.of(2025, 12, 15).minusMonths(3)
@@ -154,6 +163,9 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
 
         OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon =
             OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon.copy(erAktiv = true)
+        // Første hverdag etter nyttår 2026
+        OpprettJobbForTriggBarnetilleggSatsJobbUtfører.klokke =
+            Clock.fixed(LocalDate.of(2026, 1, 2).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault())
 
         // Bestiller brev om barnetillegg sats regulering
         dataSource.transaction {
