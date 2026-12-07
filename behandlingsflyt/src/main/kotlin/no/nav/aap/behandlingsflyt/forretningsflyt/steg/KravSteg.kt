@@ -7,7 +7,10 @@ import no.nav.aap.behandlingsflyt.arena.ArenaMigreringService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokumentRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Avslag11_27FraVurderinger
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.AvslagSomGirNyttKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravGrunnlag
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravKlassifiserer
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravValidering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
@@ -46,7 +49,8 @@ class KravSteg(
     private val avklaringsbehovService: AvklaringsbehovService,
     private val sakRepository: SakRepository,
     private val sakService: SakService,
-    private val arenaMigreringService: ArenaMigreringService
+    private val arenaMigreringService: ArenaMigreringService,
+    private val avslagSomGirNyttKrav: AvslagSomGirNyttKrav,
 ) : BehandlingSteg {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -192,7 +196,11 @@ class KravSteg(
         }
     }
 
-    // Denne antar kun ett relevant krav. Når vi skal støtte flere relevante krav må vi løfte avklaringsbehov
+    /**
+     * Antar ett relevant krav, bortsett fra når saken har avslag på § 11-27 i forrige behandling og
+     * [BehandlingsflytFeature.NyttKravEtterAvslag11_27] er på for saken. Da kan søknader mottatt etter avslaget bli
+     * eget krav, se [KravKlassifiserer]. Når vi skal støtte flere relevante krav generelt må vi løfte avklaringsbehov.
+     */
     private fun vurderHelautomatisk(kontekst: FlytKontekstMedPerioder) {
         val kravGrunnlag = kravRepository.hentHvisEksisterer(kontekst.behandlingId)
 
@@ -201,63 +209,58 @@ class KravSteg(
         val søknaderMottattIBehandling =
             mottattDokumentRepository.hentDokumenterAvType(kontekst.behandlingId, InnsendingType.SØKNAD)
 
-        val alleDokumenter = (søknaderMottattIBehandling)
-            .sortedBy { it.mottattTidspunkt }
-
-        // Dersom saksbehandler har overstyrt muligRettFra i denne behandlingen, bevarer vi overstyringen
-        // (verdien) men lar KravSteg re-vurdere hvilken søknad som er RelevantKrav.
-        val overstyringFraDenneBehandlingen = kravGrunnlag
-            ?.gjeldendeSøknadKrav()
-            ?.firstOrNull { it.vurdertIBehandling == kontekst.behandlingId }
-            ?.overstyrMuligRettFra
-
         val vedtatteVurderinger =
             kontekst.forrigeBehandlingId?.let { kravRepository.hentHvisEksisterer(it) }?.vurderinger.orEmpty()
 
-        val gjeldendeKravFraForrige = KravGrunnlag(vedtatteVurderinger.toSet())
-            .gjeldendeSøknadKrav()
-            .minByOrNull { it.muligRettFra }
+        val avslåtteKrav = finnAvslåtteKrav(kontekst)
 
-        // Dersom eldste nye dokument er eldre enn det vedtatte kravets søknadsdato, overtar det som nytt RelevantKrav.
-        val dokumentSomOvertarSomKrav = if (gjeldendeKravFraForrige != null) {
-            alleDokumenter.firstOrNull {
-                it.mottattTidspunkt.toLocalDate().isBefore(gjeldendeKravFraForrige.søknadsdato.dato)
-            }
-        } else null
+        val klassifisering = KravKlassifiserer.klassifiser(
+            søknader = søknaderMottattIBehandling,
+            vedtatteKrav = KravGrunnlag(vedtatteVurderinger.toSet()).gjeldendeSøknadKrav(),
+            kravFraDenneBehandlingen = kravGrunnlag?.gjeldendeSøknadKrav().orEmpty()
+                .filter { it.vurdertIBehandling == kontekst.behandlingId }
+                .toSet(),
+            avslåtteKrav = avslåtteKrav,
+        )
 
-        val overstyringFraVedtattKrav = dokumentSomOvertarSomKrav
-            ?.let { gjeldendeKravFraForrige?.overstyrMuligRettFra }
-
-        val gjeldendeOverstyring = overstyringFraDenneBehandlingen ?: overstyringFraVedtattKrav
-
-        val vurderinger = alleDokumenter.mapIndexed { index, dokument ->
-            val erNyttKrav = dokumentSomOvertarSomKrav?.referanse == dokument.referanse
-                    || (gjeldendeKravFraForrige == null && index == 0)
-            when {
-                erNyttKrav -> nyttKrav(kontekst.behandlingId, dokument, gjeldendeOverstyring)
-                else -> tilleggsopplysning(kontekst.behandlingId, dokument)
-            }
+        if (avslåtteKrav.isNotEmpty()) {
+            log.info(
+                "Klassifiserte søknader med avslag på § 11-27 i forrige behandling. " +
+                        "Behandling ${kontekst.behandlingId}, antall avslåtte krav: ${avslåtteKrav.size}, " +
+                        "nye krav: ${klassifisering.nyeKrav.size}, tilleggsopplysninger: ${klassifisering.tilleggsopplysninger.size}"
+            )
         }
+
+        val vurderinger = klassifisering.nyeKrav.map { nyttKrav(kontekst.behandlingId, it.søknad, it.overstyrMuligRettFra) } +
+                klassifisering.tilleggsopplysninger.map { tilleggsopplysning(kontekst.behandlingId, it) }
 
         // Nedgrader det vedtatte kravet til Tilleggsopplysning ved å legge til ny rad med samme referanse.
         // gjeldendeVurderinger() plukker maxBy { opprettet } per referanse, så den nye Tilleggsopplysning vinner.
-        val nedgradertVedtattKrav = if (dokumentSomOvertarSomKrav != null && gjeldendeKravFraForrige != null) {
-            setOf(
-                Tilleggsopplysning(
-                    referanse = gjeldendeKravFraForrige.referanse,
-                    journalpostId = gjeldendeKravFraForrige.journalpostId,
-                    vurdertAv = SYSTEMBRUKER,
-                    begrunnelse = "Automatisk vurdert",
-                    vurdertIBehandling = kontekst.behandlingId,
-                    opprettet = Instant.now(),
-                )
+        val nedgradertVedtattKrav = klassifisering.nedgraderteKrav.map { krav ->
+            Tilleggsopplysning(
+                referanse = krav.referanse,
+                journalpostId = krav.journalpostId,
+                vurdertAv = SYSTEMBRUKER,
+                begrunnelse = "Automatisk vurdert",
+                vurdertIBehandling = kontekst.behandlingId,
+                opprettet = Instant.now(),
             )
-        } else emptySet()
+        }.toSet()
 
         val resultat = vedtatteVurderinger + vurderinger + nedgradertVedtattKrav
         if (resultat.isNotEmpty()) {
             kravRepository.lagre(kontekst.behandlingId, resultat)
         }
+    }
+
+    private fun finnAvslåtteKrav(kontekst: FlytKontekstMedPerioder): Set<Kravreferanse> {
+        val forrigeBehandlingId = kontekst.forrigeBehandlingId ?: return emptySet()
+        val påskruddForSak = unleashGateway.erPåskruddForSak(
+            BehandlingsflytFeature.NyttKravEtterAvslag11_27,
+            "saksnummer"
+        ) { sakRepository.hent(kontekst.sakId).saksnummer }
+        if (!påskruddForSak) return emptySet()
+        return avslagSomGirNyttKrav.avslåtteKrav(forrigeBehandlingId)
     }
 
     private fun nyttKrav(
@@ -379,6 +382,7 @@ class KravSteg(
                 sakRepository = repositoryProvider.provide(),
                 sakService = SakService(repositoryProvider, gatewayProvider),
                 arenaMigreringService = ArenaMigreringService(repositoryProvider, gatewayProvider),
+                avslagSomGirNyttKrav = Avslag11_27FraVurderinger(repositoryProvider.provide()),
             )
         }
 

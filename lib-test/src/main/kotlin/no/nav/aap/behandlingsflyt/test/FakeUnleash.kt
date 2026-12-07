@@ -91,6 +91,7 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.KravSteg to true,
         BehandlingsflytFeature.KravManuellVurdering to true,
         BehandlingsflytFeature.NyttKravPeriodiserteAvklaringsbehov to true,
+        BehandlingsflytFeature.NyttKravEtterAvslag11_27 to false,
 
         // --- Migrering ---
         BehandlingsflytFeature.MigererSykdomFraArenaAutomatisk to true,

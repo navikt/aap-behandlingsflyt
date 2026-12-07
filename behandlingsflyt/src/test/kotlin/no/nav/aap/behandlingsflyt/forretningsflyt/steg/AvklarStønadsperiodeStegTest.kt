@@ -11,6 +11,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.MigrertRettig
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Tilleggsopplysning
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.KantIKantMedArena
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.KantIKantUtfall
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType
@@ -136,6 +137,65 @@ class AvklarStønadsperiodeStegTest {
             .isEqualTo(forrigeBehandling.id)
         assertThat(vurderinger.single { it.referanse == nyttKrav.referanse }.vurdertIBehandling)
             .isEqualTo(behandling.id)
+    }
+
+    @Test
+    fun `nytt krav etter et tidligere krav - får egen vurdering og stønadsperiodetidslinjen får to segmenter`() {
+        val sak = opprettInMemorySak()
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+
+        val krav1 = lagRelevantKrav(forrigeBehandling.id, LocalDate.of(2023, 6, 1))
+        InMemoryStønadsperiodeRepository.lagre(
+            forrigeBehandling.id,
+            setOf(lagStønadsperiodeVurdering(krav1.referanse, forrigeBehandling.id, krav1.muligRettFra))
+        )
+        val krav2 = lagRelevantKrav(behandling.id, LocalDate.of(2024, 6, 1))
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav1, krav2))
+
+        steg.utfør(flytKontekstMedPerioder { this.behandling = behandling })
+
+        val tidslinje = InMemoryStønadsperiodeRepository.hentHvisEksisterer(behandling.id)!!
+            .tilTidslinje(InMemoryKravRepository.hent(behandling.id))
+        assertThat(tidslinje.segmenter().map { it.periode.fom })
+            .containsExactly(LocalDate.of(2023, 6, 1), LocalDate.of(2024, 6, 1))
+        assertThat(tidslinje.segmenter().map { it.verdi.referanse })
+            .containsExactly(krav1.referanse, krav2.referanse)
+    }
+
+    @Test
+    fun `stønadsperiodevurdering for nedgradert krav er ikke med i stønadsperiodetidslinjen`() {
+        val sak = opprettInMemorySak()
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+
+        val krav1 = lagRelevantKrav(forrigeBehandling.id, LocalDate.of(2023, 6, 1))
+        val krav2 = lagRelevantKrav(forrigeBehandling.id, LocalDate.of(2024, 6, 1))
+        InMemoryStønadsperiodeRepository.lagre(
+            forrigeBehandling.id,
+            setOf(
+                lagStønadsperiodeVurdering(krav1.referanse, forrigeBehandling.id, krav1.muligRettFra),
+                lagStønadsperiodeVurdering(krav2.referanse, forrigeBehandling.id, krav2.muligRettFra),
+            )
+        )
+        // Søknad 3 er mottatt etter krav 1 og før krav 2 og overtar kravet. Krav 2 nedgraderes.
+        val krav3 = lagRelevantKrav(behandling.id, LocalDate.of(2024, 1, 1))
+        val nedgradertKrav2 = Tilleggsopplysning(
+            referanse = krav2.referanse,
+            journalpostId = krav2.journalpostId,
+            vurdertAv = SYSTEMBRUKER,
+            begrunnelse = "Automatisk vurdert",
+            vurdertIBehandling = behandling.id,
+            opprettet = Instant.now().plusSeconds(1),
+        )
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav1, krav2, krav3, nedgradertKrav2))
+
+        steg.utfør(flytKontekstMedPerioder { this.behandling = behandling })
+
+        val tidslinje = InMemoryStønadsperiodeRepository.hentHvisEksisterer(behandling.id)!!
+            .tilTidslinje(InMemoryKravRepository.hent(behandling.id))
+        assertThat(tidslinje.segmenter().map { it.verdi.referanse })
+            .containsExactly(krav1.referanse, krav3.referanse)
     }
 
     @Test

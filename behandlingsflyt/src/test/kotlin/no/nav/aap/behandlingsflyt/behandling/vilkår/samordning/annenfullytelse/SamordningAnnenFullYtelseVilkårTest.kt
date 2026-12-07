@@ -26,6 +26,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.februar
 import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.behandlingsflyt.test.juli
 import no.nav.aap.behandlingsflyt.test.mars
 import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.type.Periode
@@ -184,6 +185,35 @@ class SamordningAnnenFullYtelseVilkårTest {
         assertThat(segmenter.first().verdi.utfall).isEqualTo(Utfall.OPPFYLT)
         assertThat(segmenter.first().verdi.avslagsårsak).isNull()
     }
+
+    @Test
+    fun `avslag11_27 på første krav - avslaget slutter der neste krav begynner, og nytt krav uten vurdering gir ingen avslag`() {
+        val ref2 = Kravreferanse(UUID.randomUUID())
+        val nyttKravFom = 1 juli 2026
+        val kravGrunnlag = KravGrunnlag(
+            kravGrunnlag().vurderinger + søknadskrav(ref2, nyttKravFom)
+        )
+
+        val resultat = vurder(grunnlag(avslag1127 = avslag1127(true), kravGrunnlag = kravGrunnlag))
+
+        val segmenter = resultat.segmenter()
+        assertThat(segmenter).hasSize(1)
+        assertThat(segmenter.single().verdi.utfall).isEqualTo(Utfall.IKKE_OPPFYLT)
+        assertThat(segmenter.single().periode).isEqualTo(Periode(rettighetsperiode.fom, nyttKravFom.minusDays(1)))
+        assertThat(resultat.segment(nyttKravFom)).isNull()
+    }
+
+    private fun søknadskrav(referanse: Kravreferanse, fom: LocalDate) = RelevantSøknadKrav(
+        referanse = referanse,
+        journalpostId = JournalpostId("jp-${referanse.verdi}"),
+        vurdertAv = Bruker("testBruker"),
+        begrunnelse = "begrunnelse nytt krav",
+        vurdertIBehandling = behandlingId,
+        opprettet = Instant.now(),
+        søknadsdato = Søknadsdato(fom, SøknadsdatoÅrsak.SøknadMottatt, begrunnelse = "Test"),
+        overstyrMuligRettFra = null,
+        muligRettFra = fom,
+    )
 
     // ── prioritering: avslag11_27 vs samordning ───────────────────────────────
 

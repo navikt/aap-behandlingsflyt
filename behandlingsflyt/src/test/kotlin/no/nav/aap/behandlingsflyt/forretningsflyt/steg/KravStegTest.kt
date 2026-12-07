@@ -11,6 +11,7 @@ import no.nav.aap.arenaoppslag.kontrakt.migrering.GjenstaaendeKvote
 import no.nav.aap.arenaoppslag.kontrakt.migrering.KravResponse
 import no.nav.aap.arenaoppslag.kontrakt.modeller.Periode
 import no.nav.aap.behandlingsflyt.arena.ArenaOppslagGateway
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.AvslagSomGirNyttKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.arena.tilDomene
@@ -96,6 +97,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslagSomGirNyttKrav = IngenAvslag,
         )
 
         every { sakService.overstyrRettighetsperioden(any(), any(), any()) } just Runs
@@ -111,6 +113,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslagSomGirNyttKrav = IngenAvslag,
         )
         val sak = opprettInMemorySak()
         every { sakService.hent(sak.id) } returns sak
@@ -132,6 +135,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslagSomGirNyttKrav = IngenAvslag,
         )
         val sak = opprettInMemorySak()
         every { sakService.hent(sak.id) } returns sak
@@ -334,6 +338,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslagSomGirNyttKrav = IngenAvslag,
         )
 
         val resultat = stegUtenManuellVurdering.utfør(flytKontekstMedPerioder {
@@ -409,6 +414,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslagSomGirNyttKrav = IngenAvslag,
         )
 
         steg.utfør(flytKontekstMedPerioder {
@@ -462,6 +468,7 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslagSomGirNyttKrav = IngenAvslag,
         )
         val kontekst = flytKontekstMedPerioder {
             this.behandling = revurdering
@@ -513,6 +520,7 @@ class KravStegTest {
         avklaringsbehovService = avklaringsbehovService,
         sakRepository = InMemorySakRepository,
         sakService = sakService,
+        avslagSomGirNyttKrav = IngenAvslag,
         arenaMigreringService = arenaOppslagGateway?.let {
             ArenaMigreringService(
                 arenaMigreringRepository = mockk {
@@ -601,7 +609,6 @@ class KravStegTest {
     }
 
     @Test
-    @Disabled("Starte med kun ett relevant krav")
     fun `revurdering etter rent avslag bevarer NyttKrav fra forrige behandling og oppretter nytt`() {
         val sak = opprettInMemorySak()
         every { sakService.hent(sak.id) } returns sak
@@ -617,7 +624,7 @@ class KravStegTest {
         leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 1, 1).atStartOfDay())
         leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 2, 1).atStartOfDay())
 
-        steg.utfør(flytKontekstMedPerioder { this.behandling = behandling })
+        stegMedAvslåtteKrav(gammeltNyttKrav).utfør(flytKontekstMedPerioder { this.behandling = behandling })
 
         val vurderinger = InMemoryKravRepository.hent(behandling.id).vurderinger
         assertThat(vurderinger.filter{it.vurdertIBehandling == forrigeBehandling.id}).hasSize(1)
@@ -662,7 +669,6 @@ class KravStegTest {
     }
 
     @Test
-    @Disabled("Starter med kun ett relevant krav")
     fun `søknad etter rent avslag skal lagres som NyttKrav selv om det finnes et overstyrt krav fra forrige behandling`() {
         val sak = opprettInMemorySak()
         every { sakService.hent(sak.id) } returns sak
@@ -686,7 +692,7 @@ class KravStegTest {
 
         leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 1, 1).atStartOfDay())
 
-        steg.utfør(flytKontekstMedPerioder { this.behandling = behandling })
+        stegMedAvslåtteKrav(overstyrtKravFraForrige).utfør(flytKontekstMedPerioder { this.behandling = behandling })
 
         val vurderinger = InMemoryKravRepository.hent(behandling.id).vurderinger
         val relevantKravIInneværende = vurderinger.filterIsInstance<RelevantSøknadKrav>()
@@ -816,6 +822,182 @@ class KravStegTest {
             ),
         )
 
+    @Test
+    fun `to søknader etter avslått krav - eldste blir nytt krav og den andre tilleggsopplysning, kravtidslinjen får to segmenter`() {
+        val sak = opprettInMemorySak()
+        every { sakService.hent(sak.id) } returns sak
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val avslåttKrav = lagNyttKrav(forrigeBehandling.id, JournalpostId("JP_AVSLÅTT"), LocalDate.of(2023, 1, 1))
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(avslåttKrav))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 2, 1).atStartOfDay())
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 1, 1).atStartOfDay())
+
+        stegMedAvslåtteKrav(avslåttKrav).utfør(flytKontekstMedPerioder { this.behandling = behandling })
+
+        val grunnlag = InMemoryKravRepository.hent(behandling.id)
+        val relevanteKrav = grunnlag.gjeldendeSøknadKrav()
+        assertThat(relevanteKrav).hasSize(2)
+        assertThat(relevanteKrav.map { it.muligRettFra })
+            .containsExactlyInAnyOrder(LocalDate.of(2023, 1, 1), LocalDate.of(2024, 1, 1))
+        assertThat(grunnlag.gjeldendeVurderinger().filterIsInstance<Tilleggsopplysning>()).hasSize(1)
+        assertThat(grunnlag.kravtidslinje().segmenter()).hasSize(2)
+    }
+
+    @Test
+    fun `søknad mellom avslått krav og krav etter det overtar kravet, og avslått krav røres ikke`() {
+        val sak = opprettInMemorySak()
+        every { sakService.hent(sak.id) } returns sak
+        val førstegang = opprettFørstegangsbehandling(sak.id)
+        val andre = opprettRevurdering(sak.id, førstegang.id)
+        val tredje = opprettRevurdering(sak.id, andre.id)
+
+        // Søknad 1 avslått, søknad 2 blir krav etter avslaget
+        val krav1 = lagNyttKrav(førstegang.id, JournalpostId("JP1"), LocalDate.of(2023, 1, 1))
+        InMemoryKravRepository.lagre(førstegang.id, setOf(krav1))
+        InMemoryKravRepository.kopier(førstegang.id, andre.id)
+        leggTilSøknad(andre.id, sak.id, LocalDate.of(2024, 3, 1).atStartOfDay())
+        stegMedAvslåtteKrav(krav1).utfør(flytKontekstMedPerioder { this.behandling = andre })
+        val krav2 = InMemoryKravRepository.hent(andre.id).gjeldendeSøknadKrav().single { it.referanse != krav1.referanse }
+
+        // Søknad 3 er mottatt etter avslaget, men før søknad 2
+        InMemoryKravRepository.kopier(andre.id, tredje.id)
+        leggTilSøknad(tredje.id, sak.id, LocalDate.of(2024, 2, 1).atStartOfDay())
+        stegMedAvslåtteKrav(krav1).utfør(flytKontekstMedPerioder { this.behandling = tredje })
+
+        val gjeldende = InMemoryKravRepository.hent(tredje.id).gjeldendeVurderinger()
+        val relevante = gjeldende.filterIsInstance<RelevantSøknadKrav>()
+        assertThat(relevante.map { it.muligRettFra })
+            .containsExactlyInAnyOrder(LocalDate.of(2023, 1, 1), LocalDate.of(2024, 2, 1))
+        assertThat(relevante.map { it.referanse }).contains(krav1.referanse)
+        assertThat(gjeldende.filterIsInstance<Tilleggsopplysning>().single().referanse).isEqualTo(krav2.referanse)
+    }
+
+    @Test
+    fun `søknad etter avslått krav blir tilleggsopplysning når toggelen er av for saken`() {
+        val sak = opprettInMemorySak()
+        every { sakService.hent(sak.id) } returns sak
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val avslåttKrav = lagNyttKrav(forrigeBehandling.id, JournalpostId("JP_AVSLÅTT"), LocalDate.of(2023, 1, 1))
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(avslåttKrav))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 1, 1).atStartOfDay())
+
+        stegMedAvslåtteKrav(avslåttKrav, toggle = false)
+            .utfør(flytKontekstMedPerioder { this.behandling = behandling })
+
+        val grunnlag = InMemoryKravRepository.hent(behandling.id)
+        assertThat(grunnlag.gjeldendeSøknadKrav()).hasSize(1)
+        assertThat(grunnlag.gjeldendeVurderinger().filterIsInstance<Tilleggsopplysning>()).hasSize(1)
+    }
+
+    @Test
+    fun `søknad mottatt samme dag som avslått krav blir tilleggsopplysning`() {
+        val sak = opprettInMemorySak()
+        every { sakService.hent(sak.id) } returns sak
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val avslåttKrav = lagNyttKrav(forrigeBehandling.id, JournalpostId("JP_AVSLÅTT"), LocalDate.of(2023, 1, 1))
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(avslåttKrav))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2023, 1, 1).atStartOfDay())
+
+        stegMedAvslåtteKrav(avslåttKrav).utfør(flytKontekstMedPerioder { this.behandling = behandling })
+
+        val grunnlag = InMemoryKravRepository.hent(behandling.id)
+        assertThat(grunnlag.gjeldendeSøknadKrav()).hasSize(1)
+        assertThat(grunnlag.gjeldendeVurderinger().filterIsInstance<Tilleggsopplysning>()).hasSize(1)
+    }
+
+    @Test
+    fun `søknad etter innvilget krav blir tilleggsopplysning selv om et tidligere krav er avslått`() {
+        val sak = opprettInMemorySak()
+        every { sakService.hent(sak.id) } returns sak
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val avslåttKrav = lagNyttKrav(forrigeBehandling.id, JournalpostId("JP_AVSLÅTT"), LocalDate.of(2020, 1, 1))
+        val innvilgetKrav = lagNyttKrav(forrigeBehandling.id, JournalpostId("JP_INNVILGET"), LocalDate.of(2021, 1, 1))
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(avslåttKrav, innvilgetKrav))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2025, 1, 1).atStartOfDay())
+
+        stegMedAvslåtteKrav(avslåttKrav).utfør(flytKontekstMedPerioder { this.behandling = behandling })
+
+        val grunnlag = InMemoryKravRepository.hent(behandling.id)
+        assertThat(grunnlag.gjeldendeSøknadKrav()).hasSize(2)
+        assertThat(grunnlag.gjeldendeVurderinger().filterIsInstance<Tilleggsopplysning>()).hasSize(1)
+    }
+
+    @Test
+    fun `tilbakedatert søknad som ville nedgradert et avslått krav gir feil`() {
+        val sak = opprettInMemorySak()
+        every { sakService.hent(sak.id) } returns sak
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val avslåttKrav = lagNyttKrav(forrigeBehandling.id, JournalpostId("JP_AVSLÅTT"), LocalDate.of(2023, 1, 1))
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(avslåttKrav))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2022, 6, 1).atStartOfDay())
+
+        assertThatThrownBy {
+            stegMedAvslåtteKrav(avslåttKrav).utfør(flytKontekstMedPerioder { this.behandling = behandling })
+        }.isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("avslått på § 11-27")
+    }
+
+    @Test
+    fun `tilbakedatert søknad overtar avslått krav som før når toggelen er av for saken`() {
+        val sak = opprettInMemorySak()
+        every { sakService.hent(sak.id) } returns sak
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val avslåttKrav = lagNyttKrav(forrigeBehandling.id, JournalpostId("JP_AVSLÅTT"), LocalDate.of(2023, 1, 1))
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(avslåttKrav))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2022, 6, 1).atStartOfDay())
+
+        stegMedAvslåtteKrav(avslåttKrav, toggle = false)
+            .utfør(flytKontekstMedPerioder { this.behandling = behandling })
+
+        val grunnlag = InMemoryKravRepository.hent(behandling.id)
+        assertThat(grunnlag.gjeldendeSøknadKrav().map { it.muligRettFra }).containsExactly(LocalDate.of(2022, 6, 1))
+    }
+
+    @Test
+    fun `re-kjøring etter avslått krav gir stabilt grunnlag med to krav`() {
+        val sak = opprettInMemorySak()
+        every { sakService.hent(sak.id) } returns sak
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val avslåttKrav = lagNyttKrav(forrigeBehandling.id, JournalpostId("JP_AVSLÅTT"), LocalDate.of(2023, 1, 1))
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(avslåttKrav))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 1, 1).atStartOfDay())
+        val kontekst = flytKontekstMedPerioder { this.behandling = behandling }
+
+        stegMedAvslåtteKrav(avslåttKrav).utfør(kontekst)
+        stegMedAvslåtteKrav(avslåttKrav).utfør(kontekst)
+
+        val grunnlag = InMemoryKravRepository.hent(behandling.id)
+        assertThat(grunnlag.gjeldendeSøknadKrav()).hasSize(2)
+        assertThat(grunnlag.gjeldendeVurderinger().filterIsInstance<Tilleggsopplysning>()).isEmpty()
+        assertThat(grunnlag.kravtidslinje().segmenter()).hasSize(2)
+    }
+
+    private fun stegMedAvslåtteKrav(vararg avslåtteKrav: RelevantSøknadKrav, toggle: Boolean = true) = KravSteg(
+        unleashGateway = if (toggle) NyttKravEtterAvslagUnleash else AlleAvskruddUnleash,
+        kravRepository = InMemoryKravRepository,
+        mottattDokumentRepository = InMemoryMottattDokumentRepository,
+        avklaringsbehovService = mockk(relaxed = true),
+        sakRepository = InMemorySakRepository,
+        sakService = sakService,
+        arenaMigreringService = arenaMigreringService,
+        avslagSomGirNyttKrav = { avslåtteKrav.map { it.referanse }.toSet() },
+    )
+
     private fun leggTilSøknad(behandlingId: BehandlingId, sakId: SakId, mottattTidspunkt: LocalDateTime) {
         InMemoryMottattDokumentRepository.lagre(
             MottattDokument(
@@ -861,7 +1043,14 @@ class KravStegTest {
         muligRettFra = overstyrMuligRettFra?.dato ?: mottattDato,
     )
     
+    private val IngenAvslag = AvslagSomGirNyttKrav { emptySet() }
+
     private object AlleAvskruddUnleash : FakeUnleashBaseWithDefaultDisabled(emptyList())
+
+    private object NyttKravEtterAvslagUnleash : FakeUnleashBaseWithDefaultDisabled(emptyList()) {
+        override fun erPåskruddForSak(featureToggle: FeatureToggle, variantName: String, saksnummer: Saksnummer) =
+            featureToggle == BehandlingsflytFeature.NyttKravEtterAvslag11_27
+    }
 
     private object KravMigreringAutomatiskUnleash : FakeUnleashBaseWithDefaultDisabled(
         listOf(BehandlingsflytFeature.KravSteg, BehandlingsflytFeature.MigrererKravFraArenaAutomatisk)

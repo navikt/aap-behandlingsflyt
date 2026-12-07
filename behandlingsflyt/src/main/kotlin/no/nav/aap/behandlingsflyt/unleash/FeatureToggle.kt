@@ -30,6 +30,7 @@ enum class BehandlingsflytFeature(
     KravSteg, // Visning
     KravManuellVurdering,
     NyttKravPeriodiserteAvklaringsbehov,
+    NyttKravEtterAvslag11_27, // Per sak, variant «saksnummer». Støtter flere krav etter avslag på § 11-27
 
     // --- Utbetaling ---
     SimuleringStegForNyttUtbetalingsgrensesnitt,
