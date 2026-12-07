@@ -25,7 +25,8 @@ enum class MarkeringHendelseType {
 
 enum class MarkeringForBehandling {
     HASTER,
-    AVSLAG_11_5
+    AVSLAG_11_5,
+    KLAR_TIL_BEHANDLING
 }
 
 interface OppgavestyringGateway : Gateway {

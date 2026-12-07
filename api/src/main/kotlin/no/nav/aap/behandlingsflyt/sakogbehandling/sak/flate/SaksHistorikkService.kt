@@ -292,10 +292,12 @@ class SaksHistorikkService(
                     MarkeringHendelseType.OPPRETTET -> when (markering.markeringType) {
                         MarkeringForBehandling.HASTER -> BehandlingHendelseType.MARKERING_HASTER_OPPRETTET
                         MarkeringForBehandling.AVSLAG_11_5 -> BehandlingHendelseType.MARKERING_AVSLAG_SYKDOM_OPPRETTET
+                        MarkeringForBehandling.KLAR_TIL_BEHANDLING -> BehandlingHendelseType.MARKERING_KLAR_TIL_BEHANDLING_OPPRETTET
                     }
                     MarkeringHendelseType.FJERNET -> when (markering.markeringType) {
                         MarkeringForBehandling.HASTER -> BehandlingHendelseType.MARKERING_HASTER_FJERNET
                         MarkeringForBehandling.AVSLAG_11_5 -> BehandlingHendelseType.MARKERING_AVSLAG_SYKDOM_FJERNET
+                        MarkeringForBehandling.KLAR_TIL_BEHANDLING -> BehandlingHendelseType.MARKERING_KLAR_TIL_BEHANDLING_FJERNET
                     }
                     else -> null
                 } ?: return@mapNotNull null
