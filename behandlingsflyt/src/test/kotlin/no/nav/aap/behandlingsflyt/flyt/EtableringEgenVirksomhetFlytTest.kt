@@ -3,8 +3,10 @@ package no.nav.aap.behandlingsflyt.flyt
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.EtableringEgenVirksomhetLøsning
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EierVirksomhet
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetLøsningDto
+import no.nav.aap.behandlingsflyt.forretningsflyt.behandlingstyper.Revurdering
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetRepositoryImpl
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
@@ -195,29 +197,17 @@ class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskrud
     }
 
     @Test
-    fun `Skal kunne sende inn tom etablering-vurdering i revurdering`() {
-        val (sak, behandling) = sendInnFørsteSøknad(person = TestPersoner.STANDARD_PERSON())
+    fun `skal kunne revurdere`() {
+        val sak = happyCaseFørstegangsbehandling(erBehovForArbeidsrettetTiltak = true)
 
-        behandling
-            .løsSykdom(vurderingGjelderFra = sak.rettighetsperiode.fom, erOppfylt = true)
-            .løsBistand(fom = sak.rettighetsperiode.fom, erOppfylt = true, erBehovForArbeidsrettetTiltak = true)
-            .løsRefusjonskrav()
-            .løsSykdomsvurderingBrev()
-            .bekreftVurderinger()
-            .kvalitetssikre()
-            .løsBeregningstidspunkt()
-            .løsOppholdskrav(sak.rettighetsperiode.fom)
-            .løsAndreStatligeYtelser()
-            .løsForeslåVedtak()
-            .fattVedtak()
-            .løsVedtaksbrev()
-
-        assertDoesNotThrow {
-            sak.opprettManuellRevurdering(
-                listOf(Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET)
-            )
-                .løsAvklaringsBehov(EtableringEgenVirksomhetLøsning(emptyList()))
-        }
+        sak.opprettManuellRevurdering(Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET)
+            .medKontekst {
+                assertThat(this.behandling.typeBehandling()).isEqualTo(TypeBehandling.Revurdering)
+                assertThat(this.avklaringsbehovSomMåLøses).hasSize(1)
+                    .first()
+                    .extracting { it.definisjon }
+                    .isEqualTo(Definisjon.ETABLERING_EGEN_VIRKSOMHET)
+            }
     }
 
     @Test
