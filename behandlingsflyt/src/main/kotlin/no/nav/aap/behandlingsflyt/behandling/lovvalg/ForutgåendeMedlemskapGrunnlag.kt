@@ -1,5 +1,6 @@
 package no.nav.aap.behandlingsflyt.behandling.lovvalg
 
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeDelvurderingerGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.Faktagrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.utenlandsopphold.UtenlandsOppholdData
@@ -39,7 +40,8 @@ data class ForutgåendeMedlemskapRegisterOgSøknadGrunnlag(
  */
 data class ForutgåendeMedlemskapFaktaGrunnlag(
     val register: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
-    val manuelleVurderinger: List<ManuellVurderingForForutgåendeMedlemskap>
+    val manuelleVurderinger: List<ManuellVurderingForForutgåendeMedlemskap>,
+    val delvurderinger: List<ForutgåendeDelvurderingerGrunnlag> = emptyList(),
 ) : Faktagrunnlag {
     fun gjeldendeManuelleVurderinger(): Tidslinje<ManuellVurderingForForutgåendeMedlemskap> {
         return manuelleVurderinger.gjeldendeVurderinger()
@@ -49,12 +51,14 @@ data class ForutgåendeMedlemskapFaktaGrunnlag(
         fun fra(
             forutgåendeMedlemskapGrunnlag: ForutgåendeMedlemskapGrunnlag?,
             personopplysningGrunnlag: PersonopplysningMedHistorikkGrunnlag?,
-            nyeSoknadGrunnlag: UtenlandsOppholdData?
+            nyeSoknadGrunnlag: UtenlandsOppholdData?,
+            delvurderinger: List<ForutgåendeDelvurderingerGrunnlag> = emptyList(),
         ) = ForutgåendeMedlemskapFaktaGrunnlag(
             register = ForutgåendeMedlemskapRegisterOgSøknadGrunnlag.fra(
                 forutgåendeMedlemskapGrunnlag, personopplysningGrunnlag, nyeSoknadGrunnlag
             ),
-            manuelleVurderinger = forutgåendeMedlemskapGrunnlag?.vurderinger.orEmpty()
+            manuelleVurderinger = forutgåendeMedlemskapGrunnlag?.vurderinger.orEmpty(),
+            delvurderinger = delvurderinger,
         )
     }
 }

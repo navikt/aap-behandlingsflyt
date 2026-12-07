@@ -1,6 +1,17 @@
 package no.nav.aap.behandlingsflyt.forretningsflyt.steg
 
+import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehov
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeVurdering
+import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryKravRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryStønadsperiodeRepository
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårsresultat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårsvurdering
@@ -29,6 +40,8 @@ import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.verdityper.dokument.JournalpostId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Fakes
@@ -103,6 +116,33 @@ class VurderForutgåendeMedlemskapStegTest {
     }
 
     @Test
+    fun `Med delvurderinger fra toggle er vilkåret ikke vurdert og manuell vurdering overstyrer`() {
+        val steg = VurderForutgåendeMedlemskapSteg(
+            inMemoryRepositoryProvider,
+            testGatewayProvider(DelvurderingerPåskruddUnleash::class)
+        )
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2025)
+        gjørPotensieltOppfyltRettighetstype(behandling, sak)
+        oppgiUtenlandsopplysninger(behandling, harBoddINorgeSiste5År = false)
+        stønadsperiode(behandling, 1 januar 2025)
+        val kontekst = førstegangsKontekst(sak, behandling)
+
+        steg.utfør(kontekst)
+
+        assertThat(forutgåendeBehov(behandling)?.erÅpent()).isTrue
+        assertThat(medlemskapUtfall(behandling)).containsOnly(Utfall.IKKE_VURDERT)
+
+        InMemoryForutgåendeMedlemskapRepository.lagreVurderinger(
+            behandling.id,
+            listOf(manuellVurdering(behandling, sak, harForutgåendeMedlemskap = true))
+        )
+        steg.utfør(kontekst)
+        steg.utfør(kontekst)
+
+        assertThat(medlemskapUtfall(behandling)).containsOnly(Utfall.OPPFYLT)
+    }
+
+    @Test
     fun `Vurderingstyper uten vilkårsvurdering lar vilkår og avklaringsbehov være urørt`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2025)
         gjørPotensieltOppfyltRettighetstype(behandling, sak)
@@ -141,6 +181,46 @@ class VurderForutgåendeMedlemskapStegTest {
             )
         )
     }
+
+    private fun stønadsperiode(behandling: Behandling, startDato: LocalDate) {
+        val referanse = Kravreferanse.ny()
+        InMemoryKravRepository.lagre(
+            behandling.id,
+            setOf(
+                RelevantSøknadKrav(
+                    referanse = referanse,
+                    journalpostId = JournalpostId("1"),
+                    vurdertAv = SYSTEMBRUKER,
+                    begrunnelse = "Test",
+                    vurdertIBehandling = behandling.id,
+                    opprettet = Instant.now(),
+                    søknadsdato = Søknadsdato(startDato, SøknadsdatoÅrsak.SøknadMottatt, "Test"),
+                    overstyrMuligRettFra = null,
+                    muligRettFra = startDato,
+                )
+            )
+        )
+        InMemoryStønadsperiodeRepository.lagre(
+            behandling.id,
+            setOf(
+                StønadsperiodeVurdering(
+                    referanse = referanse,
+                    opprettet = Instant.now(),
+                    vurdertIBehandling = behandling.id,
+                    vurdertAv = SYSTEMBRUKER,
+                    begrunnelse = "Test",
+                    harHattOrdinærSiste52Uker = false,
+                    harGjenværendeKvote = false,
+                    relevantKravType = RelevantKravType.NY_STØNADSPERIODE,
+                    startDato = startDato,
+                )
+            )
+        )
+    }
+
+    object DelvurderingerPåskruddUnleash : FakeUnleashBaseWithDefaultDisabled(
+        listOf(BehandlingsflytFeature.ForutgaaendeMedlemskapFraDelvurderinger)
+    )
 
     private fun førstegangsKontekst(sak: Sak, behandling: Behandling) =
         kontekst(sak, behandling, VurderingType.FØRSTEGANGSBEHANDLING)
