@@ -10,6 +10,7 @@ import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.flate.Aksjon
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.flate.DefinisjonEndring
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.flate.Historikk
 import no.nav.aap.behandlingsflyt.behandling.totrinnsvurdering.TotrinnsVurderingResponse
+import no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering.VilkårsoppsummeringService
 import no.nav.aap.behandlingsflyt.flyt.BehandlingFlyt
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
@@ -82,9 +83,8 @@ fun NormalOpenAPIRoute.fatteVedtakGrunnlagApi(
                             gatewayProvider,
                         ),
                         vurderinger = vurderinger,
-                        vurderteAvklaringsbehov = avklaringsbehovene.vurderteAvklaringsbehov()
-                            .sortedWith(compareBy(flyt.stegComparator) { it.løsesISteg() })
-                            .map { it.definisjon.kode },
+                        vurderteAvklaringsbehov = VilkårsoppsummeringService(repositoryProvider).utled(behandling)
+                            .map { it.avklaringsbehovKode },
                         historikk = historikk,
                         besluttetAv = beslutter,
                         harGjortVilkårsvurderingerPåBehandling = brukerHarGjortVilkårsvurderingerPåBehandling(
