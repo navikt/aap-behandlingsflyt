@@ -2,8 +2,8 @@ package no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap
 
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.ArbeidINorgeGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Arbeidsforholdtype
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapGrunnlag
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapFaktaGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapRegisterOgSøknadGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterINorgeRegisterGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntektINorgeGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Skipsregister
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.Skipstype
@@ -24,7 +24,7 @@ import java.time.YearMonth
 
 object ForutgåendeMedlemskapVurderingService {
     fun vurderTilhørighet(
-        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+        grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         rettighetsPeriode: Periode
     ): KanBehandlesAutomatiskVurdering {
         val forutgåendePeriode = Periode(rettighetsPeriode.fom.minusYears(5), rettighetsPeriode.tom)
@@ -39,7 +39,7 @@ object ForutgåendeMedlemskapVurderingService {
         // No-op: sjekk om 1 måneds gap-toleranse i inntekt ville gitt annet utfall i inntektsvurderingen
         val utfallInntektMed1MndGap = oppfyllerSammenhengendePerioderMedEttMånedsgap(grunnlag, forutgåendePeriode)
         val harIkkeSammenhengendePerioder =
-            !harArbeidInntektINorge(grunnlag.forutgåendeMedlemskapGrunnlag, forutgåendePeriode).resultat
+            !harArbeidInntektINorge(grunnlag.inntekterINorgeGrunnlag, forutgåendePeriode).resultat
         prometheus.forutgåendeMedlemskapMedGapInntektsvurdering(harIkkeSammenhengendePerioder && utfallInntektMed1MndGap)
             .increment()
 
@@ -64,7 +64,7 @@ object ForutgåendeMedlemskapVurderingService {
      * Brukes til delvurderinger per relevant dato.
      */
     fun vurderTilhørighetForRelevantDato(
-        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+        grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         relevantDato: LocalDate
     ): KanBehandlesAutomatiskVurdering {
         val (førsteDelVurderinger, andreDelVurdering) =
@@ -77,7 +77,7 @@ object ForutgåendeMedlemskapVurderingService {
     }
 
     private fun vurderDeler(
-        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+        grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         forutgåendePeriode: Periode
     ): Pair<List<TilhørighetVurdering>, List<TilhørighetVurdering>> =
         vurderFørsteDelKriteier(grunnlag, forutgåendePeriode) to vurderAndreDelKriterier(grunnlag, forutgåendePeriode)
@@ -89,33 +89,33 @@ object ForutgåendeMedlemskapVurderingService {
 
     // Minst én må oppfylles
     private fun vurderFørsteDelKriteier(
-        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+        grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         forutgåendePeriode: Periode
     ): List<TilhørighetVurdering> {
         val arbeidInntektINorgeVurdering =
-            harArbeidInntektINorge(grunnlag.forutgåendeMedlemskapGrunnlag, forutgåendePeriode)
+            harArbeidInntektINorge(grunnlag.inntekterINorgeGrunnlag, forutgåendePeriode)
         val vedtakIMedl =
-            harVedtakIMEDL(grunnlag.forutgåendeMedlemskapGrunnlag?.medlemskapUnntakGrunnlag, forutgåendePeriode)
+            harVedtakIMEDL(grunnlag.medlemskapUnntakGrunnlag, forutgåendePeriode)
 
         return listOf(arbeidInntektINorgeVurdering, vedtakIMedl)
     }
 
     // Ingen kan inntreffe
     private fun vurderAndreDelKriterier(
-        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+        grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         forutgåendePeriode: Periode
     ): List<TilhørighetVurdering> {
         val harJobbetIUtland = oppgittJobbetIUtland(grunnlag.nyeSoknadGrunnlag, forutgåendePeriode)
         val harHattUtenlandsOpphold = oppgittUtenlandsOpphold(grunnlag.nyeSoknadGrunnlag, forutgåendePeriode)
         val harUtenlandsAdresse = utenlandskAdresse(grunnlag.personopplysningGrunnlag, forutgåendePeriode)
         val annetLovvalgsland = lovvalgslandIkkeErNorge(
-            grunnlag.forutgåendeMedlemskapGrunnlag?.medlemskapUnntakGrunnlag,
+            grunnlag.medlemskapUnntakGrunnlag,
             forutgåendePeriode
         )
         val utenforEØS = manglerStatsborgerskapIEØSiPerioden(grunnlag.personopplysningGrunnlag, forutgåendePeriode)
         val bestemtArbeidsgruppe =
             bestemtArbeidsgruppe(
-                grunnlag.forutgåendeMedlemskapGrunnlag?.arbeiderINorgeGrunnlag ?: emptyList(),
+                grunnlag.arbeiderINorgeGrunnlag,
                 forutgåendePeriode
             )
 
@@ -374,10 +374,10 @@ object ForutgåendeMedlemskapVurderingService {
     }
 
     private fun harArbeidInntektINorge(
-        grunnlag: ForutgåendeMedlemskapGrunnlag?,
+        grunnlag: InntekterINorgeRegisterGrunnlag?,
         forutgåendePeriode: Periode
     ): TilhørighetVurdering {
-        val inntektINorgeGrunnlag = grunnlag?.inntekterINorgeGrunnlag?.filter { it.beloep != 0.0 }
+        val inntektINorgeGrunnlag = grunnlag?.alleInntekter()?.filter { it.beloep != 0.0 }
 
         val inntekterINorgePerioder = inntektINorgeGrunnlag?.map { it.periode }
         val sammenhengendeInntektSiste5År =
@@ -453,17 +453,17 @@ object ForutgåendeMedlemskapVurderingService {
 
     // For analyse-formål
     private fun vurderTilhørighetMedGapToleranse(
-        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+        grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         forutgåendePeriode: Periode,
         andreDelVurdering: List<TilhørighetVurdering>
     ): Boolean {
         val inntektINorgeGrunnlag =
-            grunnlag.forutgåendeMedlemskapGrunnlag?.inntekterINorgeGrunnlag?.filter { it.beloep != 0.0 }
+            grunnlag.inntekterINorgeGrunnlag?.alleInntekter()?.filter { it.beloep != 0.0 }
         val inntekterINorgePerioder = inntektINorgeGrunnlag?.map { it.periode }
         val arbeidInntektMedGap = sammenhengendePerioderMedEttMånedsgap(inntekterINorgePerioder, forutgåendePeriode)
 
         val vedtakIMedl =
-            harVedtakIMEDL(grunnlag.forutgåendeMedlemskapGrunnlag?.medlemskapUnntakGrunnlag, forutgåendePeriode)
+            harVedtakIMEDL(grunnlag.medlemskapUnntakGrunnlag, forutgåendePeriode)
         val oppfyltMinstEttKrav = arbeidInntektMedGap || vedtakIMedl.resultat
         val ingenInntruffet = andreDelVurdering.all { !it.resultat }
 
@@ -471,11 +471,11 @@ object ForutgåendeMedlemskapVurderingService {
     }
 
     private fun oppfyllerSammenhengendePerioderMedEttMånedsgap(
-        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+        grunnlag: ForutgåendeMedlemskapRegisterOgSøknadGrunnlag,
         forutgåendePeriode: Periode
     ): Boolean {
         val inntektINorgeGrunnlag =
-            grunnlag.forutgåendeMedlemskapGrunnlag?.inntekterINorgeGrunnlag?.filter { it.beloep != 0.0 }
+            grunnlag.inntekterINorgeGrunnlag?.alleInntekter()?.filter { it.beloep != 0.0 }
         val inntekterINorgePerioder = inntektINorgeGrunnlag?.map { it.periode }
 
         return sammenhengendePerioderMedEttMånedsgap(inntekterINorgePerioder, forutgåendePeriode)

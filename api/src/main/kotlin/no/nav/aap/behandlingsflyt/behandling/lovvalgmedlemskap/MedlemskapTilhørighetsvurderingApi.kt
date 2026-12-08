@@ -5,8 +5,9 @@ import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.route
 import no.nav.aap.behandlingsflyt.Tags
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapFaktaGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapRegisterOgSøknadGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.MedlemskapLovvalgRegisterGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeDelvurderingRepository
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeMedlemskapVurderingService
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.KanBehandlesAutomatiskVurdering
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.LovvalgDelvurderingRepository
@@ -68,38 +69,14 @@ fun NormalOpenAPIRoute.medlemskapTilhørighetsvurderingApi(
                 ),
                 null, modules = arrayOf(TagModule(listOf(Tags.Behandling)))
             ) { req ->
-                val vurdering = dataSource.transaction { connection ->
+                val vurdering = dataSource.transaction(readOnly = true) { connection ->
                     val repositoryProvider = repositoryRegistry.provider(connection)
-                    val forutgåendeMedlemskapRepository =
-                        repositoryProvider.provide<ForutgåendeMedlemskapRepository>()
-                    val oppgittUtenlandsopplysningerRepository =
-                        repositoryProvider.provide<OppgittUtenlandsopplysningerRepository>()
                     val behandling =
                         repositoryProvider.provide<BehandlingRepository>().hent(BehandlingReferanse(req.referanse))
-                    val sak = repositoryProvider.provide<SakRepository>().hent(behandling.sakId)
-
-                    val personopplysningGrunnlag = repositoryProvider.provide<PersonopplysningForutgåendeRepository>()
+                    val lagretDelvurdering = repositoryProvider.provide<ForutgåendeDelvurderingRepository>()
                         .hentHvisEksisterer(behandling.id)
-                    if (personopplysningGrunnlag == null) {
-                        // Steget har ikke fått kjørt enda, så
-                        return@transaction KanBehandlesAutomatiskVurdering(false, emptyList())
-                    }
-
-                    val medlemskapArbeidInntektGrunnlag =
-                        forutgåendeMedlemskapRepository.hentHvisEksisterer(behandling.id)
-
-                    val oppgittUtenlandsOppholdGrunnlag =
-                        oppgittUtenlandsopplysningerRepository.hentOppgittUtenlandsOppholdHvisEksisterer(behandling.id)
-                            ?: oppgittUtenlandsopplysningerRepository.hentSistRelevanteOppgitteUtenlandsOppholdHvisEksisterer(
-                                sak.id
-                            )
-
-                    ForutgåendeMedlemskapVurderingService.vurderTilhørighet(
-                        ForutgåendeMedlemskapFaktaGrunnlag(
-                            medlemskapArbeidInntektGrunnlag, personopplysningGrunnlag, oppgittUtenlandsOppholdGrunnlag
-                        ),
-                        sak.rettighetsperiode
-                    )
+                    lagretDelvurdering?.vurdering()
+                        ?: utledFallbackForutgåendeVurdering(repositoryProvider, behandling)
                 }
                 respond(vurdering)
             }
@@ -140,6 +117,38 @@ private fun utledFallbackKanBehandlesAutomatiskVurdering(
             oppgittUtenlandsOppholdGrunnlag,
             vurderBosattStatusOgNorskStatsborgerskap =
                 unleashGateway.isEnabled(BehandlingsflytFeature.BosattStatsborgerskapGjennomslipp),
+        ),
+        sak.rettighetsperiode
+    )
+}
+
+private fun utledFallbackForutgåendeVurdering(
+    repositoryProvider: RepositoryProvider,
+    behandling: Behandling
+): KanBehandlesAutomatiskVurdering {
+    val oppgittUtenlandsopplysningerRepository =
+        repositoryProvider.provide<OppgittUtenlandsopplysningerRepository>()
+    val sak = repositoryProvider.provide<SakRepository>().hent(behandling.sakId)
+
+    val personopplysningGrunnlag = repositoryProvider.provide<PersonopplysningForutgåendeRepository>()
+        .hentHvisEksisterer(behandling.id)
+    if (personopplysningGrunnlag == null) {
+        // Steget har ikke fått kjørt enda, så ingen vurdering kan gis ut
+        return KanBehandlesAutomatiskVurdering(false, emptyList())
+    }
+
+    val medlemskapArbeidInntektGrunnlag =
+        repositoryProvider.provide<ForutgåendeMedlemskapRepository>().hentHvisEksisterer(behandling.id)
+
+    val oppgittUtenlandsOppholdGrunnlag =
+        oppgittUtenlandsopplysningerRepository.hentOppgittUtenlandsOppholdHvisEksisterer(behandling.id)
+            ?: oppgittUtenlandsopplysningerRepository.hentSistRelevanteOppgitteUtenlandsOppholdHvisEksisterer(
+                sak.id
+            )
+
+    return ForutgåendeMedlemskapVurderingService.vurderTilhørighet(
+        ForutgåendeMedlemskapRegisterOgSøknadGrunnlag.fra(
+            medlemskapArbeidInntektGrunnlag, personopplysningGrunnlag, oppgittUtenlandsOppholdGrunnlag
         ),
         sak.rettighetsperiode
     )

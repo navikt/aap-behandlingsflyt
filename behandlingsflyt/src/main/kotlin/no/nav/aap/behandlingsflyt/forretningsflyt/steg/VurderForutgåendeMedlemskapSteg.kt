@@ -4,10 +4,13 @@ import no.nav.aap.behandlingsflyt.arena.ArenaMigreringMapper
 import no.nav.aap.behandlingsflyt.arena.ArenaMigreringService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovMetadataUtleder
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovService
-import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapGrunnlag
+import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
 import no.nav.aap.behandlingsflyt.behandling.lovvalg.ForutgåendeMedlemskapFaktaGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderingerImpl
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.BeregnForutgåendeDelvurderinger
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeDelvurderingRepository
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeDelvurderingerSporingGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeMedlemskapvilkåret
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårsresultat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårsresultatRepository
@@ -16,7 +19,10 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.ForutgåendeMedlemskapRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.utenlandsopphold.OppgittUtenlandsopplysningerRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.PersonopplysningForutgåendeRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeRepository
 import no.nav.aap.behandlingsflyt.flyt.steg.BehandlingSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.FlytSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.Fullført
@@ -25,17 +31,20 @@ import no.nav.aap.behandlingsflyt.flyt.steg.StegResultat
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.VurderingType
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
+import no.nav.aap.etterlevelse.sporing.SporingService
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.tidslinje.orEmpty
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.lookup.repository.RepositoryProvider
+import java.time.LocalDate
 
 class VurderForutgåendeMedlemskapSteg private constructor(
     private val vilkårsresultatRepository: VilkårsresultatRepository,
@@ -45,6 +54,11 @@ class VurderForutgåendeMedlemskapSteg private constructor(
     private val sykdomRepository: SykdomRepository,
     private val tidligereVurderinger: TidligereVurderinger,
     private val avklaringsbehovService: AvklaringsbehovService,
+    private val forutgåendeDelvurderingRepository: ForutgåendeDelvurderingRepository,
+    private val stønadsperiodeRepository: StønadsperiodeRepository,
+    private val kravRepository: KravRepository,
+    private val behandlingRepository: BehandlingRepository,
+    private val sporingService: SporingService,
     private val arenaMigreringService: ArenaMigreringService,
     private val unleashGateway: UnleashGateway,
 ) : BehandlingSteg, AvklaringsbehovMetadataUtleder, MigrerVurderingFraArena {
@@ -57,6 +71,11 @@ class VurderForutgåendeMedlemskapSteg private constructor(
         sykdomRepository = repositoryProvider.provide(),
         tidligereVurderinger = TidligereVurderingerImpl(repositoryProvider, gatewayProvider),
         avklaringsbehovService = AvklaringsbehovService(repositoryProvider, gatewayProvider),
+        forutgåendeDelvurderingRepository = repositoryProvider.provide(),
+        stønadsperiodeRepository = repositoryProvider.provide(),
+        kravRepository = repositoryProvider.provide(),
+        behandlingRepository = repositoryProvider.provide(),
+        sporingService = SporingService(repositoryProvider, gatewayProvider),
         arenaMigreringService = ArenaMigreringService(repositoryProvider, gatewayProvider),
         unleashGateway = gatewayProvider.provide(),
     )
@@ -70,7 +89,8 @@ class VurderForutgåendeMedlemskapSteg private constructor(
             migrerVurderingFraArena(kontekst)
         }
 
-        val grunnlag by lazy { hentGrunnlag(kontekst.sakId, kontekst.behandlingId) }
+        val grunnlag = lazy { hentGrunnlag(kontekst.sakId, kontekst.behandlingId) }
+        opprettDelvurderinger(kontekst, grunnlag)
 
         avklaringsbehovService.oppdaterAvklaringsbehovForPeriodisertYtelsesvilkårTilstrekkeligVurdert(
             definisjon = Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP,
@@ -83,7 +103,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
                     .orEmpty()
             },
             kontekst = kontekst,
-            tilbakestillGrunnlag = { tilbakestillGrunnlagNy(kontekst, grunnlag.forutgåendeMedlemskapGrunnlag) },
+            tilbakestillGrunnlag = { tilbakestillGrunnlagNy(kontekst, grunnlag.value.manuelleVurderinger) },
         )
 
         when (kontekst.vurderingType) {
@@ -112,19 +132,94 @@ class VurderForutgåendeMedlemskapSteg private constructor(
 
     private fun tilbakestillGrunnlagNy(
         kontekst: FlytKontekstMedPerioder,
-        grunnlag: ForutgåendeMedlemskapGrunnlag?
+        eksisterendeVurderinger: List<ManuellVurderingForForutgåendeMedlemskap>
     ) {
         val forrigeVurderinger = kontekst.forrigeBehandlingId?.let { forrigeBehandlingId ->
             forutgåendeMedlemskapRepository.hentHvisEksisterer(forrigeBehandlingId)
                 ?.vurderinger
         } ?: emptyList()
 
-        if (forrigeVurderinger.toSet() != grunnlag?.vurderinger?.toSet()) {
+        if (forrigeVurderinger.toSet() != eksisterendeVurderinger.toSet()) {
             forutgåendeMedlemskapRepository.lagreVurderinger(
                 kontekst.behandlingId,
                 forrigeVurderinger,
             )
         }
+    }
+
+    private fun opprettDelvurderinger(
+        kontekst: FlytKontekstMedPerioder,
+        grunnlag: Lazy<ForutgåendeMedlemskapFaktaGrunnlag>,
+    ) {
+        when (kontekst.vurderingType) {
+            VurderingType.FØRSTEGANGSBEHANDLING,
+            VurderingType.MIGRER_RETTIGHETSPERIODE,
+            VurderingType.MIGERING_FRA_ARENA,
+            VurderingType.REVURDERING -> {
+                if (tidligereVurderinger.harBehandlingsgrunnlag(kontekst, type())) {
+                    oppdaterDelvurderinger(kontekst, grunnlag)
+                }
+            }
+
+            VurderingType.EFFEKTUER_AKTIVITETSPLIKT,
+            VurderingType.EFFEKTUER_AKTIVITETSPLIKT_11_9,
+            VurderingType.MELDEKORT,
+            VurderingType.UTVID_VEDTAKSLENGDE,
+            VurderingType.AUTOMATISK_BREV,
+            VurderingType.G_REGULERING,
+            VurderingType.OVERGANG_UFORE_STANS,
+            VurderingType.IKKE_RELEVANT -> {
+            }
+        }
+    }
+
+    private fun oppdaterDelvurderinger(
+        kontekst: FlytKontekstMedPerioder,
+        faktaGrunnlag: Lazy<ForutgåendeMedlemskapFaktaGrunnlag>,
+    ) {
+        val relevanteDatoer = utledRelevanteDatoer(kontekst)
+        val grunnlag = ForutgåendeDelvurderingerSporingGrunnlag(
+            behandlingId = kontekst.behandlingId,
+            relevanteDatoer = relevanteDatoer,
+            forrigeBehandlingsVurderinger = kontekst.forrigeBehandlingId
+                ?.let { forrigeBehandlingId -> forutgåendeDelvurderingRepository.hentAlle(forrigeBehandlingId) }
+                .orEmpty(),
+            eksisterendeVurderinger = forutgåendeDelvurderingRepository.hentAlle(kontekst.behandlingId),
+            register = faktaGrunnlag.value.register,
+        )
+
+        sporingService.kjørMedSporing(
+            behandling = behandlingRepository.hent(kontekst.behandlingId),
+            sporbar = BeregnForutgåendeDelvurderinger,
+            sporbartResultatRepo = forutgåendeDelvurderingRepository,
+            grunnlag = grunnlag,
+        )
+    }
+
+    private fun utledRelevanteDatoer(kontekst: FlytKontekstMedPerioder): List<LocalDate> {
+        val stønadsperiodeGrunnlag = requireNotNull(stønadsperiodeRepository.hentHvisEksisterer(kontekst.behandlingId)) {
+            "Mangler stønadsperiodegrunnlag for behandling ${kontekst.behandlingId}"
+        }
+        val kravGrunnlag = requireNotNull(kravRepository.hentHvisEksisterer(kontekst.behandlingId)) {
+            "Mangler kravgrunnlag for behandling ${kontekst.behandlingId}"
+        }
+        val relevanteDatoer = stønadsperiodeGrunnlag
+            .gjeldendeVurderingerForGjeldendeKrav(kravGrunnlag)
+            .filter {
+                it.relevantKravType in setOf(
+                    RelevantKravType.NY_STØNADSPERIODE,
+                    RelevantKravType.MIGRERT_STØNADSPERIODE,
+                )
+            }
+            .map { it.startDato }
+            .distinct()
+            .sorted()
+
+        require(relevanteDatoer.isNotEmpty()) {
+            "Må ha minst ett relevant krav å vurdere forutgående medlemskap for behandling ${kontekst.behandlingId}"
+        }
+
+        return relevanteDatoer
     }
 
     private fun perioderSomIkkeErTilstrekkeligVurdert (
@@ -134,7 +229,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
         val relevantTidslinje = nårVurderingErRelevant(kontekst)
         val automatiskVilkårsvurderingLovvalg =
             vilkårsvurderingForutgåendeMedlemskapUtenManuelleVurderinger(kontekst, grunnlag).mapValue { it.erOppfylt() }
-        val manuelleVurderinger = grunnlag.forutgåendeMedlemskapGrunnlag?.gjeldendeVurderinger()
+        val manuelleVurderinger = grunnlag.gjeldendeManuelleVurderinger()
 
         return Tidslinje.map3(relevantTidslinje, manuelleVurderinger.orEmpty(), automatiskVilkårsvurderingLovvalg) { relevant, manuellVurdering, automatiskVurdering ->
             relevant == true && manuellVurdering == null && automatiskVurdering != true
@@ -201,11 +296,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
         grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
     ): Tidslinje<Vilkårsvurdering> {
         val vilkårsresultat = Vilkårsresultat()
-        val grunnlagUtenManuellVurdering = grunnlag.copy(
-            forutgåendeMedlemskapGrunnlag = grunnlag.forutgåendeMedlemskapGrunnlag?.copy(
-                vurderinger = emptyList()
-            )
-        )
+        val grunnlagUtenManuellVurdering = grunnlag.copy(manuelleVurderinger = emptyList())
 
         if (harYrkesskadeSammenheng(kontekst)) {
             ForutgåendeMedlemskapvilkåret(
@@ -232,12 +323,11 @@ class VurderForutgåendeMedlemskapSteg private constructor(
                     sakId
                 )
 
-        val grunnlag = ForutgåendeMedlemskapFaktaGrunnlag(
+        return ForutgåendeMedlemskapFaktaGrunnlag.fra(
             forutgåendeMedlemskapArbeidInntektGrunnlag,
             personopplysningForutgåendeGrunnlag,
             oppgittUtenlandsOppholdGrunnlag
         )
-        return grunnlag
     }
 
     private fun vurderingsbehovSomTvingerAvklaringsbehov(): Set<Vurderingsbehov> =

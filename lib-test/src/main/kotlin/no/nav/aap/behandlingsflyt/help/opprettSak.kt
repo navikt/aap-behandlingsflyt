@@ -82,6 +82,19 @@ fun opprettInMemorySakOgBehandling(
     return sak to behandling
 }
 
+fun opprettInMemorySakOgKlage(): Triple<Sak, Behandling, Behandling> {
+    val (sak, behandling) = opprettInMemorySakOgBehandling()
+
+    val vurderingsbehovMedPeriode = listOf(Vurderingsbehov.MOTATT_KLAGE).map { VurderingsbehovMedPeriode(it) }
+
+    val klage = InMemoryBehandlingService.finnEllerOpprettOrdinærBehandling(
+        sak.id,
+        VurderingsbehovOgÅrsak(vurderingsbehovMedPeriode, ÅrsakTilOpprettelse.KLAGE)
+    )
+
+    return Triple(sak, behandling, klage)
+}
+
 fun opprettInMemorySakOgRevurdering(
     søknadsdato: LocalDate = LocalDate.now(),
     vurderingsbehov: List<Vurderingsbehov> = listOf(Vurderingsbehov.MOTTATT_SØKNAD),
@@ -126,12 +139,11 @@ fun opprettInMemorySakOgRevurdering(
         sak.id,
         VurderingsbehovOgÅrsak(vurderingsbehovMedPeriode, årsakTilOpprettelse)
     )
-
     if (medKrav) {
         InMemoryKravRepository.kopier(førstegangsbehandling.id, revurdering.id)
         InMemoryStønadsperiodeRepository.kopier(førstegangsbehandling.id, revurdering.id)
     }
-    
+
     check(førstegangsbehandling.id != revurdering.id)
     return Triple(sak, InMemoryBehandlingRepository.hent(førstegangsbehandling.id), revurdering)
 }

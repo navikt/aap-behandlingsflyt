@@ -36,7 +36,8 @@ internal fun forutgåendeRegisterdata(beløp: Double = 10_000.0) =
                 sluttdato = null
             )
         ),
-        inntektGrunnlag = listOf(
+        inntektPerDato = mapOf(
+            LocalDate.of(2025, 1, 1) to listOf(
             ArbeidsInntektMåned(
                 årMåned = YearMonth.of(2020, 6),
                 arbeidsInntektInformasjon = ArbeidsInntektInformasjon(
@@ -52,6 +53,7 @@ internal fun forutgåendeRegisterdata(beløp: Double = 10_000.0) =
                         )
                     )
                 )
+            )
             )
         ),
         enhetGrunnlag = listOf(EnhetGrunnlag(orgnummer = "999999999", orgNavn = "Testbedrift AS"))

@@ -12,8 +12,11 @@ import no.nav.aap.tilgang.Operasjon
 import no.nav.aap.tilgang.PersonTilgangRequest
 import no.nav.aap.tilgang.SakTilgangRequest
 import no.nav.aap.tilgang.TilgangResponse
+import java.util.concurrent.ConcurrentHashMap
 
 class TilgangFake : FakeServer() {
+    val behandlingstilganger = ConcurrentHashMap<String, TilgangResponse>()
+    val behandlingsforespørsler = ConcurrentHashMap<String, BehandlingTilgangRequest>()
     override val server = embeddedServer(Netty, port = 0, module = module())
     override fun start() { server.start() }
 
@@ -26,9 +29,11 @@ class TilgangFake : FakeServer() {
                 call.respond(TilgangResponse(true))
             }
             post("/tilgang/behandling") {
-                call.receive<BehandlingTilgangRequest>()
+                val forespørsel = call.receive<BehandlingTilgangRequest>()
+                val referanse = forespørsel.behandlingsreferanse.toString()
+                behandlingsforespørsler[referanse] = forespørsel
                 call.respond(
-                    TilgangResponse(
+                    behandlingstilganger[referanse] ?: TilgangResponse(
                         true,
                         tilgangIKontekst = mapOf(Operasjon.SAKSBEHANDLE to true)
                     )

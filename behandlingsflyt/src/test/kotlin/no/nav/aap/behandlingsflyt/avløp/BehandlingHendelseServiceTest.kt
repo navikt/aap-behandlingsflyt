@@ -2,6 +2,7 @@ package no.nav.aap.behandlingsflyt.avløp
 
 import io.mockk.spyk
 import io.mockk.verify
+import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
 import no.nav.aap.behandlingsflyt.faktagrunnlag.Faktagrunnlag
@@ -14,6 +15,12 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Ut
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.StrukturertDokument
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.arbeid.Status
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.arena.ArenaMaksdato
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.arena.ArenaVedtakStatus
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgRevurdering
 import no.nav.aap.behandlingsflyt.hendelse.avløp.BehandlingHendelseServiceImpl
@@ -23,6 +30,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.hendelse.GjenståendeSykedagerDto
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.GjenståendeSykedagerGrunnlagDto
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingType
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.NySakEtterOpphørArenaDto
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.NyÅrsakTilBehandlingV0
 import no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
@@ -37,9 +45,11 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryArenaMaksdatoRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryFlytJobbRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryGjenståendeSykedagerRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryKravRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryMottattDokumentRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryUnderveisRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
@@ -52,12 +62,15 @@ import no.nav.aap.komponenter.verdityper.Prosent
 import no.nav.aap.komponenter.verdityper.TimerArbeid
 import no.nav.aap.meldeplikt.MeldepliktStatus
 import no.nav.aap.motor.JobbInput
+import no.nav.aap.verdityper.dokument.JournalpostId
 import no.nav.aap.verdityper.dokument.Kanal
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.random.Random
 
@@ -139,6 +152,102 @@ class BehandlingHendelseServiceTest {
         behandlingHendelseService.stoppet(behandling, avklaringsbehoveneMedÉttÅpent())
 
         assertThat(oppgaveHendelse().gjenståendeSykedager).isNull()
+    }
+
+    @Test
+    fun `sender kant i kant med maksdato til oppgave når kravet dekker overgangen fra Arena`() {
+        val (behandlingHendelseService, behandling) = settOppFlyt()
+        lagreArenaMaksdato(behandling.id, MAKSDATO_FREDAG)
+        lagreSøknadKrav(behandling.id, MANDAG_ETTER_MAKSDATO)
+
+        behandlingHendelseService.stoppet(behandling, avklaringsbehoveneMedÉttÅpent())
+
+        assertThat(oppgaveHendelse().nySakEtterOpphørArena).isEqualTo(
+            NySakEtterOpphørArenaDto(
+                erKantIKant = true,
+                maksdato = MAKSDATO_FREDAG,
+                kravFradato = MANDAG_ETTER_MAKSDATO
+            )
+        )
+    }
+
+    @Test
+    fun `krav som starter før maksdato er kant i kant og ny sak etter opphør`() {
+        val (behandlingHendelseService, behandling) = settOppFlyt()
+        lagreArenaMaksdato(behandling.id, MAKSDATO_FREDAG)
+        lagreSøknadKrav(behandling.id, MAKSDATO_FREDAG.minusDays(10))
+
+        behandlingHendelseService.stoppet(behandling, avklaringsbehoveneMedÉttÅpent())
+
+        assertThat(oppgaveHendelse().nySakEtterOpphørArena).isEqualTo(
+            NySakEtterOpphørArenaDto(
+                erKantIKant = true,
+                maksdato = MAKSDATO_FREDAG,
+                kravFradato = MAKSDATO_FREDAG.minusDays(10)
+            )
+        )
+    }
+
+    @Test
+    fun `krav etter opphold etter maksdato er ny sak etter opphør, men ikke kant i kant`() {
+        val (behandlingHendelseService, behandling) = settOppFlyt()
+        lagreArenaMaksdato(behandling.id, MAKSDATO_FREDAG)
+        lagreSøknadKrav(behandling.id, MANDAG_ETTER_MAKSDATO.plusDays(1))
+
+        behandlingHendelseService.stoppet(behandling, avklaringsbehoveneMedÉttÅpent())
+
+        assertThat(oppgaveHendelse().nySakEtterOpphørArena).isEqualTo(
+            NySakEtterOpphørArenaDto(
+                erKantIKant = false,
+                maksdato = MAKSDATO_FREDAG,
+                kravFradato = MANDAG_ETTER_MAKSDATO.plusDays(1)
+            )
+        )
+    }
+
+    @Test
+    fun `sender ikke ny sak etter opphør til oppgave når Arena-saken mangler maksdato`() {
+        val (behandlingHendelseService, behandling) = settOppFlyt()
+        lagreArenaMaksdato(behandling.id, maksdato = null)
+        lagreSøknadKrav(behandling.id, MANDAG_ETTER_MAKSDATO)
+
+        behandlingHendelseService.stoppet(behandling, avklaringsbehoveneMedÉttÅpent())
+
+        assertThat(oppgaveHendelse().nySakEtterOpphørArena).isNull()
+    }
+
+    @Test
+    fun `sender ikke ny sak etter opphør til oppgave uten Arena-sak`() {
+        val (behandlingHendelseService, behandling) = settOppFlyt()
+        lagreSøknadKrav(behandling.id, MANDAG_ETTER_MAKSDATO)
+
+        behandlingHendelseService.stoppet(behandling, avklaringsbehoveneMedÉttÅpent())
+
+        assertThat(oppgaveHendelse().nySakEtterOpphørArena).isNull()
+    }
+
+    @Test
+    fun `sender maksdato uten kant i kant til oppgave når søknadskrav mangler`() {
+        val (behandlingHendelseService, behandling) = settOppFlyt(medKrav = false)
+        lagreArenaMaksdato(behandling.id, MAKSDATO_FREDAG)
+
+        behandlingHendelseService.stoppet(behandling, avklaringsbehoveneMedÉttÅpent())
+
+        assertThat(oppgaveHendelse().nySakEtterOpphørArena).isEqualTo(
+            NySakEtterOpphørArenaDto(erKantIKant = false, maksdato = MAKSDATO_FREDAG, kravFradato = null)
+        )
+    }
+
+    @Test
+    fun `sender ikke ny sak etter opphør til oppgave for revurdering`() {
+        val (sak, behandling, revurdering) = opprettInMemorySakOgRevurdering()
+        lagreInnvilgelsePåForrigeBehandling(behandling, sak)
+        lagreArenaMaksdato(revurdering.id, MAKSDATO_FREDAG)
+        lagreSøknadKrav(revurdering.id, MANDAG_ETTER_MAKSDATO)
+
+        behandlingHendelseService().stoppet(revurdering, avklaringsbehoveneMedÉttÅpent())
+
+        assertThat(oppgaveHendelse().nySakEtterOpphørArena).isNull()
     }
 
     @Test
@@ -254,6 +363,39 @@ class BehandlingHendelseServiceTest {
 
     private fun nyBehandlingId() = BehandlingId(Random.nextLong(1_000_000, Long.MAX_VALUE))
 
+    private fun lagreArenaMaksdato(behandlingId: BehandlingId, maksdato: LocalDate?) {
+        InMemoryArenaMaksdatoRepository.lagre(
+            behandlingId,
+            ArenaMaksdato(
+                arenaSaksnummer = "2023-5",
+                vedtakStatus = ArenaVedtakStatus.AVSLUTTET,
+                maksdato = maksdato,
+                vedtakTil = maksdato,
+                vedtakId = 1,
+                harForlengelseEtter11_12 = false
+            )
+        )
+    }
+
+    private fun lagreSøknadKrav(behandlingId: BehandlingId, vararg muligRettFra: LocalDate) {
+        InMemoryKravRepository.lagre(
+            behandlingId,
+            muligRettFra.map { dato ->
+                RelevantSøknadKrav(
+                    referanse = Kravreferanse.ny(),
+                    journalpostId = JournalpostId("123"),
+                    vurdertAv = SYSTEMBRUKER,
+                    begrunnelse = "Test",
+                    vurdertIBehandling = behandlingId,
+                    opprettet = Instant.now(),
+                    søknadsdato = Søknadsdato(dato, SøknadsdatoÅrsak.SøknadMottatt, begrunnelse = "Test"),
+                    overstyrMuligRettFra = null,
+                    muligRettFra = dato
+                )
+            }.toSet()
+        )
+    }
+
     private fun oppgaveHendelse(): BehandlingFlytStoppetHendelse {
         val calls = mutableListOf<JobbInput>()
         verify { flytJobbRepository.leggTil(capture(calls)) }
@@ -271,11 +413,13 @@ class BehandlingHendelseServiceTest {
             BehandlingService(inMemoryRepositoryProvider, gatewayProvider),
             AvklaringsbehovService(inMemoryRepositoryProvider, gatewayProvider),
             InMemoryGjenståendeSykedagerRepository,
+            InMemoryKravRepository,
+            InMemoryArenaMaksdatoRepository,
         )
     }
 
-    private fun settOppFlyt(): Pair<BehandlingHendelseServiceImpl, Behandling> {
-        val (_, behandling) = opprettInMemorySakOgBehandling()
+    private fun settOppFlyt(medKrav: Boolean = true): Pair<BehandlingHendelseServiceImpl, Behandling> {
+        val (_, behandling) = opprettInMemorySakOgBehandling(medKrav = medKrav)
 
         return Pair(behandlingHendelseService(), behandling)
     }
@@ -309,5 +453,10 @@ class BehandlingHendelseServiceTest {
                     meldedato = null
                 )
             ), object : Faktagrunnlag {})
+    }
+
+    private companion object {
+        val MAKSDATO_FREDAG: LocalDate = 2 januar 2026
+        val MANDAG_ETTER_MAKSDATO: LocalDate = 5 januar 2026
     }
 }

@@ -6,6 +6,7 @@ import no.nav.aap.behandlingsflyt.behandling.lovvalg.EnhetGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.ArbeidsInntektInformasjon
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.ArbeidsInntektMåned
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.tilDomene
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.Inntekt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.aordning.Virksomhet
 import no.nav.aap.behandlingsflyt.help.finnEllerOpprettBehandling
@@ -88,7 +89,7 @@ class MedlemskapUnntakForutgåendeRepositoryImplTest {
             medlemskapArbeidInntektForutgåendeRepo.lagreArbeidsforholdOgInntektINorge(
                 behandlingId = behandling.id,
                 arbeidGrunnlag = arbeidGrunnlag(),
-                inntektGrunnlag = inntektGrunnlag(),
+                inntekterForKrav = mapOf(LocalDate.of(2025, 1, 1) to inntektGrunnlag()).tilDomene(enhetGrunnlags()),
                 medlId = medlId,
                 enhetGrunnlag = enhetGrunnlags()
             )
@@ -129,7 +130,7 @@ class MedlemskapUnntakForutgåendeRepositoryImplTest {
             medlemskapArbeidInntektForutgåendeRepo.lagreArbeidsforholdOgInntektINorge(
                 behandlingId = behandling.id,
                 arbeidGrunnlag = arbeidGrunnlag(),
-                inntektGrunnlag = inntektGrunnlag(),
+                inntekterForKrav = mapOf(LocalDate.of(2025, 1, 1) to inntektGrunnlag()).tilDomene(enhetGrunnlags()),
                 medlId = medlId,
                 enhetGrunnlag = enhetGrunnlags()
             )
@@ -174,9 +175,9 @@ class MedlemskapUnntakForutgåendeRepositoryImplTest {
             val medlemskapArbeidInntektGrunnlag =
                 medlemskapArbeidInntektForutgåendeRepo.hentHvisEksisterer(revurdering.id)
 
-            assertThat(medlemskapArbeidInntektGrunnlag?.inntekterINorgeGrunnlag?.size).isEqualTo(2)
-            assertThat(medlemskapArbeidInntektGrunnlag?.arbeiderINorgeGrunnlag?.size).isEqualTo(1)
-            assertThat(medlemskapArbeidInntektGrunnlag?.medlemskapUnntakGrunnlag).isNotNull
+            assertThat(medlemskapArbeidInntektGrunnlag?.registerGrunnlag?.inntekterINorgeGrunnlag?.alleInntekter()?.size).isEqualTo(2)
+            assertThat(medlemskapArbeidInntektGrunnlag?.registerGrunnlag?.arbeiderINorgeGrunnlag?.size).isEqualTo(1)
+            assertThat(medlemskapArbeidInntektGrunnlag?.registerGrunnlag?.medlemskapUnntakGrunnlag).isNotNull
             assertThat(medlemskapArbeidInntektGrunnlag?.vurderinger?.size).isEqualTo(3)
         }
     }
@@ -218,7 +219,7 @@ class MedlemskapUnntakForutgåendeRepositoryImplTest {
             medlemskapArbeidInntektForutgåendeRepo.lagreArbeidsforholdOgInntektINorge(
                 behandlingId = behandling.id,
                 arbeidGrunnlag = arbeidGrunnlag(),
-                inntektGrunnlag = inntektGrunnlag(),
+                inntekterForKrav = mapOf(LocalDate.of(2025, 1, 1) to inntektGrunnlag()).tilDomene(enhetGrunnlags()),
                 medlId = medlId,
                 enhetGrunnlag = enhetGrunnlags()
             )

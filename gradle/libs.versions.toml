@@ -1,12 +1,12 @@
 [versions]
-komponenter = "3.0.5"
+komponenter = "3.0.7"
 tilgang = "1.0.247"
 utbetaling = "0.0.143"
-brev = "0.0.299"
+brev = "0.0.301"
 meldekort = "0.0.239"
 apiIntern = "0.0.115"
-dokumentinnhenting = "0.0.13"
-arenaoppslag = "0.7.40"
+dokumentinnhenting = "0.0.14"
+arenaoppslag = "0.7.42"
 
 [libraries]
 archunit = { module = "com.tngtech.archunit:archunit", version = "1.5.1" }
