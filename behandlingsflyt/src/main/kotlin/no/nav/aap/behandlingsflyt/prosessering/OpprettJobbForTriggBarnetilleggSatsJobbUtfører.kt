@@ -1,6 +1,8 @@
 package no.nav.aap.behandlingsflyt.prosessering
 
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.lookup.repository.RepositoryProvider
 import no.nav.aap.motor.FlytJobbRepository
@@ -13,34 +15,32 @@ import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * Denne jobben brukes til å automatisk sende ut brev ved endring av barnetillegg-sats. Jobben må konfigureres til å
  * kjøre første hverdagen i januar kl 09:00 hvert år. Dersom kjøringen skal ha effekt må følgende gjøres:
  * - Verifiser at brevet som sendes er oppdatert med riktig innhold
- * - Oppdater [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon]
- *   - [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.JobbKonfigurasjon.erAktiv] må settes til `true`
+ * - Feature toggle [BehandlingsflytFeature.BarnetilleggSatsendring] må skrus på i Unleash
  *
- * Etter at jobben er kjørt og verifisert OK kan
- * [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.JobbKonfigurasjon.erAktiv] settes tilbake til `false`.
+ * Etter at jobben er kjørt og verifisert OK kan toggelen skrus av igjen.
  *
- * Brevreferansen ([unikBrevreferanseForSak]) utledes av datoen jobben kjører (første hverdag etter nyttår), slik at
- * den er lik på alle pods og endres automatisk hvert år. Hensikten er å ikke sende duplikate brev.
+ * Brevreferansen utledes av [kjøreDatoForÅrligSatsendringsjobb] (første hverdag etter nyttår), slik at den er lik på
+ * alle pods og endres automatisk hvert år. Hensikten er å ikke sende duplikate brev.
  */
 class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
     val sakRepository: SakRepository,
-    private val flytJobbRepository: FlytJobbRepository
+    private val flytJobbRepository: FlytJobbRepository,
+    private val unleashGateway: UnleashGateway
 ) : JobbUtfører {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
     override fun utfør(input: JobbInput) {
 
-        if (!jobbKonfigurasjon.erAktiv) {
+        if (unleashGateway.isDisabled(BehandlingsflytFeature.BarnetilleggSatsendring)) {
             log.warn(
-                "Jobb OpprettJobbForTriggBarnetilleggSatsJobbUtfører er ikke aktiv." +
-                        "Jobben må konfigureres og settes til aktiv dersom det skal opprettes nye behandlinger om endring av barnetillegg-sats for saker med barnetillegg."
+                "Jobb OpprettJobbForTriggBarnetilleggSatsJobbUtfører er ikke aktiv. " +
+                        "Feature toggle BarnetilleggSatsendring må skrus på dersom det skal opprettes nye behandlinger om endring av barnetillegg-sats for saker med barnetillegg."
             )
             return
         }
@@ -63,11 +63,7 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
     companion object : ProvidersJobbSpesifikasjon {
         var klokke: Clock = Clock.systemDefaultZone()
 
-        private val formatter = DateTimeFormatter.ofPattern("ddMMyyyy")
-        var jobbKonfigurasjon: JobbKonfigurasjon = JobbKonfigurasjon(erAktiv = false)
-
-        fun unikBrevreferanseForSak(): String =
-            førsteHverdagEtterNyttår(LocalDate.now(klokke).year).format(formatter)
+        fun kjøreDatoForÅrligSatsendringsjobb(): LocalDate = førsteHverdagEtterNyttår(LocalDate.now(klokke).year)
 
         override val type = "satsendring-lag-jobber"
         override val navn = "Finn saker med barnetillegg, og queue jobber for dem."
@@ -94,9 +90,8 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
             return OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
                 sakRepository = repositoryProvider.provide(),
                 flytJobbRepository = repositoryProvider.provide(),
+                unleashGateway = gatewayProvider.provide(),
             )
         }
     }
-
-    data class JobbKonfigurasjon(val erAktiv: Boolean)
 }

@@ -36,7 +36,8 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
-import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.test.FakePersoner
 import no.nav.aap.behandlingsflyt.test.PersonNavn
 import no.nav.aap.behandlingsflyt.test.modell.TestPerson
@@ -56,7 +57,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.assertTrue
 
-class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
+object BarnetilleggSatsendringPåskruddUnleash : FakeUnleashBaseWithDefaultDisabled(
+    listOf(BehandlingsflytFeature.IngenValidering, BehandlingsflytFeature.BarnetilleggSatsendring)
+)
+
+class BarnFlytTest : AbstraktFlytOrkestratorTest(BarnetilleggSatsendringPåskruddUnleash::class) {
 
     @AfterEach
     fun tilbakestillKlokke() {
@@ -161,8 +166,6 @@ class BarnFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
         }
         assertThat(sakerMedBarnetillegg).containsExactly(behandling.sakId)
 
-        OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon =
-            OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon.copy(erAktiv = true)
         // Første hverdag etter nyttår 2026
         OpprettJobbForTriggBarnetilleggSatsJobbUtfører.klokke =
             Clock.fixed(LocalDate.of(2026, 1, 2).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault())

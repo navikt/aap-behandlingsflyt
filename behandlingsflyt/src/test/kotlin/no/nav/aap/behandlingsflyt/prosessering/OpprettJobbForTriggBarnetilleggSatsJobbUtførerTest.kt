@@ -18,16 +18,16 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtførerTest {
     }
 
     @Test
-    fun `brevreferanse følger første hverdag etter nyttår for året`() {
+    fun `kjøredato følger første hverdag etter nyttår for året`() {
         val opprinnelig = OpprettJobbForTriggBarnetilleggSatsJobbUtfører.klokke
         try {
             OpprettJobbForTriggBarnetilleggSatsJobbUtfører.klokke =
                 Clock.fixed(Instant.parse("2026-12-20T10:00:00Z"), ZoneOffset.UTC)
-            assertThat(OpprettJobbForTriggBarnetilleggSatsJobbUtfører.unikBrevreferanseForSak()).isEqualTo("02012026")
+            assertThat(OpprettJobbForTriggBarnetilleggSatsJobbUtfører.kjøreDatoForÅrligSatsendringsjobb()).isEqualTo(LocalDate.of(2026, 1, 2))
 
             OpprettJobbForTriggBarnetilleggSatsJobbUtfører.klokke =
                 Clock.fixed(Instant.parse("2027-01-04T09:00:00Z"), ZoneOffset.UTC)
-            assertThat(OpprettJobbForTriggBarnetilleggSatsJobbUtfører.unikBrevreferanseForSak()).isEqualTo("04012027")
+            assertThat(OpprettJobbForTriggBarnetilleggSatsJobbUtfører.kjøreDatoForÅrligSatsendringsjobb()).isEqualTo(LocalDate.of(2027, 1, 4))
         } finally {
             OpprettJobbForTriggBarnetilleggSatsJobbUtfører.klokke = opprinnelig
         }
