@@ -162,7 +162,7 @@ class MeldingOmVedtakBrevSteg(
         return when (brevBehov) {
             is BarnetilleggSatsRegulering -> {
                 val sak = sakRepository.hent(kontekst.sakId)
-                "${sak.saksnummer}-${brevBehov.typeBrev}-${OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon.unikBrevreferanseForSak}"
+                "${sak.saksnummer}-${brevBehov.typeBrev}-${OpprettJobbForTriggBarnetilleggSatsJobbUtfører.unikBrevreferanseForSak()}"
             }
 
             is UtvidVedtakslengde -> {

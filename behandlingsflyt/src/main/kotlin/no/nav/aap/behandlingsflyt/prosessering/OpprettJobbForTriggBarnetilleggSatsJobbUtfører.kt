@@ -20,13 +20,13 @@ import java.time.format.DateTimeFormatter
  * kjøre første hverdagen i januar kl 09:00 hvert år. Dersom kjøringen skal ha effekt må følgende gjøres:
  * - Verifiser at brevet som sendes er oppdatert med riktig innhold
  * - Oppdater [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon]
- *   - [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.JobbKonfigurasjon.unikBrevreferanseForSak] må endres for at det
- *     skal sendes et nytt brev. Man kan f.eks. bruke et datostempel for dagen brevet skal sendes, eller dato satsen
- *     endres. Hensikten med variabelen er å ikke sende duplikate brev.
  *   - [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.JobbKonfigurasjon.erAktiv] må settes til `true`
  *
  * Etter at jobben er kjørt og verifisert OK kan
  * [OpprettJobbForTriggBarnetilleggSatsJobbUtfører.JobbKonfigurasjon.erAktiv] settes tilbake til `false`.
+ *
+ * Brevreferansen ([unikBrevreferanseForSak]) utledes av datoen jobben kjører (første hverdag etter nyttår), slik at
+ * den er lik på alle pods og endres automatisk hvert år. Hensikten er å ikke sende duplikate brev.
  */
 class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
     val sakRepository: SakRepository,
@@ -64,11 +64,10 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
         var klokke: Clock = Clock.systemDefaultZone()
 
         private val formatter = DateTimeFormatter.ofPattern("ddMMyyyy")
-        private val datoForJobb = LocalDate.now().format(formatter)
-        var jobbKonfigurasjon: JobbKonfigurasjon = JobbKonfigurasjon(
-            erAktiv = false,
-            unikBrevreferanseForSak = datoForJobb
-        )
+        var jobbKonfigurasjon: JobbKonfigurasjon = JobbKonfigurasjon(erAktiv = false)
+
+        fun unikBrevreferanseForSak(): String =
+            førsteHverdagEtterNyttår(LocalDate.now(klokke).year).format(formatter)
 
         override val type = "satsendring-lag-jobber"
         override val navn = "Finn saker med barnetillegg, og queue jobber for dem."
@@ -99,5 +98,5 @@ class OpprettJobbForTriggBarnetilleggSatsJobbUtfører(
         }
     }
 
-    data class JobbKonfigurasjon(val erAktiv: Boolean, val unikBrevreferanseForSak: String)
+    data class JobbKonfigurasjon(val erAktiv: Boolean)
 }
