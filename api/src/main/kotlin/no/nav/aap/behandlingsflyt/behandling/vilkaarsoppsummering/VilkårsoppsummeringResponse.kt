@@ -5,41 +5,38 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.AvklaringsbehovKode
 import java.time.LocalDate
 
 data class VilkårsoppsummeringResponse(
-    val kort: List<VilkårskortDto>
+    val avklaringsbehov: List<AvklaringsbehovVurderingerDto>
 ) {
     override fun toString() = "VilkårsoppsummeringResponse"
 }
 
-data class VilkårskortDto(
+data class AvklaringsbehovVurderingerDto(
     val avklaringsbehovKode: AvklaringsbehovKode,
-    val perioder: List<VilkårsperiodeDto>,
-    /** Hvem som kvalitetssikret vilkåret. Gjelder hele avklaringsbehovet, ikke enkeltperioder. */
+    val vurderinger: List<PeriodevurderingDto>,
     val kvalitetssikretAv: VurdertAvResponse? = null,
-    /** Hvem som tok totrinnsbeslutningen for vilkåret. Gjelder hele avklaringsbehovet, ikke enkeltperioder. */
     val besluttetAv: VurdertAvResponse? = null,
 ) {
-    override fun toString() = "VilkårskortDto"
+    override fun toString() = "AvklaringsbehovVurderingerDto"
 }
 
-data class VilkårsperiodeDto(
+data class PeriodevurderingDto(
     val fom: LocalDate?,
     val tom: LocalDate?,
     val status: VurderingStatus?,
     val innhold: VurderingInnhold,
-    val erNy: Boolean,
-    /** Hvem som skrev vurderingen for denne perioden. */
+    val vurdertIDenneBehandlingen: Boolean,
     val vurdertAv: VurdertAvResponse?,
-    val tidligereVurderinger: List<TidligereVurderingDto>
+    val tidligereVurderinger: List<TidligerePeriodevurderingDto>
 ) {
-    override fun toString() = "VilkårsperiodeDto"
+    override fun toString() = "PeriodevurderingDto"
 }
 
-data class TidligereVurderingDto(
+data class TidligerePeriodevurderingDto(
     val fom: LocalDate?,
     val tom: LocalDate?,
     val status: VurderingStatus?,
     val innhold: VurderingInnhold,
     val vurdertAv: VurdertAvResponse?
 ) {
-    override fun toString() = "TidligereVurderingDto"
+    override fun toString() = "TidligerePeriodevurderingDto"
 }

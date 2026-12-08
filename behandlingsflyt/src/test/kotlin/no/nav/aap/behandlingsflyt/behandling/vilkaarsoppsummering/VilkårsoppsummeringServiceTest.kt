@@ -88,10 +88,10 @@ class VilkårsoppsummeringServiceTest {
         )
         InMemorySykdomRepository.lagre(behandling.id, listOf(sykdom(behandling)))
 
-        val kort = service.utled(behandling)
-        assertThat(kort.map { it.avklaringsbehovKode })
+        val oppsummering = service.utled(behandling)
+        assertThat(oppsummering.map { it.avklaringsbehovKode })
             .containsExactly(Definisjon.AVKLAR_SYKDOM.kode, Definisjon.AVKLAR_BISTANDSBEHOV.kode)
-        val perioder = kort.last().perioder
+        val perioder = oppsummering.last().vurderinger
         assertThat(perioder.map { it.status })
             .containsExactly(VurderingStatus.OPPFYLT, VurderingStatus.IKKE_OPPFYLT)
         assertThat(perioder.first().tom).isEqualTo(30 juni 2026)
@@ -100,8 +100,8 @@ class VilkårsoppsummeringServiceTest {
         assertThat(perioder.last().innhold).isInstanceOf(BistandInnhold::class.java)
         assertThat((perioder.last().innhold as BistandInnhold).begrunnelse).isEqualTo("Bistand")
         assertThat((perioder.last().innhold as BistandInnhold).overgangBegrunnelse).isEqualTo("Begrunnelse for overgang")
-        assertThat((kort.first().perioder.single().innhold as SykdomInnhold).begrunnelse).isEqualTo("Sykdom")
-        assertThat(perioder).allMatch { it.erNy && it.tidligereVurderinger.isEmpty() }
+        assertThat((oppsummering.first().vurderinger.single().innhold as SykdomInnhold).begrunnelse).isEqualTo("Sykdom")
+        assertThat(perioder).allMatch { it.vurdertIDenneBehandlingen && it.tidligereVurderinger.isEmpty() }
         assertThat(perioder.first().vurdertAv).isEqualTo(VurdertAvIdent(saksbehandler, 2 januar 2026))
     }
 
@@ -126,11 +126,11 @@ class VilkårsoppsummeringServiceTest {
         InMemoryBistandRepository.lagre(gjeldende.id, listOf(eldst, videreført, nyere, ny))
         opprettBehov(gjeldende, Definisjon.AVKLAR_BISTANDSBEHOV)
 
-        val perioder = service.utled(gjeldende).single().perioder
+        val perioder = service.utled(gjeldende).single().vurderinger
         assertThat(perioder).hasSize(2)
-        assertThat(perioder.first().erNy).isTrue()
+        assertThat(perioder.first().vurdertIDenneBehandlingen).isTrue()
         assertThat(perioder.first().tidligereVurderinger.map { it.innhold.tekst() }).containsExactly("Nyere")
-        assertThat(perioder.last().erNy).isFalse()
+        assertThat(perioder.last().vurdertIDenneBehandlingen).isFalse()
         assertThat(perioder.last().tidligereVurderinger).isEmpty()
     }
 
@@ -152,7 +152,7 @@ class VilkårsoppsummeringServiceTest {
         InMemoryBistandRepository.lagre(gjeldende.id, listOf(gammel, fremtidig, ny))
         opprettBehov(gjeldende, Definisjon.AVKLAR_BISTANDSBEHOV)
 
-        val periode = service.utled(gjeldende).single().perioder.single()
+        val periode = service.utled(gjeldende).single().vurderinger.single()
         assertThat(periode.innhold.tekst()).isEqualTo("Ny")
         assertThat(periode.tidligereVurderinger.map { it.innhold.tekst() }).containsExactly("Ikke vedtatt")
     }
@@ -174,7 +174,7 @@ class VilkårsoppsummeringServiceTest {
         )
         opprettBehov(behandling, Definisjon.AVKLAR_BISTANDSBEHOV)
 
-        assertThat(service.utled(behandling).single().perioder.single().tidligereVurderinger.map { it.innhold.tekst() })
+        assertThat(service.utled(behandling).single().vurderinger.single().tidligereVurderinger.map { it.innhold.tekst() })
             .containsExactly("Vedtatt")
     }
 
@@ -194,11 +194,11 @@ class VilkårsoppsummeringServiceTest {
             }
         opprettBehov(behandling, Definisjon.SKRIV_SYKDOMSVURDERING_BREV)
 
-        val periode = service.utled(behandling).single().perioder.single()
+        val periode = service.utled(behandling).single().vurderinger.single()
         assertThat(periode.fom).isNull()
         assertThat(periode.tom).isNull()
         assertThat(periode.status).isNull()
-        assertThat(periode.erNy).isTrue()
+        assertThat(periode.vurdertIDenneBehandlingen).isTrue()
         assertThat(periode.innhold.tekst()).isEqualTo("Ny")
         assertThat(periode.tidligereVurderinger.map { it.innhold.tekst() }).containsExactly("Vedtatt")
     }
@@ -214,15 +214,15 @@ class VilkårsoppsummeringServiceTest {
         behovene.vurderKvalitet(Definisjon.AVKLAR_BISTANDSBEHOV, true, "ok", Bruker("Z222222"))
         behovene.vurderTotrinn(Definisjon.AVKLAR_BISTANDSBEHOV, false, "tilbake", Bruker("Z333333"))
 
-        val kort = service.utled(behandling).single()
-        assertThat(kort.kvalitetssikretAv?.bruker).isEqualTo(Bruker("Z222222"))
-        assertThat(kort.kvalitetssikretAv?.erRetur).isFalse()
-        assertThat(kort.besluttetAv?.bruker).isEqualTo(Bruker("Z333333"))
-        assertThat(kort.besluttetAv?.erRetur).isTrue()
+        val oppsummering = service.utled(behandling).single()
+        assertThat(oppsummering.kvalitetssikretAv?.bruker).isEqualTo(Bruker("Z222222"))
+        assertThat(oppsummering.kvalitetssikretAv?.erRetur).isFalse()
+        assertThat(oppsummering.besluttetAv?.bruker).isEqualTo(Bruker("Z333333"))
+        assertThat(oppsummering.besluttetAv?.erRetur).isTrue()
     }
 
     @Test
-    fun `lovvalg og overstyring får egne kort med faglig utfall og begge begrunnelser`() {
+    fun `lovvalg og overstyring gir egne avklaringsbehov med faglig utfall og begge begrunnelser`() {
         val behandling = nyBehandling()
         opprettBehov(behandling, Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP)
         opprettBehov(behandling, Definisjon.MANUELL_OVERSTYRING_LOVVALG)
@@ -246,18 +246,18 @@ class VilkårsoppsummeringServiceTest {
             )
         )
 
-        val kort = service.utled(behandling)
-        assertThat(kort.map { it.avklaringsbehovKode }).containsExactly(
+        val oppsummering = service.utled(behandling)
+        assertThat(oppsummering.map { it.avklaringsbehovKode }).containsExactly(
             Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP.kode, Definisjon.MANUELL_OVERSTYRING_LOVVALG.kode
         )
-        assertThat(kort.first().perioder.single().status).isEqualTo(VurderingStatus.OPPFYLT)
-        assertThat(kort.first().perioder.single().innhold).isEqualTo(
+        assertThat(oppsummering.first().vurderinger.single().status).isEqualTo(VurderingStatus.OPPFYLT)
+        assertThat(oppsummering.first().vurderinger.single().innhold).isEqualTo(
             LovvalgMedlemskapInnhold("Norsk lovvalg", EØSLandEllerLandMedAvtale.NOR, "Medlem", true)
         )
-        assertThat(kort.last().perioder.single().innhold).isEqualTo(
+        assertThat(oppsummering.last().vurderinger.single().innhold).isEqualTo(
             LovvalgMedlemskapInnhold("Svensk lovvalg", EØSLandEllerLandMedAvtale.SWE, null, null)
         )
-        assertThat(kort.last().perioder.single().status).isEqualTo(VurderingStatus.IKKE_OPPFYLT)
+        assertThat(oppsummering.last().vurderinger.single().status).isEqualTo(VurderingStatus.IKKE_OPPFYLT)
     }
 
     @Test
@@ -281,7 +281,7 @@ class VilkårsoppsummeringServiceTest {
     }
 
     @Test
-    fun `automatiske vurderinger gir ikke kort selv om behovet er løst`() {
+    fun `automatiske vurderinger gir ikke avklaringsbehov selv om behovet er løst`() {
         val behandling = nyBehandling()
         opprettBehov(behandling, Definisjon.AVKLAR_BISTANDSBEHOV)
         InMemoryBistandRepository.lagre(behandling.id, listOf(bistand(behandling).copy(vurdertAv = SYSTEMBRUKER)))
@@ -303,18 +303,18 @@ class VilkårsoppsummeringServiceTest {
             begrunnelse = "Ny"
         )
 
-        val perioder = byggPerioder(
+        val perioder = byggPeriodevurderinger(
             nyeste, listOf(gammel, ny), første, listOf(gammel)
         )
         assertThat(perioder).hasSize(2)
-        assertThat(perioder.first().erNy).isTrue()
+        assertThat(perioder.first().vurdertIDenneBehandlingen).isTrue()
         assertThat(perioder.first().tidligereVurderinger.single().tom).isEqualTo(30 juni 2026)
-        assertThat(perioder.last().erNy).isFalse()
+        assertThat(perioder.last().vurdertIDenneBehandlingen).isFalse()
         assertThat(perioder.last().tidligereVurderinger).isEmpty()
     }
 
     @Test
-    fun `alle ytelser vises sammen i ett kort og manuell bekreftelse er nok`() {
+    fun `alle ytelser vises sammen i ett avklaringsbehov og manuell bekreftelse er nok`() {
         val behandling = nyBehandling()
         opprettBehov(behandling, Definisjon.AVKLAR_SAMORDNING_GRADERING)
         val periode = Periode(1 januar 2026, 30 juni 2026)
@@ -335,7 +335,7 @@ class VilkårsoppsummeringServiceTest {
             )
         )
 
-        val vurdering = service.utled(behandling).single().perioder.single()
+        val vurdering = service.utled(behandling).single().vurderinger.single()
         assertThat(vurdering.status).isNull()
         val innhold = vurdering.innhold as SamordningGraderingInnhold
         assertThat(innhold.ytelser.map { it.ytelseType to it.gradering })
@@ -363,7 +363,7 @@ class VilkårsoppsummeringServiceTest {
             )
         )
 
-        val periode = service.utled(behandling).single().perioder.single()
+        val periode = service.utled(behandling).single().vurderinger.single()
         assertThat(periode.status).isEqualTo(VurderingStatus.VEDTAKSPERIODE_MANUELL)
         assertThat(periode.innhold.tekst()).isEqualTo("Vedtak til og med 30.06.2026.\n\nManuell vedtakslengde")
         assertThat(periode.fom).isNull()
@@ -397,7 +397,7 @@ class VilkårsoppsummeringServiceTest {
             )
         )
 
-        val perioder = service.utled(behandling).single().perioder
+        val perioder = service.utled(behandling).single().vurderinger
         assertThat(perioder.map { it.status }).containsExactly(
             VurderingStatus.REDUKSJON,
             VurderingStatus.IKKE_REDUKSJON,
@@ -417,7 +417,7 @@ class VilkårsoppsummeringServiceTest {
             bruker = SYSTEMBRUKER, opprettet = null, vurdertIBehandling = gjeldende, begrunnelse = "Automatisk"
         )
         assertThat(
-            byggPerioder(
+            byggPeriodevurderinger(
                 gjeldende, listOf(gammel, automatisk), forrige, listOf(gammel)
             )
         ).isEmpty()
@@ -440,7 +440,7 @@ class VilkårsoppsummeringServiceTest {
         InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
             .løsAvklaringsbehov(Definisjon.SAMORDNING_REFUSJONS_KRAV, "", SYSTEMBRUKER)
 
-        val periode = service.utled(behandling).single().perioder.single()
+        val periode = service.utled(behandling).single().vurderinger.single()
 
         assertThat(periode.innhold.tekst()).isEqualTo("Ingen refusjonskrav")
         assertThat(periode.vurdertAv?.bruker).isEqualTo(saksbehandler)
@@ -461,13 +461,13 @@ class VilkårsoppsummeringServiceTest {
         val ny = utkast.copy(
             periode = vedtatt.periode, begrunnelse = "Ny", vurdertIBehandling = gjeldende
         )
-        val perioder = byggPerioder(
+        val perioder = byggPeriodevurderinger(
             gjeldende, listOf(ny), forrige, listOf(utkast, vedtatt)
         )
 
         assertThat(perioder.single().tidligereVurderinger.map { it.innhold.tekst() }).containsExactly("Vedtatt")
 
-        val senerePeriode = byggPerioder(
+        val senerePeriode = byggPeriodevurderinger(
             gjeldende, listOf(ny.copy(periode = Periode(1 juni 2026, 30 juni 2026))),
             forrige, listOf(utkast, vedtatt)
         ).single().tidligereVurderinger.single()
@@ -488,7 +488,7 @@ class VilkårsoppsummeringServiceTest {
             periode = Periode(1 januar 2026, 31 januar 2026), begrunnelse = "Andre vedtak", vurdertIBehandling = forrige
         )
         val ny = gammel.copy(begrunnelse = "Ny", vurdertIBehandling = gjeldende)
-        val historikk = byggPerioder(
+        val historikk = byggPeriodevurderinger(
             gjeldende, listOf(ny), forrige, listOf(gammel, nyere)
         ).single().tidligereVurderinger
 

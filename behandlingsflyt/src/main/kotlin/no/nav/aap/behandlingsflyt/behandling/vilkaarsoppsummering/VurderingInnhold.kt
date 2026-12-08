@@ -18,8 +18,8 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * Det saksbehandler har besvart i et vilkårskort. Kort med flere spørsmål og svar har egen type,
- * mens kort med bare begrunnelse bruker [TekstInnhold].
+ * Det saksbehandler har besvart i en vurdering. Vurderinger med flere spørsmål og svar har egen type,
+ * mens vurderinger med bare begrunnelse bruker [TekstInnhold].
  */
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
