@@ -18,15 +18,29 @@ data class KravKlassifisering(
 /**
  * Avgjør hvilke mottatte søknader som blir krav og hvilke som blir tilleggsopplysninger. Ren funksjon uten IO.
  *
- * De vedtatte kravene, sortert på søknadsdato, deler tiden i segmenter. En søknad hører til segment `i` når
- * nøyaktig `i` vedtatte krav har søknadsdato før søknadens mottaksdato. Eldste søknad i et segment kan bli krav:
+ * `søknaderMottattIDenneBehandlingen` er søknadene som er mottatt i denne behandlingen, ikke alle på saken. Søknader
+ * som ble klassifisert i tidligere behandlinger ligger i [vedtatteKrav]. Steget kjøres flere ganger, så søknadene kan
+ * allerede være klassifisert tidligere i samme behandling (se [kravFraDenneBehandlingen]).
  *
- * - Segment 0, uten vedtatte krav: eldste søknad blir krav.
- * - Segment 0, med vedtatte krav: eldste søknad som er mottatt før første krav overtar det kravet, som nedgraderes.
- * - Segment `i > 0`: bare hvis krav `i` er avslått på § 11-27 ([avslåtteKrav]). Da blir eldste søknad i segmentet
- *   nytt krav etter avslaget. Finnes det et krav `i + 1`, og søknaden er mottatt før det, overtar den det kravet
- *   (1 | 3 | 2: søknad 3 overtar kravet for søknad 2).
- * - Alle andre søknader blir tilleggsopplysning.
+ * ## Algoritme
+ *
+ * Et segment er tiden mellom to vedtatte krav, sett på søknadsdato. De vedtatte kravene, sortert på søknadsdato,
+ * deler altså tiden i segmenter. Med vedtatte krav A og B er det tre:
+ *
+ * ```
+ *   segment 0  |  A  |  segment 1  |  B  |  segment 2
+ * ```
+ *
+ * Hver søknad havner i segmentet den er mottatt i, målt på mottaksdato. Reglene gjelder per segment, og bare for eldste søknad i
+ * segmentet. Alle andre søknader blir tilleggsopplysning.
+ *
+ * Eldste søknad i segmentet kan bli nytt krav når kravet rett før segmentet ikke finnes (første segment) eller
+ * er avslått på § 11-27 ([avslåtteKrav]). Ellers er det allerede et gjeldende krav, og søknaden er en opplysning
+ * til det.
+ *
+ * Finnes det et krav rett etter segmentet, og eldste søknad er mottatt før det kravets søknadsdato, overtar søknaden
+ * det kravet. Kravet nedgraderes da til tilleggsopplysning (1 | 3 | 2: søknad 3 overtar kravet for søknad 2).
+ * Finnes det ikke noe krav etter segmentet, blir søknaden nytt krav uten å overta noe.
  *
  * Er [avslåtteKrav] tom, er resultatet det samme som før flere krav ble støttet.
  *
@@ -36,26 +50,48 @@ data class KravKlassifisering(
  * vi har støtte for manuell vurdering.
  */
 object KravKlassifiserer {
+    /**
+     * Kravene i rekkefølgen de ble stilt: eldste søknadsdato først. Har to krav samme søknadsdato, kommer det med
+     * tidligst `muligRettFra` først, slik at rekkefølgen alltid er entydig.
+     */
+    private val eldsteSøknadsdatoFørst: Comparator<RelevantSøknadKrav> =
+        compareBy<RelevantSøknadKrav> { it.søknadsdato.dato }
+            .thenBy { it.muligRettFra }
+
+    /**
+     * Tiden mellom to vedtatte krav, med søknadene som er mottatt i den. Mangler kravet før, er det første segment.
+     * Mangler kravet etter, er det siste.
+     */
+    private data class SegmentMellomVedtatteKrav(
+        val kravFør: RelevantSøknadKrav?,
+        val kravEtter: RelevantSøknadKrav?,
+        /** Sortert på mottakstidspunkt, eldste først. Aldri tom. */
+        val søknader: List<MottattDokument>,
+    )
+
+    /** Søknaden som blir nytt krav (om noen) og vedtatt krav den overtar (om noen). */
+    private data class KravISegment(val nyttKrav: MottattDokument?, val overtattKrav: RelevantSøknadKrav?)
+
     fun klassifiser(
-        søknader: Collection<MottattDokument>,
+        søknaderMottattIDenneBehandlingen: Collection<MottattDokument>,
         vedtatteKrav: Set<RelevantSøknadKrav>,
         kravFraDenneBehandlingen: Set<RelevantSøknadKrav>,
         avslåtteKrav: Set<Kravreferanse>,
     ): KravKlassifisering {
-        val krav = vedtatteKrav.sortedWith(compareBy({ it.søknadsdato.dato }, { it.muligRettFra }))
-        val søknaderPerSegment = søknader
-            .sortedBy { it.mottattTidspunkt }
-            .groupBy { søknad -> krav.count { it.søknadsdato.dato.isBefore(søknad.dato()) } }
+        check(kravFraDenneBehandlingen.size <= 1) {
+            "Forventet høyst ett nytt krav i behandlingen, fant ${kravFraDenneBehandlingen.size}."
+        }
 
-        // Saksbehandlers overstyring i denne behandlingen gjelder det første nye kravet.
-        val overstyringFraDenneBehandlingen = kravFraDenneBehandlingen.firstOrNull()?.overstyrMuligRettFra
+        // Saksbehandlers overstyring gjelder det ene nye kravet i behandlingen, og går til det første nye kravet
+        // vi oppretter.
+        var overstyringFraDenneBehandlingen = kravFraDenneBehandlingen.singleOrNull()?.overstyrMuligRettFra
 
         val nyeKrav = mutableListOf<NyttKravFraSøknad>()
         val tilleggsopplysninger = mutableListOf<MottattDokument>()
         val nedgraderteKrav = mutableListOf<RelevantSøknadKrav>()
 
-        søknaderPerSegment.toSortedMap().forEach { (segment, søknaderISegmentet) ->
-            val (nyttKrav, overtattKrav) = finnKravISegment(segment, søknaderISegmentet, krav, avslåtteKrav)
+        finnSegmenter(søknaderMottattIDenneBehandlingen, vedtatteKrav).forEach { segment ->
+            val (nyttKrav, overtattKrav) = finnKravISegment(segment, avslåtteKrav)
 
             if (nyttKrav != null && overtattKrav != null && overtattKrav.referanse in avslåtteKrav) {
                 throw IllegalStateException(
@@ -66,34 +102,59 @@ object KravKlassifiserer {
             }
 
             if (nyttKrav != null) {
-                val overstyring = overstyringFraDenneBehandlingen.takeIf { nyeKrav.isEmpty() }
-                    ?: overtattKrav?.overstyrMuligRettFra
+                val overstyring = overstyringFraDenneBehandlingen ?: overtattKrav?.overstyrMuligRettFra
+                overstyringFraDenneBehandlingen = null
                 nyeKrav += NyttKravFraSøknad(nyttKrav, overstyring)
             }
             overtattKrav?.let { nedgraderteKrav += it }
-            tilleggsopplysninger += søknaderISegmentet.filter { it != nyttKrav }
+            tilleggsopplysninger += segment.søknader.filter { it != nyttKrav }
         }
 
         return KravKlassifisering(nyeKrav, tilleggsopplysninger, nedgraderteKrav)
     }
 
-    /** Returnerer søknaden som blir nytt krav (om noen) og vedtatt krav den overtar (om noen). */
-    private fun finnKravISegment(
-        segment: Int,
-        søknader: List<MottattDokument>,
-        krav: List<RelevantSøknadKrav>,
-        avslåtteKrav: Set<Kravreferanse>,
-    ): Pair<MottattDokument?, RelevantSøknadKrav?> {
-        if (krav.isEmpty()) return søknader.first() to null
+    /** Deler søknadene inn i segmentene mellom vedtatte krav, i tidsrekkefølge. Segmenter uten søknader utelates. */
+    private fun finnSegmenter(
+        søknader: Collection<MottattDokument>,
+        vedtatteKrav: Set<RelevantSøknadKrav>,
+    ): List<SegmentMellomVedtatteKrav> {
+        val krav = vedtatteKrav.sortedWith(eldsteSøknadsdatoFørst)
 
-        val kravEtterSegmentet = krav.getOrNull(segment)
-        val kanOvertaKravEtterSegmentet = segment == 0 || krav[segment - 1].referanse in avslåtteKrav
-        if (!kanOvertaKravEtterSegmentet) return null to null
+        // Segment `n` ligger etter de `n` første kravene: søknaden er mottatt etter `n` krav.
+        fun antallKravFørSøknaden(søknad: MottattDokument) = krav.count { it.søknadsdato.dato.isBefore(søknad.dato()) }
 
-        if (kravEtterSegmentet == null) return søknader.first() to null
+        return søknader
+            .sortedBy { it.mottattTidspunkt }
+            .groupBy(::antallKravFørSøknaden)
+            .toSortedMap()
+            .map { (antallKravFør, søknaderISegmentet) ->
+                SegmentMellomVedtatteKrav(
+                    kravFør = krav.getOrNull(antallKravFør - 1),
+                    kravEtter = krav.getOrNull(antallKravFør),
+                    søknader = søknaderISegmentet,
+                )
+            }
+    }
 
-        val søknadSomOvertar = søknader.firstOrNull { it.dato().isBefore(kravEtterSegmentet.søknadsdato.dato) }
-        return søknadSomOvertar to søknadSomOvertar?.let { kravEtterSegmentet }
+    private fun finnKravISegment(segment: SegmentMellomVedtatteKrav, avslåtteKrav: Set<Kravreferanse>): KravISegment {
+        val eldsteSøknad = segment.søknader.first()
+        val kravFør = segment.kravFør
+        val kravEtter = segment.kravEtter
+
+        // Er det et gjeldende krav rett før segmentet, er søknadene bare opplysninger til det.
+        val kanGiNyttKrav = kravFør == null || kravFør.referanse in avslåtteKrav
+        if (!kanGiNyttKrav) return KravISegment(nyttKrav = null, overtattKrav = null)
+
+        // Ingen krav etter segmentet: søknaden blir nytt krav uten å overta noe.
+        if (kravEtter == null) return KravISegment(nyttKrav = eldsteSøknad, overtattKrav = null)
+
+        // Er søknaden mottatt før søknadsdatoen til kravet etter, overtar den det kravet.
+        val overtarKravEtter = eldsteSøknad.dato().isBefore(kravEtter.søknadsdato.dato)
+        return if (overtarKravEtter) {
+            KravISegment(nyttKrav = eldsteSøknad, overtattKrav = kravEtter)
+        } else {
+            KravISegment(nyttKrav = null, overtattKrav = null)
+        }
     }
 
     private fun MottattDokument.dato() = mottattTidspunkt.toLocalDate()

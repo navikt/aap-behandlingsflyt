@@ -215,7 +215,7 @@ class KravSteg(
         val avslåtteKrav = finnAvslåtteKrav(kontekst)
 
         val klassifisering = KravKlassifiserer.klassifiser(
-            søknader = søknaderMottattIBehandling,
+            søknaderMottattIDenneBehandlingen = søknaderMottattIBehandling,
             vedtatteKrav = KravGrunnlag(vedtatteVurderinger.toSet()).gjeldendeSøknadKrav(),
             kravFraDenneBehandlingen = kravGrunnlag?.gjeldendeSøknadKrav().orEmpty()
                 .filter { it.vurdertIBehandling == kontekst.behandlingId }

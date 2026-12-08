@@ -95,6 +95,16 @@ class KravKlassifisererTest {
         assertThat(resultat.nyeKrav.single().overstyrMuligRettFra).isEqualTo(overstyring)
     }
 
+    @Test
+    fun `flere enn ett nytt krav fra denne behandlingen gir feil`() {
+        val kravA = krav(LocalDate.of(2020, 1, 1))
+        val kravB = krav(LocalDate.of(2020, 2, 1))
+
+        assertThatThrownBy {
+            KravKlassifiserer.klassifiser(setOf(søknad(LocalDate.of(2024, 1, 1))), emptySet(), setOf(kravA, kravB), emptySet())
+        }.hasMessageContaining("høyst ett nytt krav")
+    }
+
     // --- Med avslåtte krav ---
 
     @Test

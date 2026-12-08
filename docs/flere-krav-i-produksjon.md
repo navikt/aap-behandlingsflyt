@@ -397,6 +397,61 @@ kravreferanse. Ikke implementert.
 - Endringen påvirker åpne behandlinger som kjører steget på nytt etter utrulling. Verifiser at ingen får et åpent behov
   de ikke kan løse.
 
+## Funn: rettighetsperiode og overstyring av `muligRettFra` med flere krav
+
+Gjelder `VurderRettighetsperiodeLøser`, `MigrerKravService` og `SakService.overstyrRettighetsperioden`.
+Verifiseringsgrad: **lest i kode**. Ingen test dekker kombinasjonen.
+
+**Utgangspunkt:** saksbehandler overstyrer rettighetsperioden (§ 22-13 7. ledd) på krav 1, krav 1 avslås på § 11-27, og
+en ny søknad gir krav 2.
+
+**Krav 2 påvirkes ikke av overstyringen på krav 1.** `KravKlassifiserer` og `KravSteg` leser aldri
+`RettighetsperiodeVurdering`. Krav 2 får `min(mottatt dato, overstyring)`, og overstyringen kommer bare fra kravet
+vurdert i samme behandling (ved ny kjøring) eller fra et overtatt krav (1 | 3 | 2). Overstyringen på krav 1 blir liggende
+på krav 1.
+
+**`RettighetsperiodeVurdering` er ikke knyttet til et krav.** Den lagres per behandling og kopieres videre fra forrige
+behandling uten kravreferanse. Vedtaksdokumentet og vilkårsoppsummeringen viser den derfor som om den gjelder krav 2.
+
+**Feil når saksbehandler overstyrer etter at krav 2 har kommet inn:**
+
+1. **Valideringen bruker feil søknad.** `innskrenkerTilEtterSøknadstidspunkt` sammenligner mot eldste søknad i saken
+   (`DatoFraDokumentUtleder.utledSøknadsdatoForSak` bruker `minOf`), altså søknaden til krav 1. En overstyring av krav 2
+   til en dato mellom de to søknadene avvises med «Kan ikke endre starttidspunkt til å gjelde ETTER søknadstidspunkt», selv
+   om datoen er gyldig for krav 2.
+2. **Sakens `fom` kan flyttes feil vei.** `overstyrRettighetsperioden(sak, nyStartDato, MAKS)` erstatter `fom` i stedet for
+   å ta minimum. Eksempel: krav 1 har søknad 1. jan og er overstyrt til 1. okt året før. Overstyrer saksbehandler krav 2 til
+   1. des (før krav 1s søknad, så valideringen i punkt 1 slipper den gjennom), flyttes `fom` fra 1. okt til 1. des. Krav 1
+   har da `muligRettFra` 1. okt mens saken starter 1. des.
+3. **Tilbakestilling treffer feil krav.** `reverserKravForOverstyrtMuligRett` velger kravet med overstyring og nyest
+   `opprettet`, og grunnlaget inneholder også krav 1 kopiert fra forrige behandling.
+   - Har krav 2 ingen overstyring, velges krav 1. `require` mot eldste søknad passerer, og det avslåtte, vedtatte kravet får
+     overstyringen nullstilt i denne behandlingen.
+   - Har krav 2 overstyring, velges krav 2. Da feiler `require` med `IllegalArgumentException`, fordi krav 2 ikke har
+     eldste søknad.
+
+«Nyeste krav» i `oppdaterKravForOverstyrtMuligRett` (høyest `muligRettFra` i `kravtidslinje`) treffer normalt krav 2. Det
+holder ikke hvis krav 2 overstyres til en dato før `muligRettFra` på krav 1.
+
+**Rettighetsperioden i dag:** `sak.rettighetsperiode.fom` er én felles dato for saken, og mange steg leser den. Så lenge
+`fom` er minimum av `muligRettFra` over de gjeldende kravene, fungerer det. Hullet mellom avslaget på krav 1 og krav 2 ligger
+inne i perioden. **Ikke undersøkt:** om vilkår og underveis gir rett i hullet bare fordi datoene ligger i
+rettighetsperioden. Må verifiseres med en flyttest. Stønadsperioden bruker allerede `krav.muligRettFra`.
+
+**Problemer når `muligRettFra` skal erstatte rettighetsperioden:**
+- `fom` og `muligRettFra` kan være uenige (punkt 2), og forskjellen blir synlig først når en konsument bytter kilde.
+- Rettighetsperioden er én sammenhengende `Periode`. Krav gir flere perioder, kanskje med hull. `kravtidslinje()` har ingen
+  slutt per krav: segmentet til krav 1 varer til krav 2 starter, og et avslått krav må ikke telle som rett der.
+- Vurderingen må kobles til kravreferansen, ellers må løseren fortsatt gjette hvilket krav den gjelder.
+- Valideringene bruker eldste søknad i saken og må bruke søknaden til det aktuelle kravet.
+
+**Retning (ikke gjort, rød sone):**
+1. Slå fast invarianten `sak.rettighetsperiode.fom = min(muligRettFra over gjeldende krav)`, og la løseren ta minimum.
+2. Koble `RettighetsperiodeVurdering` til `Kravreferanse`. Valider mot søknaden til det kravet.
+3. Reverser bare krav som er vurdert i denne behandlingen (`vurdertIBehandling == behandlingId`).
+4. Tester (`VurderRettighetsperiodeLøserTest`-stil med in-memory repositories): overstyring og tilbakestilling av krav 2,
+   og en test som feiler når `fom` og kravenes `muligRettFra` er uenige. Flyttest for hullet mellom avslag og krav 2.
+
 ## Må løses før funksjonen kan brukes bredt
 
 Disse er utsatt fra del 1 (se «Kjente begrensninger» i [`nytt-krav-etter-avslag-11-27.md`](nytt-krav-etter-avslag-11-27.md)):
@@ -434,6 +489,8 @@ Utsatt eller ikke avklart. Ingenting her er gjort.
 | 14 | Hva skal valideres for beregningstidspunkt, refusjon og andre statlige ytelser når et nytt krav er lagd og en tidligere vurdering er arvet (B4)? | Løserne lagrer bare det som sendes inn. Vi vet ikke hva som er «forenlig» med det nye kravet. | Åpent |
 | 15 | ~~Skal `Kravreferanse` være stabil ved ny kjøring av `KravSteg`?~~ | Mest sannsynlig avgjort: nei. Referansen trenger ikke være stabil. Se «Funn: ustabile kravreferanser». | Avgjort (mest sannsynlig). Ikke implementert. |
 | 16 | Hvordan skal `VurderAvslag11_27Steg.erTilstrekkeligVurdert` oppdage utdatert kravreferanse og løfte behovet for nye krav? Skal et videreført avslag fra forrige behandling kreve ny vurdering? | I dag holder det at et grunnlag finnes, så et nytt krav kan slippe vurdering. | Retning valgt, detaljer åpne |
+| 17 | Hvilken kilde skal være sannheten for starten på retten: `sak.rettighetsperiode.fom` eller `muligRettFra` per krav? Skal `fom` alltid være minimum over gjeldende krav? | I dag kan de bli uenige når krav 2 overstyres. Se «Funn: rettighetsperiode og overstyring av `muligRettFra`». | Åpent |
+| 18 | Skal `RettighetsperiodeVurdering` kobles til `Kravreferanse`, og hva skjer med en eksisterende vurdering når et nytt krav kommer? | Vurderingen kopieres mellom behandlinger uten krav, og løseren gjetter hvilket krav den gjelder. | Åpent |
 
 ## Utenfor omfanget
 

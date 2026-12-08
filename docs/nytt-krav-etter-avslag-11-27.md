@@ -143,9 +143,14 @@ Disse er bevisst ikke løst i del 1, og må tas tak i før funksjonen kan brukes
    vurderingsbehovet `VURDER_AVSLAG_11_27`, som legges til manuelt. Når en søknad overtar et krav (1 | 3 | 2), får det
    nye kravet en ny automatisk stønadsperiodevurdering. En manuell vurdering på det nedgraderte kravet følger ikke med.
 4. **Tilbakedatert søknad før et avslått krav.** Gir feil (B3) og må håndteres manuelt. Blokkerer behandlingen etter tre forsøk.
-5. **Overstyring i denne behandlingen** gis bare til det første nye kravet. Det er riktig når bare ett krav opprettes
-   per kjøring, som er det vanlige tilfellet.
-6. **Ny søknad etter at 11-27 er vurdert i samme behandling.** `KravSteg` lager `Kravreferanse.ny()` for hvert nytt krav
+5. **Overstyring i denne behandlingen** gis bare til det første nye kravet. `KravKlassifiserer` feiler med `check` hvis
+   behandlingen allerede har mer enn ett nytt krav, siden vi antar at det aldri skjer. `klassifiser` kan likevel selv
+   lage flere nye krav i én kjøring (flere segmenter etter avslåtte krav), og da vil neste kjøring av steget feile.
+6. **Rettighetsperiode og overstyring av `muligRettFra` med flere krav.** Overstyring av krav 2 etter at det har kommet
+   inn, og tilbakestilling, gir feil validering, feil `fom` på saken eller feil krav. Se
+   [`flere-krav-i-produksjon.md`](flere-krav-i-produksjon.md#funn-rettighetsperiode-og-overstyring-av-muligrettfra-med-flere-krav).
+   Lest i kode, ikke bekreftet med test.
+7. **Ny søknad etter at 11-27 er vurdert i samme behandling.** `KravSteg` lager `Kravreferanse.ny()` for hvert nytt krav
    ved hver kjøring. Kommer en ny søknad etter at saksbehandler har vurdert 11-27 på et krav, tilbakeføres behandlingen
    til `KravSteg`, kravet får ny referanse, og 11-27-vurderingen ligger igjen på den gamle. Den faller ut av
    vilkårstidslinjen, og det nye kravet mangler vurdering. `VurderAvslag11_27Steg.erTilstrekkeligVurdert` sjekker bare at
