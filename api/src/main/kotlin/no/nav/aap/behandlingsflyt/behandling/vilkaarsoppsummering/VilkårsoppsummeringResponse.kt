@@ -13,9 +13,7 @@ data class VilkårsoppsummeringResponse(
 data class AvklaringsbehovVurderingerDto(
     val avklaringsbehovKode: AvklaringsbehovKode,
     val vurderinger: List<PeriodevurderingDto>,
-    /** Hvem som kvalitetssikret vilkåret. Gjelder hele avklaringsbehovet, ikke enkeltperioder. */
     val kvalitetssikretAv: VurdertAvResponse? = null,
-    /** Hvem som tok totrinnsbeslutningen for vilkåret. Gjelder hele avklaringsbehovet, ikke enkeltperioder. */
     val besluttetAv: VurdertAvResponse? = null,
 ) {
     override fun toString() = "AvklaringsbehovVurderingerDto"
@@ -27,7 +25,6 @@ data class PeriodevurderingDto(
     val status: VurderingStatus?,
     val innhold: VurderingInnhold,
     val vurdertIDenneBehandlingen: Boolean,
-    /** Hvem som skrev vurderingen for denne perioden. */
     val vurdertAv: VurdertAvResponse?,
     val tidligereVurderinger: List<TidligerePeriodevurderingDto>
 ) {
