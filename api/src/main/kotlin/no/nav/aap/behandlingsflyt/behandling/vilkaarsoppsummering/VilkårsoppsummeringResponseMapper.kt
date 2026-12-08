@@ -5,7 +5,7 @@ import no.nav.aap.behandlingsflyt.behandling.ansattinfo.EnhetGateway
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurderingKilde
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvResponse
 
-internal fun List<Vurderingskort>.tilResponse(
+internal fun List<AvklaringsbehovVurderinger>.tilResponse(
     ansattInfoGateway: AnsattInfoGateway,
     enhetGateway: EnhetGateway
 ): VilkårsoppsummeringResponse {
@@ -43,21 +43,21 @@ internal fun List<Vurderingskort>.tilResponse(
     }
 
     return VilkårsoppsummeringResponse(
-        kort = map { kort ->
-            VilkårskortDto(
-                avklaringsbehovKode = kort.avklaringsbehovKode,
-                kvalitetssikretAv = kort.kvalitetssikretAv.tilDto(),
-                besluttetAv = kort.besluttetAv.tilDto(),
-                perioder = kort.perioder.map { periode ->
-                    VilkårsperiodeDto(
+        avklaringsbehov = map { behov ->
+            AvklaringsbehovVurderingerDto(
+                avklaringsbehovKode = behov.avklaringsbehovKode,
+                kvalitetssikretAv = behov.kvalitetssikretAv.tilDto(),
+                besluttetAv = behov.besluttetAv.tilDto(),
+                vurderinger = behov.vurderinger.map { periode ->
+                    PeriodevurderingDto(
                         fom = periode.fom,
                         tom = periode.tom,
                         status = periode.status,
                         innhold = periode.innhold,
-                        erNy = periode.erNy,
+                        vurdertIDenneBehandlingen = periode.vurdertIDenneBehandlingen,
                         vurdertAv = periode.vurdertAv.tilDto(),
                         tidligereVurderinger = periode.tidligereVurderinger.map {
-                            TidligereVurderingDto(
+                            TidligerePeriodevurderingDto(
                                 fom = it.fom,
                                 tom = it.tom,
                                 status = it.status,

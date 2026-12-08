@@ -84,7 +84,7 @@ class VilkårsoppsummeringApiTest : BaseApiTest() {
                     }
                     assertThat(svar.status).isEqualTo(HttpStatusCode.OK)
                     assertThat(DefaultJsonMapper.fromJson<Map<String, Any?>>(svar.bodyAsText()))
-                        .isEqualTo(mapOf("kort" to emptyList<Any>()))
+                        .isEqualTo(mapOf("avklaringsbehov" to emptyList<Any>()))
                 }
             }
             val forespørsel = FakeServers.tilgang.behandlingsforespørsler
@@ -118,7 +118,7 @@ class VilkårsoppsummeringApiTest : BaseApiTest() {
                 }
                 assertThat(svar.status).isEqualTo(HttpStatusCode.OK)
                 assertThat(DefaultJsonMapper.fromJson<Map<String, Any?>>(svar.bodyAsText()))
-                    .isEqualTo(mapOf("kort" to emptyList<Any>()))
+                    .isEqualTo(mapOf("avklaringsbehov" to emptyList<Any>()))
             }
         }
     }
@@ -165,13 +165,13 @@ class VilkårsoppsummeringApiTest : BaseApiTest() {
                 }
                 assertThat(svar.status).isEqualTo(HttpStatusCode.OK)
                 val json = DefaultJsonMapper.fromJson<JsonNode>(svar.bodyAsText())
-                assertThat(json.at("/kort/0/avklaringsbehovKode").asText()).isEqualTo("5053")
-                val periode = json.at("/kort/0/perioder/0")
+                assertThat(json.at("/avklaringsbehov/0/avklaringsbehovKode").asText()).isEqualTo("5053")
+                val periode = json.at("/avklaringsbehov/0/vurderinger/0")
                 assertThat(periode.at("/vurdertAv/dato").asText()).isEqualTo("2026-11-18")
                 assertThat(periode["fom"].isNull).isTrue()
                 assertThat(periode["tom"].isNull).isTrue()
                 assertThat(periode["status"].isNull).isTrue()
-                assertThat(periode["erNy"].asBoolean()).isTrue()
+                assertThat(periode["vurdertIDenneBehandlingen"].asBoolean()).isTrue()
                 assertThat(periode["tidligereVurderinger"].size()).isZero()
             }
         }
