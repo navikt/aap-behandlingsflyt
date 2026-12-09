@@ -45,7 +45,7 @@ class VurderAvslag11_27StegTest {
     }
 
     @Test
-    fun `toggle på løfter behov for to åpne krav selv om det ikke er mulig med rett til AAP`() {
+    fun `toggle på løfter behov for to ikke avslåtte krav selv om det ikke er mulig med rett til AAP`() {
         val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
         lagreKrav(behandling.id, antall = 2)
         val tidligereVurderinger = FakeTidligereVurderinger().apply {

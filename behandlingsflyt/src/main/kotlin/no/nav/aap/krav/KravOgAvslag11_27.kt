@@ -7,8 +7,11 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøkn
 /**
  * Kobler relevante krav fra søknad med avslag etter § 11-27.
  *
- * En sak kan ha flere relevante krav, men bare ett *åpent* krav, det vil si ett krav uten avslag etter § 11-27.
- * Det åpne kravet må være kravet med senest søknadsdato. Kravet med avslag avsluttes av det neste kravet.
+ * En sak kan ha flere relevante krav, men bare ett *ikke avslått* krav. Det må være kravet med senest søknadsdato.
+ * Kravet med avslag avsluttes av det neste kravet.
+ *
+ * Ikke avslått betyr uten avslag etter § 11-27. Det er det eneste avslaget som knyttes direkte til kravreferansen.
+ * Avslag på andre vilkår gjelder perioden, ikke kravet.
  *
  * Migrerte krav er ikke med: § 11-27 vurderes bare for krav fra søknad (se [Avslag11_27Grunnlag]).
  */
@@ -31,15 +34,15 @@ class KravOgAvslag11_27(
     fun harAvslag11_27(krav: RelevantSøknadKrav): Boolean = krav.referanse in referanserMedAvslag
 
     /** Relevante krav fra søknad uten avslag etter § 11-27, sortert etter søknadsdato. */
-    fun åpneKrav(): List<RelevantSøknadKrav> =
+    fun ikkeAvslåtteKrav(): List<RelevantSøknadKrav> =
         relevanteSøknadskravSortert().filterNot { harAvslag11_27(it) }
 
     /**
-     * Åpne krav som må få avslag etter § 11-27 før behandlingen kan gå videre: alle åpne krav unntatt kravet med
-     * senest søknadsdato. Tom liste betyr at saken har høyst ett åpent krav, og at det i så fall er det siste.
+     * Ikke avslåtte krav som må få avslag etter § 11-27 før behandlingen kan gå videre: alle unntatt kravet med
+     * senest søknadsdato. Tom liste betyr at saken har høyst ett ikke avslått krav, og at det i så fall er det siste.
      */
     fun kravSomMåAvslås(): List<RelevantSøknadKrav> {
         val sisteKrav = relevanteSøknadskravSortert().lastOrNull() ?: return emptyList()
-        return åpneKrav().filterNot { it.referanse == sisteKrav.referanse }
+        return ikkeAvslåtteKrav().filterNot { it.referanse == sisteKrav.referanse }
     }
 }

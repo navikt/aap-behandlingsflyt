@@ -57,7 +57,7 @@ class VurderAvslag11_27Steg(
             VurderingType.MIGERING_FRA_ARENA ->
                 (tidligereVurderinger.muligMedRettTilAAP(kontekst, type())
                         && Vurderingsbehov.VURDER_AVSLAG_11_27 in kontekst.vurderingsbehovRelevanteForSteg)
-                        || harFlereÅpneKravEtterVedtatteAvslag(kontekst)
+                        || harFlereIkkeAvslåtteKravEtterVedtatteAvslag(kontekst)
 
             VurderingType.MELDEKORT,
             VurderingType.AUTOMATISK_BREV,
@@ -75,12 +75,12 @@ class VurderAvslag11_27Steg(
     /**
      * Saken har flere relevante krav uten avslag etter § 11-27, regnet med avslagene som var vedtatt før denne
      * behandlingen. Da må saksbehandler vurdere § 11-27 også når et tidligere steg gir avslag, så vedtaket aldri
-     * får flere åpne krav.
+     * får flere ikke avslåtte krav.
      *
      * Bruker vedtatte avslag og ikke avslag fra denne behandlingen, slik at svaret ikke endrer seg når
      * avklaringsbehovet løses.
      */
-    private fun harFlereÅpneKravEtterVedtatteAvslag(kontekst: FlytKontekstMedPerioder): Boolean {
+    private fun harFlereIkkeAvslåtteKravEtterVedtatteAvslag(kontekst: FlytKontekstMedPerioder): Boolean {
         return kravSomMåAvslås(kontekst, kontekst.forrigeBehandlingId).isNotEmpty()
     }
 
