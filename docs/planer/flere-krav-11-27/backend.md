@@ -12,8 +12,9 @@ Vi går fra helautomatisk til delautomatisk kravvurdering. `KravSteg` vurderer a
 åpenbart, og løfter `VURDER_KRAV` ellers. Den gamle rettighetsperiodevurderingen (`VURDER_RETTIGHETSPERIODE`)
 skrus av, og `KravSteg` setter rettighetsperioden ut fra kravene.
 
-Alt ligger bak den eksisterende per-sak-togglen `KravManuellVurdering`. Togglen erstatter også `Avslag11_27`,
-som skrus på samtidig. Togglen er enveis: når den er slått på for en sak, skal den ikke slås av igjen.
+Alt ligger bak togglen `KravManuellVurdering`. Den er en vanlig av/på-toggle for alle saker (`isEnabled`), ikke
+per sak, slik at backend og frontend får samme svar. Togglen erstatter også `Avslag11_27`, som skrus på samtidig.
+Togglen er enveis: når saker har fått flere krav, skal den ikke slås av igjen.
 
 ## Begreper
 
@@ -56,15 +57,19 @@ gang. Da trenger vi ikke dobbeltskriving i løseren, og tilbakeføring og nye s�
 | `KravManuellVurdering` på | Delautomatisk (ny) |
 
 Togglen er enveis. Vi skriver ikke kode for å støtte at den skrus av igjen. Togglesjekken i `KravSteg`,
-`VurderAvslag11_27Steg` og `RettighetsperiodeSteg` får en kort kommentar om at togglen ikke kan skrus av når den
-først er på for en sak: saken kan da ha flere krav, som helautomatikken og den gamle rettighetsperiodeløseren
-ikke håndterer.
+`VurderAvslag11_27Steg` og `RettighetsperiodeSteg` får en kort kommentar om at togglen ikke kan skrus av etter at
+den har vært på: saker kan da ha flere krav, som helautomatikken og den gamle rettighetsperiodeløseren ikke
+håndterer.
+
+Togglen er ikke per sak. Før PR 1 brukte backend `erPåskruddForSak(KravManuellVurdering, "saksnummer", …)` i
+`KravSteg`, `KravGrunnlagApi` og `FlytApi`, mens frontend leste et globalt flagg. PR 1 bytter alle sjekkene til
+`isEnabled(KravManuellVurdering)`. `erPåskruddForSak` ligger igjen i `UnleashGateway` for andre toggler.
 
 ### B4. `KravManuellVurdering` erstatter `Avslag11_27`
 
 De to togglene skrus på samtidig. Hvis bare `KravManuellVurdering` var på, kunne 11-27-sperren løfte et behov
 som `VurderAvslag11_27Løser` avviser, og behandlingen ville stått fast. Alle sjekker av `Avslag11_27` byttes til
-`erPåskruddForSak(KravManuellVurdering, saksnummer)`:
+`isEnabled(KravManuellVurdering)`:
 
 - `VurderAvslag11_27Løser`
 - `TidligereVurderingerImpl.lagSjekker`
@@ -247,9 +252,6 @@ Tilleggene er bakoverkompatible, slik at frontend kan rulles ut etterpå.
 
 `KravGrunnlagDto` (`/api/behandling/{referanse}/grunnlag/krav`):
 
-- `erManuellVurderingPåskrudd: Boolean` gjør togglen synlig for frontend. Verdien beregnes allerede for
-  `harTilgangTilÅSaksbehandle`. Saksmenyen og opprettelse av revurdering trenger også verdien, se «Avklares før
-  implementering».
 - `RelevantKravDto.harAvslag11_27: Boolean`
 - `harFlereIkkeAvslåtteKrav: Boolean` er sann når invariant A1 er brutt.
 
@@ -310,21 +312,21 @@ Raske tester (`-PcoreTestsOnly=true`):
 
 Flyttester (Docker, én klasse per kjøring):
 
-`FakeUnleashBase` og `FakeUnleashBaseWithDefaultDisabled` gir alltid `false` fra `erPåskruddForSak`. 16 av 19
-flyttester bruker `AlleAvskruddUnleash` og kjører derfor allerede med `KravManuellVurdering` av per sak. De er
-regresjon for det gamle løpet, som gjelder i prod til togglen er på for alle, og trenger ingen endring:
+16 av 19 flyttester bruker `AlleAvskruddUnleash` (`FakeUnleashBaseWithDefaultDisabled` uten flagg) og kjører
+derfor allerede med `KravManuellVurdering` av. De er regresjon for det gamle løpet, som gjelder i prod til
+togglen er på, og trenger ingen endring:
 
 - `RettighetsperiodeFlytTest`, `FlytOrkestratorTest`, `KvalitetssikringFlytTest`
 - `SykepengeerstatningFlytTest`, `KlageFlytTest`, `EnklereFlytOrkestratorTest` og de andre som bruker
   `AlleAvskruddUnleash`
 
-Tester som bruker `LokalUnleash`, får togglen på (`erPåskruddForSak` = `isEnabled`) og dermed nytt løp i PR 4:
+Tester som bruker `LokalUnleash`, får togglen på og dermed nytt løp i PR 4:
 `StudentFlytTest`, `BarnepensjonFlytTest`, API-testene i `app` (`OpprettOgFullførBehandlingApiTest`, `ApiTest`,
 `MigrerFraArenaApiTest`) og enkelte tester for avklaringsbehov og informasjonskrav. Sjekk dem i PR 4. Endrer en
 forventning seg fordi automatikken løser et `VURDER_KRAV`-behov, rettes forventningen, ikke koden.
 
-Testfakes som skal ha togglen på, overstyrer `erPåskruddForSak`, slik `KravManuellVurderingUnleash` i
-`KravStegTest` og `Avslag11_27FlytTestUnleash` gjør.
+Testfakes som skal ha togglen på, overstyrer `isEnabled(featureToggle)` og kaller `super.isEnabled` for de andre
+flaggene, slik `KravManuellVurderingUnleash` i `KravStegTest` og `Avslag11_27FlytTestUnleash` gjør.
 
 Ny `FlereKravAvslag11_27FlytTest` (togglen på):
 
@@ -361,11 +363,13 @@ tilbake til manuell, med årsak (for eksempel «søknad før krav med avslag 11-
 
 1. Backend merges med `KravManuellVurdering` av i prod. Helautomatikken gjelder fortsatt, og 11-27 er av.
 2. Frontend med nye felt og guards rulles ut.
-3. Togglen slås på for testsaker i dev, deretter for utvalgte saker i prod (per saksnummer).
+3. Togglen slås på i dev, deretter i prod. Den gjelder alle saker samtidig, uten utrulling per saksnummer og
+   uten brukerstrategi (frontend evaluerer per bruker, backend ikke). Sjekk Unleash-oppsettet før PR 1 merges:
+   `isEnabled` leser toggelens vanlige tilstand, ikke saksnummerlisten i varianten.
 4. Åpne behandlinger med `VURDER_RETTIGHETSPERIODE` fullføres med gammel løsning.
 
-Rollback: togglen er enveis per sak (B3). Feil i det nye løpet rettes med en ny versjon, ikke ved å skru av
-togglen. Saker som ikke har fått togglen ennå, kan vente.
+Rollback: togglen er enveis (B3). Feil i det nye løpet rettes med en ny versjon, ikke ved å skru av togglen
+etter at saker har fått flere krav.
 
 ## Rød sone
 
@@ -415,7 +419,8 @@ Grønn sone, kan delegeres:
 
 ## Besluttet i fase 3
 
-1. `KravManuellVurdering` er enveis per sak. Ingen kode for å skru den av, bare en kommentar (B3).
+1. `KravManuellVurdering` er enveis og en vanlig av/på-toggle for alle saker. Ingen kode for å skru den av, bare
+   en kommentar (B3).
 2. `KravManuellVurdering` erstatter `Avslag11_27` (B4).
 3. Eksisterende flyttester for rettighetsperioden kjører med togglen av (det gjør de allerede via
    `AlleAvskruddUnleash`). Nye flyttester dekker avslag 11-27 og
@@ -430,7 +435,8 @@ Avklart i fase 4:
 - Hjelperne for ikke avslåtte krav ligger i en egen klasse i en feature-pakke.
 - A1–A2 ligger i `KravValidering`.
 - `TidligereVurderingerImpl`: velg løsningen som krever minst og enklest kode.
-- Kilden for `erManuellVurderingPåskrudd` i saksmenyen: velg løsningen som gir renest kode.
+- Togglen er av/på for alle saker. Frontend bruker `useFeatureFlag('KravManuellVurdering')` og trenger ikke
+  `erManuellVurderingPåskrudd` fra backend.
 - Feilmeldingene i planen brukes som utgangspunkt og forbedres senere.
 - Backend leveres i fem PR-er: toggle-bytte, validering og sperren i 11-27, sammenslåing i løseren,
   delautomatisk `KravSteg` med rettighetsperioden, API-felt.

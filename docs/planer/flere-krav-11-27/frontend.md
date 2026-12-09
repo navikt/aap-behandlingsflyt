@@ -18,7 +18,6 @@ tilbakemelding, og viser feilmeldingen fra backend når den kommer.
 
 Nye felt, alle bakoverkompatible:
 
-- `KravGrunnlagDto.erManuellVurderingPåskrudd`
 - `KravGrunnlagDto.harFlereIkkeAvslåtteKrav`
 - `RelevantKravDto.harAvslag11_27`
 - 11-27-grunnlaget: `kravSomMåAvslås: string[]` (kravreferanser)
@@ -29,8 +28,8 @@ Typene genereres på nytt fra OpenAPI (`package.json`, skriptene for typegenerer
 
 ### 1. Kravsteget (`components/behandlinger/krav/`)
 
-- **Togglen per sak.** `VurderKrav.tsx` bruker i dag `useFeatureFlag('KravManuellVurdering')`, som ikke er
-  per sak. Bytt til `grunnlag.erManuellVurderingPåskrudd`, så frontend og backend er enige om løpet.
+- **Togglen.** `VurderKrav.tsx` bruker `useFeatureFlag('KravManuellVurdering')`. Det beholdes: backend bruker
+  samme toggle som vanlig av/på for alle saker, så begge får samme svar. Togglen skal ikke ha brukerstrategi.
 - **Flere relevante krav.** Sjekk at `KravBoks` og `KravTabell` lar saksbehandler sette flere søknader til
   relevant krav. Fjern eventuelle begrensninger til ett krav.
 - **Delvis automatikk.** Backend kan ha vurdert noen søknader automatisk og latt andre stå åpne. De uklare
@@ -65,15 +64,15 @@ Typene genereres på nytt fra OpenAPI (`package.json`, skriptene for typegenerer
 - Klientvalidering av A1–A2 før innsending: maks ett krav uten «skal avslås», og det må være det siste.
 - Når backend avviser løsningen (400), vises meldingen med den felles håndteringen i `useLøsAvklaringsbehov`.
   Sjekk at meldingen faktisk vises.
-- **Togglen `Avslag11_27` fjernes.** Backend erstatter den med `KravManuellVurdering` per sak. Bytt
-  `useFeatureFlag('Avslag11_27')` i `SaksmenyDropdown.tsx` og `OpprettRevurdering.tsx` til verdien per sak fra
-  backend (kilden avklares, se backend.md). Fjern `Avslag11_27` fra `unleashToggles.ts`. Sjekk at
+- **Togglen `Avslag11_27` fjernes.** Backend erstatter den med `KravManuellVurdering`. Bytt
+  `useFeatureFlag('Avslag11_27')` i `SaksmenyDropdown.tsx` og `OpprettRevurdering.tsx` til
+  `useFeatureFlag('KravManuellVurdering')`. Fjern `Avslag11_27` fra `unleashToggles.ts`. Sjekk at
   `AvslagAndreYtelserMedDataFetching` viser kortet når backend har løftet behovet uten manuelt vurderingsbehov.
 
 ### 3. Rettighetsperiode
 
 - `lib/utils/vurderingsbehovOptions.ts`: skjul `VURDER_RETTIGHETSPERIODE` når manuell kravvurdering er på for
-  saken. Saksmenyen bruker samme verdi per sak som valget for § 11-27.
+  saken. Saksmenyen bruker samme toggle som valget for § 11-27.
 - `Rettighetsperiode.tsx` endres ikke. Uten åpent behov viser den ikke skjema, og åpne behandlinger fullføres som
   i dag.
 - Hjelpeteksten om sjuende ledd i `KravBoks` sier at vurderingen nå setter rettighetsperioden.
@@ -83,11 +82,11 @@ Typene genereres på nytt fra OpenAPI (`package.json`, skriptene for typegenerer
 - `VurderKravUtils.test.ts`: K1–K4 med de samme kanttilfellene som i backend. `byggKravVurderingerFraSkjema`
   sender bare endrede og nye vurderinger, og tom liste når ingenting er endret.
 - `VurderKrav.test.tsx`: infoboksen ved flere ikke avslåtte krav (med kravene som må avslås), taggen for avslag, merket
-  «Automatisk vurdert», bekreftelse med tom løsning og togglen fra grunnlaget.
+  «Automatisk vurdert», bekreftelse med tom løsning.
 - `Avslag11_27.test.tsx`: varselet og listen over krav som må avslås, A1–A2 i klientvalideringen, visning av
   backendfeil.
 - Test av `vurderingsbehovOptions`: `VURDER_RETTIGHETSPERIODE` er skjult når manuell kravvurdering er på.
-- `SaksmenyDropdown` og `OpprettRevurdering`: valget for § 11-27 følger verdien per sak.
+- `SaksmenyDropdown` og `OpprettRevurdering`: valget for § 11-27 følger `KravManuellVurdering`.
 
 ## Tekst og universell utforming
 
@@ -97,8 +96,8 @@ Typene genereres på nytt fra OpenAPI (`package.json`, skriptene for typegenerer
 ## Utrulling
 
 Frontend rulles ut etter backend. Feltene er nye, så rekkefølgen er trygg. Ny oppførsel vises bare når
-`erManuellVurderingPåskrudd` er sann. Togglen `Avslag11_27` kan først slettes i Unleash når frontend bruker
-verdien per sak, ellers forsvinner valget for § 11-27 fra saksmenyen.
+`KravManuellVurdering` er på. Togglen `Avslag11_27` kan først slettes i Unleash når frontend bruker
+`KravManuellVurdering` i saksmenyen, ellers forsvinner valget for § 11-27.
 
 ## Rød sone
 
