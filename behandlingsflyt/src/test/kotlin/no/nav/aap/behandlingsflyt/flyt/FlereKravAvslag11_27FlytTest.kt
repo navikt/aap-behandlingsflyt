@@ -89,12 +89,14 @@ class FlereKravAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(FlereKravAvslag
     @Test
     fun `flere relevante krav krever avslag på det eldre før behandlingen går videre`() {
         val (behandling, journalpostA, journalpostB, datoA, datoB) = behandlingMedToRelevanteKrav()
-        val medBRelevante = løsFramTilAvslag(vurderBRelevant(behandling, journalpostA, journalpostB, datoB), datoA)
-        val krav = kravvurderinger(medBRelevante.id).filterIsInstance<RelevantSøknadKrav>()
+        // VURDER_AVSLAG_11_27 kommer rett etter alder, før sykdom. Behovet løftes uten manuelt vurderingsbehov
+        // fordi saken har to krav som ikke er avslått.
+        val ved11_27 = vurderBRelevant(behandling, journalpostA, journalpostB, datoB).løsLovvalg(datoA)
+        val krav = kravvurderinger(ved11_27.id).filterIsInstance<RelevantSøknadKrav>()
         val kravA = krav.single { it.journalpostId == journalpostA }
         val kravB = krav.single { it.journalpostId == journalpostB }
 
-        medBRelevante.leggTilVurderingsbehov(Vurderingsbehov.VURDER_AVSLAG_11_27)
+        ved11_27
             .medKontekst {
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .contains(Definisjon.VURDER_AVSLAG_11_27)
@@ -107,6 +109,7 @@ class FlereKravAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(FlereKravAvslag
             .medKontekst {
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .doesNotContain(Definisjon.VURDER_AVSLAG_11_27)
+                    .contains(Definisjon.AVKLAR_SYKDOM)
                 assertThat(this.behandling.status()).isEqualTo(Status.UTREDES)
             }
     }
@@ -114,8 +117,8 @@ class FlereKravAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(FlereKravAvslag
     @Test
     fun `krav som endres til tilleggsopplysning avbryter behov for avslag etter paragraf 11-27`() {
         val (behandling, journalpostA, journalpostB, datoA, datoB) = behandlingMedToRelevanteKrav()
-        val medBRelevante = løsFramTilAvslag(vurderBRelevant(behandling, journalpostA, journalpostB, datoB), datoA)
-        medBRelevante.leggTilVurderingsbehov(Vurderingsbehov.VURDER_AVSLAG_11_27)
+        vurderBRelevant(behandling, journalpostA, journalpostB, datoB)
+            .løsLovvalg(datoA)
             .medKontekst {
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .contains(Definisjon.VURDER_AVSLAG_11_27)
@@ -194,6 +197,7 @@ class FlereKravAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(FlereKravAvslag
             løstBehandling.medKontekst {
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .doesNotContain(Definisjon.VURDER_KRAV)
+                    .contains(Definisjon.AVKLAR_LOVVALG_MEDLEMSKAP)
             }
         }
     }
@@ -221,19 +225,6 @@ class FlereKravAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(FlereKravAvslag
             .fattVedtak()
             .løsVedtaksbrev(typeBrev = TypeBrev.VEDTAK_AVSLAG)
     }
-
-    private fun løsFramTilAvslag(
-        behandling: no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling,
-        fom: LocalDate,
-    ) = behandling
-        .løsSykdom(fom)
-        .løsBistand(fom)
-        .løsRefusjonskrav()
-        .løsSykdomsvurderingBrev()
-        .bekreftVurderinger()
-        .kvalitetssikre()
-        .løsBeregningstidspunkt()
-        .løsOppholdskrav(fom)
 
     private fun kravvurderinger(behandlingId: no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId): Set<KravVurdering> =
         dataSource.transaction(readOnly = true) { connection ->
