@@ -5,6 +5,9 @@ import no.nav.aap.behandlingsflyt.arena.ArenaKrav
 import no.nav.aap.behandlingsflyt.arena.ArenaMigreringMapper
 import no.nav.aap.behandlingsflyt.arena.ArenaMigreringService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovService
+import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Repository
+import no.nav.aap.behandlingsflyt.behandling.søknad.TrukketSøknadService
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokumentRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravGrunnlag
@@ -17,6 +20,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøkn
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Tilleggsopplysning
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeRepository
 import no.nav.aap.behandlingsflyt.flyt.steg.BehandlingSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.FlytSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.Fullført
@@ -34,7 +38,10 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
+import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Tid
+import no.nav.aap.krav.DelautomatiskKravvurdering
 import no.nav.aap.lookup.repository.RepositoryProvider
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -46,7 +53,11 @@ class KravSteg(
     private val avklaringsbehovService: AvklaringsbehovService,
     private val sakRepository: SakRepository,
     private val sakService: SakService,
-    private val arenaMigreringService: ArenaMigreringService
+    private val arenaMigreringService: ArenaMigreringService,
+    private val avslag11_27Repository: Avslag11_27Repository,
+    private val stønadsperiodeRepository: StønadsperiodeRepository,
+    private val trukketSøknadService: TrukketSøknadService,
+    private val vilkårService: VilkårService,
 ) : BehandlingSteg {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -69,6 +80,8 @@ class KravSteg(
             return Fullført
         }
 
+        // KravManuellVurdering skal ikke skrus av igjen etter at den har vært på: saker kan da ha flere krav, som
+        // vurderHelautomatisk ikke håndterer.
         val manuellVurderingErAvskrudd = unleashGateway.isDisabled(BehandlingsflytFeature.KravManuellVurdering)
 
         if (manuellVurderingErAvskrudd && harIkkeMigrertKrav(kontekst)) {
@@ -78,7 +91,7 @@ class KravSteg(
                 TypeBehandling.Førstegangsbehandling, TypeBehandling.Revurdering -> {
                     when (kontekst.vurderingType) {
                         VurderingType.FØRSTEGANGSBEHANDLING, VurderingType.REVURDERING -> {
-                            vurderAutomatiskHvisMulig(kontekst)
+                            vurderDelautomatisk(kontekst)
 
                             avklaringsbehovService.oppdaterAvklaringsbehov(
                                 definisjon = Definisjon.VURDER_KRAV,
@@ -87,6 +100,10 @@ class KravSteg(
                                 tilbakestillGrunnlag = { },
                                 kontekst = kontekst
                             )
+
+                            if (!manuellVurderingErAvskrudd) {
+                                oppdaterRettighetsperiodenFraKrav(kontekst)
+                            }
                         }
 
                         VurderingType.MIGERING_FRA_ARENA,
@@ -112,9 +129,22 @@ class KravSteg(
     private fun erTilstrekkeligVurdert(kontekst: FlytKontekstMedPerioder): Boolean {
         val søknaderIBehandling =
             mottattDokumentRepository.hentDokumenterAvType(kontekst.behandlingId, InnsendingType.SØKNAD)
-        val kravVurderinger = kravRepository.hentHvisEksisterer(kontekst.behandlingId)?.vurderinger.orEmpty()
+        val kravGrunnlag = kravRepository.hentHvisEksisterer(kontekst.behandlingId)
+        val kravVurderinger = kravGrunnlag?.vurderinger.orEmpty()
 
-        return KravValidering.erKravVurderingTilstrekkeligVurdert(søknaderIBehandling, kravVurderinger)
+        if (!KravValidering.erKravVurderingTilstrekkeligVurdert(søknaderIBehandling, kravVurderinger)) {
+            return false
+        }
+
+        // Fanger opp en vurdering som er blitt ugyldig, for eksempel etter tilbakeføring.
+        val søknaderISak = mottattDokumentRepository.hentDokumenterAvType(kontekst.sakId, InnsendingType.SØKNAD)
+        return try {
+            KravValidering.validerRelevanteKrav(søknaderISak, kravGrunnlag?.gjeldendeVurderinger().orEmpty())
+            true
+        } catch (e: UgyldigForespørselException) {
+            log.info("Kravvurderingen i behandling ${kontekst.behandlingId} er ikke gyldig: ${e.message}")
+            false
+        }
     }
 
     private fun erTilstrekkeligVurdertForMigrering(kontekst: FlytKontekstMedPerioder): Boolean {
@@ -135,39 +165,82 @@ class KravSteg(
         )
     }
 
-    private fun vurderAutomatiskHvisMulig(kontekst: FlytKontekstMedPerioder) {
+    /**
+     * Vurderer åpenbare søknader automatisk og lar de uklare stå til saksbehandler (se [DelautomatiskKravvurdering]).
+     * Migrerte saker beholder egen regel: søknader er tilleggsopplysninger til det migrerte kravet.
+     */
+    private fun vurderDelautomatisk(kontekst: FlytKontekstMedPerioder) {
         if (harMigrertKrav(kontekst)) {
             vurderSøknaderSomTilleggsopplysningTilMigrertKrav(kontekst)
             return
         }
-        if (erFørstegangsbehandlingUtenEksisterendeKrav(kontekst)) {
-            val søknaderMottattIBehandling =
-                mottattDokumentRepository.hentDokumenterAvType(kontekst.behandlingId, InnsendingType.SØKNAD)
 
-            if (søknaderMottattIBehandling.size == 1) {
-                val søknad = søknaderMottattIBehandling.first()
-                kravRepository.lagre(
-                    kontekst.behandlingId, vurderinger = setOf(
-                        RelevantSøknadKrav(
-                            referanse = Kravreferanse.ny(),
-                            journalpostId = søknad.referanse.asJournalpostId,
-                            vurdertAv = SYSTEMBRUKER,
-                            begrunnelse = "Automatisk vurdert",
-                            vurdertIBehandling = kontekst.behandlingId,
-                            opprettet = Instant.now(),
-                            søknadsdato = Søknadsdato(
-                                søknad.mottattTidspunkt.toLocalDate(),
-                                SøknadsdatoÅrsak.SøknadMottatt,
-                                begrunnelse = "Automatisk vurdert"
-                            ),
-                            overstyrMuligRettFra = null,
-                            muligRettFra = søknad.mottattTidspunkt.toLocalDate()
-                        )
-                    )
-                )
-            }
+        val eksisterendeVurderinger = kravRepository.hentHvisEksisterer(kontekst.behandlingId)?.vurderinger.orEmpty()
+        val vedtatteVurderinger =
+            kontekst.forrigeBehandlingId?.let { kravRepository.hentHvisEksisterer(it) }?.vurderinger.orEmpty()
+        val vurderingerIBehandling =
+            eksisterendeVurderinger.filter { it.vurdertIBehandling == kontekst.behandlingId }.toSet()
+        val søknader = mottattDokumentRepository.hentDokumenterAvType(kontekst.behandlingId, InnsendingType.SØKNAD)
+            .map { DelautomatiskKravvurdering.Søknad(it.referanse.asJournalpostId, it.mottattTidspunkt.toLocalDate()) }
+
+        val resultat = DelautomatiskKravvurdering(
+            behandlingId = kontekst.behandlingId,
+            vedtatteVurderinger = vedtatteVurderinger,
+            vurderingerIBehandling = vurderingerIBehandling,
+            avslag11_27Grunnlag = avslag11_27Repository.hentHvisEksisterer(kontekst.behandlingId),
+            tidspunkt = Instant.now(),
+        ).vurder(søknader)
+
+        if (resultat.uklareSøknader.isNotEmpty()) {
+            val saksnummer = sakRepository.hent(kontekst.sakId).saksnummer
+            log.info(
+                "Krav må vurderes manuelt i sak $saksnummer: " +
+                        resultat.uklareSøknader.map { it.årsak }.distinct().joinToString()
+            )
+        }
+
+        val saksbehandlersVurderinger = vurderingerIBehandling.filterNot { it.erAutomatiskVurdert() }
+        val nyeVurderinger = vedtatteVurderinger + saksbehandlersVurderinger + resultat.systemvurderinger
+        if (nyeVurderinger != eksisterendeVurderinger) {
+            kravRepository.lagre(kontekst.behandlingId, nyeVurderinger)
         }
     }
+
+    /**
+     * Rettighetsperioden starter på tidligste mulig rett fra blant de relevante kravene fra søknad, også krav med
+     * avslag etter § 11-27 (avslaget må ligge innenfor perioden for å komme med i vedtaket). Erstatter den gamle
+     * rettighetsperiodevurderingen når manuell kravvurdering er på.
+     *
+     * Perioden endres ikke:
+     * - før alle søknader i behandlingen er gyldig vurdert, så den ikke flyttes fram og tilbake underveis
+     * - for migrerte saker, som får perioden fra Arena
+     * - når søknaden er trukket, fordi [SøknadSteg] da har satt en ugyldig periode
+     * - når behandlingen er kant i kant med Arena, fordi [AvklarStønadsperiodeSteg] da bestemmer starten
+     */
+    private fun oppdaterRettighetsperiodenFraKrav(kontekst: FlytKontekstMedPerioder) {
+        val kravGrunnlag = kravRepository.hentHvisEksisterer(kontekst.behandlingId) ?: return
+        if (kravGrunnlag.gjeldendeMigrertKrav() != null) return
+        if (!erTilstrekkeligVurdert(kontekst)) return
+        if (trukketSøknadService.søknadErTrukket(kontekst.behandlingId)) return
+        if (erKantIKantMedArena(kontekst)) return
+
+        val fom = kravGrunnlag.gjeldendeSøknadKrav().minOfOrNull { it.muligRettFra } ?: return
+        val nyPeriode = Periode(fom, Tid.MAKS)
+        val sak = sakService.hent(kontekst.sakId)
+        if (sak.rettighetsperiode == nyPeriode) return
+
+        log.info(
+            "Endrer rettighetsperioden for sak ${sak.saksnummer} fra ${sak.rettighetsperiode.fom} til $fom " +
+                    "ut fra relevante krav."
+        )
+        sakService.overstyrRettighetsperioden(sak, nyPeriode)
+        vilkårService.tilpassTilRettighetsperiode(kontekst.behandlingId, nyPeriode)
+    }
+
+    private fun erKantIKantMedArena(kontekst: FlytKontekstMedPerioder): Boolean =
+        stønadsperiodeRepository.hentHvisEksisterer(kontekst.behandlingId)
+            ?.gjeldendeVurderinger().orEmpty()
+            .any { it.erKantIKantMedArena }
 
     /**
      * Migrert krav er fasit for saker fra Arena. Søknader som kommer inn senere er opplysninger til den
@@ -293,13 +366,6 @@ class KravSteg(
         )
     }
 
-    private fun erFørstegangsbehandlingUtenEksisterendeKrav(kontekst: FlytKontekstMedPerioder): Boolean {
-        val erFørstegangsbehandling =
-            Vurderingsbehov.MOTTATT_SØKNAD in kontekst.vurderingsbehovRelevanteForSteg && kontekst.behandlingType == TypeBehandling.Førstegangsbehandling
-        return erFørstegangsbehandling
-                && kravRepository.hentHvisEksisterer(kontekst.behandlingId)?.vurderinger.isNullOrEmpty()
-    }
-
     private fun migrerStegFraArena(kontekst: FlytKontekstMedPerioder) {
         val kravdataFraArena = arenaMigreringService.hentKravDataForSak(kontekst.sakId)
         val eksisterendeKrav = kravRepository.hentHvisEksisterer(kontekst.behandlingId)
@@ -376,6 +442,10 @@ class KravSteg(
                 sakRepository = repositoryProvider.provide(),
                 sakService = SakService(repositoryProvider, gatewayProvider),
                 arenaMigreringService = ArenaMigreringService(repositoryProvider, gatewayProvider),
+                avslag11_27Repository = repositoryProvider.provide(),
+                stønadsperiodeRepository = repositoryProvider.provide(),
+                trukketSøknadService = TrukketSøknadService(repositoryProvider),
+                vilkårService = VilkårService(repositoryProvider),
             )
         }
 
