@@ -19,6 +19,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Fød
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.barnepensjon.BarnepensjonGrunnlag
 import no.nav.aap.etterlevelse.sporing.Sporbar
 import no.nav.aap.etterlevelse.sporing.Sporingsnøkkel
+import no.nav.aap.komponenter.miljo.Miljø
 import no.nav.aap.komponenter.tidslinje.Segment
 import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.tidslinje.filterNotNull
@@ -91,7 +92,9 @@ object BeregnTilkjentYtelse : Sporbar<TilkjentYtelseGrunnlag, Tidslinje<Tilkjent
             gradering(grunnlag),
             Grunnbeløp.tilTidslinje(),
             grunnlag.barnepensjonGrunnlag?.tilTidslinje().orEmpty(),
-            BARNETILLEGGSATS_TIDSLINJE,
+            // Midlertidig vern: sats for 2027 testes i dev før den åpnes i prod. Fjernes før 1. januar 2027.
+            // Miljø ligger utenfor [grunnlag], så dette er en bevisst, kortvarig avvik fra sporingskravet.
+            aktivBarnetilleggsatsTidslinje(inkluder2027Justering = !Miljø.erProd()),
             grunnlag.barnetilleggGrunnlag.perioder.tilTidslinje(),
         ) { underveisperiode, dagsats, graderingGrunnlag, grunnbeløp, barnepensjon, barnetilleggsats, rettTilBarnetillegg ->
             if (underveisperiode == null || dagsats == null || graderingGrunnlag == null || grunnbeløp == null) {
