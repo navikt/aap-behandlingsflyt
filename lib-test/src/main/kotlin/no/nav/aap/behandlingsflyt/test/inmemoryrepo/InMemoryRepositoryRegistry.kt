@@ -32,6 +32,7 @@ val inMemoryRepositoryRegistry = RepositoryRegistry().apply {
     register<InMemorySakRepository>()
     register<InMemoryArenaMigreringRepository>()
     register<InMemoryArenaMigreringsdataRepository>()
+    register<InMemorySimuleringRepository>()
     register<InMemorySamordningRepository>()
     register<InMemorySamordningVurderingRepository>()
     register<InMemorySamordningYtelseRepository>()
