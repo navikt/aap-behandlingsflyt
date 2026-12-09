@@ -442,7 +442,7 @@ class BrevGateway : BrevbestillingGateway {
             is VurderesForUføretrygdV2 -> {
                 buildSet {
                     add(
-                        Faktagrunnlag.HarBådeOrdinærAapOgUføretrygd(
+                        Faktagrunnlag.FlerePerioderMed11_6Og11_18(
                             brevBehov.harBådeOrdinærAapOgUføretrygd
                         )
                     )
