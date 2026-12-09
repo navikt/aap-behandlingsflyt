@@ -19,11 +19,16 @@ import java.time.LocalDate
  * Delautomatisk vurdering av krav: søknader der svaret er åpenbart, vurderes automatisk. De andre står uten
  * vurdering, og saksbehandler vurderer dem i `VURDER_KRAV`.
  *
- * Systemvurderingene regnes på nytt ved hver kjøring ut fra vedtatte vurderinger og vurderinger saksbehandler har
- * gjort i behandlingen. Vurderinger fra saksbehandler blir aldri endret.
+ * Steget har to moduser:
  *
- * En søknad er bare åpenbar når forslaget ikke avhenger av hvordan en uklar søknad blir vurdert. Derfor endres ikke
- * et systemforslag når saksbehandler vurderer de uklare søknadene.
+ * - **Ingen manuell vurdering i behandlingen:** alle systemforslag regnes på nytt fra de vedtatte vurderingene ved
+ *   hver kjøring. En søknad med tidligere dato kan da ta over et krav som systemet har foreslått.
+ * - **Minst én manuell vurdering i behandlingen:** systemforslagene ligger fast, slik saksbehandler så dem. Bare
+ *   nye søknader uten vurdering vurderes, og bare hvis alle er mottatt etter søknadene som allerede er vurdert i
+ *   behandlingen. Ellers vurderes de nye søknadene manuelt.
+ *
+ * Vurderinger fra saksbehandler blir aldri endret. En søknad er bare åpenbar når forslaget ikke avhenger av hvordan
+ * en uklar søknad blir vurdert.
  *
  * Regler (dato for søknad = mottatt dato, «etter» betyr strengt etter):
  *
@@ -39,7 +44,8 @@ import java.time.LocalDate
  * |                                                 | På eller før K                            | Manuell                                       |
  * | Flere ikke avslåtte krav                        | Alle                                      | Manuell                                       |
  *
- * Et krav K saksbehandler har vurdert i behandlingen, tas aldri over automatisk: søknader før K blir manuelle.
+ * Et krav K saksbehandler har vurdert på nytt i behandlingen (for eksempel sjuende ledd på et vedtatt krav), tas
+ * aldri over automatisk: søknader før K blir manuelle.
  */
 class DelautomatiskKravvurdering(
     private val behandlingId: BehandlingId,
@@ -59,16 +65,45 @@ class DelautomatiskKravvurdering(
     )
 
     private val saksbehandlersVurderinger = vurderingerIBehandling.filterNot { it.erAutomatiskVurdert() }.toSet()
-    private val tidligereSystemvurderinger = vurderingerIBehandling.filter { it.erAutomatiskVurdert() }
+    private val tidligereSystemvurderinger = vurderingerIBehandling.filter { it.erAutomatiskVurdert() }.toSet()
 
-    /** Vurderingene systemet ikke kan endre: vedtatte og saksbehandlers vurderinger i behandlingen. */
-    private val fasteVurderinger = KravGrunnlag(vedtatteVurderinger + saksbehandlersVurderinger)
-    private val kravOgAvslag = KravOgAvslag11_27(fasteVurderinger, avslag11_27Grunnlag)
+    fun vurder(søknaderIBehandling: List<Søknad>): Resultat =
+        if (saksbehandlersVurderinger.isEmpty()) {
+            vurderPåNytt(søknaderIBehandling)
+        } else {
+            vurderMedFasteForslag(søknaderIBehandling)
+        }
 
-    fun vurder(søknaderIBehandling: List<Søknad>): Resultat {
-        val søknader = søknaderIBehandling
-            .filter { søknad -> fasteVurderinger.vurderinger.none { it.forJournalpostId(søknad.journalpostId) } }
-            .sortedBy { it.mottattDato }
+    /** Ingen manuell vurdering i behandlingen: regn alle systemforslag på nytt fra de vedtatte vurderingene. */
+    private fun vurderPåNytt(søknaderIBehandling: List<Søknad>): Resultat {
+        val vedtatte = KravGrunnlag(vedtatteVurderinger)
+        val søknader = søknaderIBehandling.filterNot { vedtatte.harVurderingFor(it) }
+        return vurderSøknader(søknader, KravOgAvslag11_27(vedtatte, avslag11_27Grunnlag))
+    }
+
+    /**
+     * Minst én manuell vurdering i behandlingen: forslagene ligger fast. Nye søknader vurderes mot alt som er
+     * vurdert, men bare hvis de er mottatt etter alle søknadene som allerede er vurdert i behandlingen.
+     */
+    private fun vurderMedFasteForslag(søknaderIBehandling: List<Søknad>): Resultat {
+        val faste = KravGrunnlag(vedtatteVurderinger + vurderingerIBehandling)
+        val (vurderte, nye) = søknaderIBehandling.partition { faste.harVurderingFor(it) }
+        if (nye.isEmpty()) return Resultat(tidligereSystemvurderinger, emptyList())
+
+        val senestVurderte = vurderte.maxOfOrNull { it.mottattDato }
+        val resultat = if (senestVurderte != null && nye.any { !it.mottattDato.isAfter(senestVurderte) }) {
+            alleUklare(nye, "søknad mottatt på eller før søknad som allerede er vurdert i behandlingen")
+        } else {
+            vurderSøknader(nye, KravOgAvslag11_27(faste, avslag11_27Grunnlag))
+        }
+        return resultat.copy(systemvurderinger = tidligereSystemvurderinger + resultat.systemvurderinger)
+    }
+
+    private fun KravGrunnlag.harVurderingFor(søknad: Søknad): Boolean =
+        vurderinger.any { it.forJournalpostId(søknad.journalpostId) }
+
+    private fun vurderSøknader(søknaderUtenVurdering: List<Søknad>, kravOgAvslag: KravOgAvslag11_27): Resultat {
+        val søknader = søknaderUtenVurdering.sortedBy { it.mottattDato }
         if (søknader.isEmpty()) return Resultat(emptySet(), emptyList())
 
         val krav = kravOgAvslag.relevanteSøknadskravSortert()
