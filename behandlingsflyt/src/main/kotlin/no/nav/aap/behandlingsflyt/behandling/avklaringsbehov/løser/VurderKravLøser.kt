@@ -49,8 +49,10 @@ class VurderKravLøser(
         }?.vurderinger.orEmpty()
 
         val alleVurderinger = nyeVurderinger + iverksatteVurderinger
+        val gjeldendeVurderinger = KravGrunnlag(alleVurderinger).gjeldendeVurderinger()
 
         KravValidering.validerIkkeBådeMigrertKravOgSøknadKrav(KravGrunnlag(alleVurderinger).gjeldendeRelevanteKravInkludertMigrerteKrav())
+        KravValidering.validerRelevanteKrav(søknaderISak, gjeldendeVurderinger)
 
         kravRepository.lagre(kontekst.behandlingId(), alleVurderinger)
 
