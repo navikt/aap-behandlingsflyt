@@ -239,6 +239,28 @@ class Avklaringsbehovene(
         return null
     }
 
+    fun hentÅpentVentebehovForDefinisjon(definisjon: Definisjon): Avklaringsbehov? {
+        return hentBehovForDefinisjon(definisjon)?.takeIf { it.erÅpent() && it.erVentepunkt() }
+    }
+
+    fun oppdaterVentebehov(
+        avklaringsbehov: Avklaringsbehov,
+        frist: LocalDate,
+        begrunnelse: String,
+        grunn: ÅrsakTilSettPåVent,
+        bruker: Bruker = SYSTEMBRUKER
+    ) {
+        val harEndring = avklaringsbehov.oppdaterVentebehovHvisEndringFinnes(
+            nyFrist = frist,
+            nyBegrunnelse = begrunnelse,
+            nyÅrsak = grunn,
+            bruker = bruker
+        )
+        if (harEndring) {
+            repository.endre(avklaringsbehov.id, avklaringsbehov.historikk.last())
+        }
+    }
+
     fun vurderTotrinn(
         definisjon: Definisjon,
         godkjent: Boolean,

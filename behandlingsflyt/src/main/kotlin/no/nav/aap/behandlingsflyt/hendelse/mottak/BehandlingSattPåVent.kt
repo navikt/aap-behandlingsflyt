@@ -5,7 +5,7 @@ import no.nav.aap.komponenter.verdityper.Bruker
 import java.time.LocalDate
 
 class BehandlingSattPåVent(
-    val frist: LocalDate?,
+    val frist: LocalDate,
     val begrunnelse: String,
     val grunn: ÅrsakTilSettPåVent,
     val bruker: Bruker,

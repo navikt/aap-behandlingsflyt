@@ -4,7 +4,7 @@ import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.response.respondWithStatus
 import com.papsign.ktor.openapigen.route.route
-import io.ktor.http.*
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import no.nav.aap.behandlingsflyt.behandling.Resultat
 import no.nav.aap.behandlingsflyt.behandling.ResultatUtleder
@@ -56,7 +56,7 @@ import no.nav.aap.tilgang.RelevanteIdenter
 import no.nav.aap.tilgang.authorizedGet
 import no.nav.aap.tilgang.authorizedPost
 import org.slf4j.LoggerFactory
-import java.util.*
+import java.util.UUID
 import javax.sql.DataSource
 
 private val log = LoggerFactory.getLogger("flytApi")
@@ -261,6 +261,80 @@ fun NormalOpenAPIRoute.flytApi(
                         AvklaringsbehovOrkestrator(repositoryProvider, gatewayProvider)
                             .settBehandlingPåVent(
                                 lås.behandlingSkrivelås.id, BehandlingSattPåVent(
+                                    frist = body.frist,
+                                    begrunnelse = body.begrunnelse,
+                                    behandlingVersjon = body.behandlingVersjon,
+                                    grunn = body.grunn,
+                                    bruker = bruker()
+                                )
+                            )
+                        taSkriveLåsRepository.verifiserSkrivelås(lås)
+                    }
+                }
+                respondWithStatus(HttpStatusCode.NoContent)
+            }
+        }
+
+        route("/{referanse}/oppdater-venteinformasjon") {
+            authorizedPost<BehandlingReferanse, BehandlingResultatDto, OppdaterVenteinformasjonRequest>(
+                AuthorizationParamPathConfig(
+                    relevanteIdenterResolver = relevanteIdenterForBehandlingResolver(repositoryRegistry, dataSource),
+                    operasjon = Operasjon.SAKSBEHANDLE,
+                    behandlingPathParam = BehandlingPathParam("referanse"),
+                    påkrevdRolle = Definisjon.MANUELT_SATT_PÅ_VENT.løsesAv
+                )
+            ) { request, body ->
+                val (åpentAvklaringsbehov, relevanteIdenter) = dataSource.transaction { connection ->
+                    val repositoryProvider = repositoryRegistry.provider(connection)
+                    val behandlingRepository = repositoryProvider.provide<BehandlingRepository>()
+                    val avklaringsbehovRepository = repositoryProvider.provide<AvklaringsbehovRepository>()
+                    val behandling = BehandlingReferanseService(behandlingRepository).behandling(request)
+                    val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+                    val avklaringsbehovSomMåLøses =
+                        requireNotNull(avklaringsbehovene.måLøses().filterNot { it.erVentepunkt() }
+                            .sortedWith(behandling.flyt().avklaringsbehovComparator).firstOrNull()?.definisjon) {
+                            "Prøver å endre på ventbehov i behandling[${behandling.referanse}] som ikke har et åpent avklaringsbehov utenom ventebehovet."
+                        }
+                    val relevanteIdenter = runBlocking {
+                        relevanteIdenterForBehandlingResolver(
+                            repositoryRegistry,
+                            dataSource
+                        ).resolve(request.referanse.toString())
+                    }
+                    Pair(avklaringsbehovSomMåLøses, relevanteIdenter)
+                }
+                sjekkTilgangTilSettPåVent(
+                    åpentAvklaringsbehov = åpentAvklaringsbehov,
+                    tilgangGateway = tilgangGateway,
+                    token = token(),
+                    behandlingsreferanse = request.referanse,
+                    relevanteIdenter = relevanteIdenter,
+                )
+
+                dataSource.transaction { connection ->
+                    val repositoryProvider = repositoryRegistry.provider(connection)
+                    LoggingKontekst(
+                        repositoryProvider.provide(),
+                        LogKontekst(referanse = BehandlingReferanse(request.referanse))
+                    ).use {
+                        val behandlingRepository =
+                            repositoryProvider.provide<BehandlingRepository>()
+                        val flytJobbRepository = repositoryProvider.provide<FlytJobbRepository>()
+                        BehandlingTilstandValidator(
+                            BehandlingReferanseService(behandlingRepository),
+                            flytJobbRepository
+                        ).validerTilstand(
+                            request,
+                            body.behandlingVersjon
+                        )
+                        val taSkriveLåsRepository =
+                            repositoryProvider.provide<TaSkriveLåsRepository>()
+                        val lås = taSkriveLåsRepository.lås(request.referanse)
+                        AvklaringsbehovOrkestrator(repositoryProvider, gatewayProvider)
+                            .oppdaterVentebehovForBehandling(
+                                behandlingId = lås.behandlingSkrivelås.id,
+                                avklaringsbehovKode = body.avklaringsbehovKode,
+                                hendelse = BehandlingSattPåVent(
                                     frist = body.frist,
                                     begrunnelse = body.begrunnelse,
                                     behandlingVersjon = body.behandlingVersjon,
@@ -518,4 +592,3 @@ private fun erEtterBeslutterstegetHvisEksisterer(flyt: BehandlingFlyt, aktivtSte
         StegType.FATTE_VEDTAK
     )
 }
-
