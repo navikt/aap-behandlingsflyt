@@ -71,16 +71,4 @@ object UtbetalingGatewayImpl : UtbetalingGateway {
 
         return response
     }
-
-    override fun erMigrert(personIdent: String, saksnummer: String): Boolean {
-        val respons: ErMigrertResponseDto? = client.post<ErMigrertRequestDto, ErMigrertResponseDto>(
-            uri = baseUri.resolve("/migrert/sak"),
-            request = PostRequest(body = ErMigrertRequestDto(
-                personIdent = personIdent,
-                saksnummer = saksnummer
-            ))
-        )
-        return respons!!.migrert
-    }
-
 }

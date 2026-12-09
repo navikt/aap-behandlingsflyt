@@ -165,9 +165,4 @@ object FakeUtbetalingGateway : UtbetalingGateway {
     override fun hentTrekk(saksnummer: String): TrekkResponsDto {
         TODO("Not yet implemented")
     }
-
-    override fun erMigrert(personIdent: String, saksnummer: String): Boolean {
-        return true
-    }
-
 }
