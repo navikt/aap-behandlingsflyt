@@ -3,8 +3,10 @@ package no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav
 import no.nav.aap.behandlingsflyt.behandling.underveis.KvoteService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
+import no.nav.aap.krav.KravOgAvslag11_27
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 object KravValidering {
     fun erKravVurderingTilstrekkeligVurdert(søknaderIBehandling: Set<MottattDokument>, kravVurderinger: Set<KravVurdering>): Boolean {
@@ -52,6 +54,103 @@ object KravValidering {
             throw UgyldigForespørselException("Kelvin støtter kun å migrere rettighetstype ORDINÆR.")
         }
     }
+
+    /**
+     * Regler for relevante krav som gjelder alle saker med manuell kravvurdering (K1–K4).
+     *
+     * [gjeldendeVurderinger] er kravvurderingene slik de blir etter lagring, både nye og vedtatte.
+     * [søknaderISak] er alle søknader i saken. K2–K4 gjelder ikke saker med migrert krav: der er alle søknader
+     * tilleggsopplysninger til det migrerte kravet.
+     */
+    fun validerRelevanteKrav(søknaderISak: Set<MottattDokument>, gjeldendeVurderinger: Set<KravVurdering>) {
+        val relevanteKrav = gjeldendeVurderinger.filterIsInstance<RelevantKrav>()
+        if (relevanteKrav.isEmpty() && (søknaderISak.isNotEmpty() || gjeldendeVurderinger.isNotEmpty())) {
+            throw UgyldigForespørselException("Saken må ha minst ett relevant krav.")
+        }
+        if (relevanteKrav.any { it is RelevantMigrertKrav }) {
+            return
+        }
+
+        val søknadskrav = relevanteKrav.filterIsInstance<RelevantSøknadKrav>().sortedBy { it.søknadsdato.dato }
+        validerTidligsteSøknadErRelevantKrav(søknaderISak, gjeldendeVurderinger)
+        validerUlikSøknadsdato(søknadskrav)
+        validerKravKrysserIkke(søknadskrav)
+    }
+
+    /**
+     * K2: Søknaden med tidligst dato må være et relevant krav. Datoen er kravets søknadsdato for relevante krav,
+     * slik at et krav med søknadsdato endret etter § 22-13 femte ledd kan ligge først, og mottatt dato ellers.
+     * Et tidligere [RelevantKrav.muligRettFra] etter sjuende ledd endrer ikke rekkefølgen.
+     */
+    private fun validerTidligsteSøknadErRelevantKrav(
+        søknaderISak: Set<MottattDokument>,
+        gjeldendeVurderinger: Set<KravVurdering>,
+    ) {
+        val søknaderMedDato = søknaderISak.mapNotNull { søknad ->
+            val vurdering = gjeldendeVurderinger
+                .filter { it.forJournalpostId(søknad.referanse.asJournalpostId) }
+                .maxByOrNull { it.opprettet }
+                ?: return@mapNotNull null
+            val dato = when (vurdering) {
+                is RelevantSøknadKrav -> vurdering.søknadsdato.dato
+                else -> søknad.mottattTidspunkt.toLocalDate()
+            }
+            vurdering to dato
+        }
+        val tidligsteDato = søknaderMedDato.minOfOrNull { (_, dato) -> dato } ?: return
+        val tidligsteSøknader = søknaderMedDato.filter { (_, dato) -> dato == tidligsteDato }
+
+        if (tidligsteSøknader.none { (vurdering, _) -> vurdering is RelevantSøknadKrav }) {
+            throw UgyldigForespørselException("Søknaden med tidligst søknadsdato kan ikke være en tilleggsopplysning.")
+        }
+    }
+
+    /** K3: To relevante krav kan ikke ha samme søknadsdato. */
+    private fun validerUlikSøknadsdato(søknadskravSortert: List<RelevantSøknadKrav>) {
+        søknadskravSortert.zipWithNext().forEach { (forrige, neste) ->
+            if (forrige.søknadsdato.dato == neste.søknadsdato.dato) {
+                throw UgyldigForespørselException(
+                    "To relevante krav kan ikke ha samme søknadsdato (${forrige.søknadsdato.dato.norsk()})."
+                )
+            }
+        }
+    }
+
+    /**
+     * K4: Krav kan ikke krysse hverandre. Har A tidligere søknadsdato enn B, må A også ha tidligere mulig rett fra.
+     * Det krever ikke lik vurdering etter § 22-13 sjuende ledd for alle krav, bare at et krav ikke legger seg foran
+     * et krav med tidligere søknadsdato.
+     */
+    private fun validerKravKrysserIkke(søknadskravSortert: List<RelevantSøknadKrav>) {
+        søknadskravSortert.zipWithNext().forEach { (forrige, neste) ->
+            if (!neste.muligRettFra.isAfter(forrige.muligRettFra)) {
+                throw UgyldigForespørselException(
+                    "Rett fra-datoen for kravet med søknadsdato ${neste.søknadsdato.dato.norsk()} kan ikke være " +
+                            "før eller lik rett fra-datoen for kravet med søknadsdato " +
+                            "${forrige.søknadsdato.dato.norsk()}. Vurder sjuende ledd likt for begge kravene, " +
+                            "eller ikke for noen av dem."
+                )
+            }
+        }
+    }
+
+    /**
+     * A1–A2: Saken kan ha høyst ett relevant krav uten avslag etter § 11-27, og det må være kravet med senest
+     * søknadsdato. Kravsteget tillater flere åpne krav, så regelen håndheves i steget for § 11-27.
+     */
+    fun validerAvslag11_27MotKrav(kravOgAvslag: KravOgAvslag11_27) {
+        val kravSomMåAvslås = kravOgAvslag.kravSomMåAvslås()
+        if (kravSomMåAvslås.isNotEmpty()) {
+            val datoer = kravSomMåAvslås.joinToString(", ") { it.søknadsdato.dato.norsk() }
+            throw UgyldigForespørselException(
+                "Saken kan bare ha ett krav uten avslag etter § 11-27, og det må være kravet med senest " +
+                        "søknadsdato. Krav med søknadsdato $datoer må avslås etter § 11-27."
+            )
+        }
+    }
+
+    private val norskDatoformat = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    private fun LocalDate.norsk(): String = format(norskDatoformat)
 
     /**
      * Vi kan ikke ha både et søknadskrav og et migrert krav som er gjeldende samtidig. Her må det nok gjøres noen
