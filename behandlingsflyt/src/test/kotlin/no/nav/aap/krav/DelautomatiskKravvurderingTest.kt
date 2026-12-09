@@ -45,21 +45,21 @@ class DelautomatiskKravvurderingTest {
     }
 
     @Test
-    fun `søknad før åpent krav tar over mens søknad på eller etter blir tilleggsopplysning`() {
-        val åpentKrav = krav(datoB)
+    fun `søknad før ikke avslått krav tar over mens søknad på eller etter blir tilleggsopplysning`() {
+        val ikkeAvslåttKrav = krav(datoB)
         val før = søknad("S-FØR", datoA)
         val sammeDato = søknad("S-SAMME", datoB)
         val etter = søknad("S-ETTER", datoC)
 
-        val resultat = vurder(listOf(etter, sammeDato, før), krav = setOf(åpentKrav))
+        val resultat = vurder(listOf(etter, sammeDato, før), krav = setOf(ikkeAvslåttKrav))
 
         assertThat(resultat.uklareSøknader).isEmpty()
         val nyttKrav = vurdering(resultat, før.journalpostId) as RelevantSøknadKrav
         assertThat(nyttKrav.søknadsdato.dato).isEqualTo(datoA)
         assertThat(nyttKrav.muligRettFra).isEqualTo(datoA)
-        val nedgradertKrav = vurdering(resultat, åpentKrav.journalpostId) as Tilleggsopplysning
-        assertThat(nedgradertKrav.referanse).isEqualTo(åpentKrav.referanse)
-        assertThat(nedgradertKrav.journalpostId).isEqualTo(åpentKrav.journalpostId)
+        val nedgradertKrav = vurdering(resultat, ikkeAvslåttKrav.journalpostId) as Tilleggsopplysning
+        assertThat(nedgradertKrav.referanse).isEqualTo(ikkeAvslåttKrav.referanse)
+        assertThat(nedgradertKrav.journalpostId).isEqualTo(ikkeAvslåttKrav.journalpostId)
         assertThat(vurdering(resultat, sammeDato.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
         assertThat(vurdering(resultat, etter.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
     }
@@ -71,12 +71,12 @@ class DelautomatiskKravvurderingTest {
             årsak = OverstyrMuligRettFraÅrsak.IkkeIStandTilÅSøkeTidligere,
             begrunnelse = "Overstyrt",
         )
-        val åpentKrav = krav(datoC, overstyrMuligRettFra = overstyring)
+        val ikkeAvslåttKrav = krav(datoC, overstyrMuligRettFra = overstyring)
         val søknadEtterOverstyring = søknad("S-ETTER-OVERSTYRING", datoB)
         val søknadFørOverstyring = søknad("S-FØR-OVERSTYRING", datoA)
 
-        val resultatEtter = vurder(listOf(søknadEtterOverstyring), krav = setOf(åpentKrav))
-        val resultatFør = vurder(listOf(søknadFørOverstyring), krav = setOf(åpentKrav))
+        val resultatEtter = vurder(listOf(søknadEtterOverstyring), krav = setOf(ikkeAvslåttKrav))
+        val resultatFør = vurder(listOf(søknadFørOverstyring), krav = setOf(ikkeAvslåttKrav))
 
         val kravEtter = vurdering(resultatEtter, søknadEtterOverstyring.journalpostId) as RelevantSøknadKrav
         assertThat(kravEtter.overstyrMuligRettFra).isEqualTo(overstyring)
@@ -163,16 +163,16 @@ class DelautomatiskKravvurderingTest {
     }
 
     @Test
-    fun `med avslått krav blir søknad etter åpent krav tilleggsopplysning mens søknad på eller før blir uklar`() {
+    fun `med avslått krav blir søknad etter ikke avslått krav tilleggsopplysning mens søknad på eller før blir uklar`() {
         val avslåttKrav = krav(datoA)
-        val åpentKrav = krav(datoB)
+        val ikkeAvslåttKrav = krav(datoB)
         val etter = søknad("S-ETTER", datoD)
         val sammeDato = søknad("S-SAMME", datoB)
         val før = søknad("S-FØR", datoA)
 
         val resultat = vurder(
             listOf(etter, sammeDato, før),
-            krav = setOf(avslåttKrav, åpentKrav),
+            krav = setOf(avslåttKrav, ikkeAvslåttKrav),
             avslag = setOf(avslag(avslåttKrav)),
         )
 
@@ -183,7 +183,7 @@ class DelautomatiskKravvurderingTest {
     }
 
     @Test
-    fun `flere åpne krav gir uklare søknader når saksbehandler har opprettet et krav i behandlingen`() {
+    fun `flere ikke avslåtte krav gir uklare søknader når saksbehandler har opprettet et krav i behandlingen`() {
         val kravA = krav(datoA, vurdertIBehandling = forrigeBehandlingId)
         val kravB = krav(datoB, vurdertAv = saksbehandler, vurdertIBehandling = behandlingId)
         val søknader = listOf(søknad("S-A", datoC), søknad("S-B", datoD))
@@ -242,13 +242,13 @@ class DelautomatiskKravvurderingTest {
     @Test
     fun `systemforslag for tydelig søknad endres ikke når saksbehandler vurderer uklar søknad`() {
         val avslåttKrav = krav(datoA)
-        val åpentKrav = krav(datoB)
+        val ikkeAvslåttKrav = krav(datoB)
         val uklarSøknad = søknad("S-UKLAR", datoA.plusDays(15))
         val tydeligSøknad = søknad("S-TYDELIG", datoC)
         val søknader = listOf(uklarSøknad, tydeligSøknad)
         val førsteResultat = vurder(
             søknader,
-            krav = setOf(avslåttKrav, åpentKrav),
+            krav = setOf(avslåttKrav, ikkeAvslåttKrav),
             avslag = setOf(avslag(avslåttKrav)),
         )
         val førsteSystemforslag = vurdering(førsteResultat, tydeligSøknad.journalpostId)
@@ -263,7 +263,7 @@ class DelautomatiskKravvurderingTest {
 
         val andreResultat = vurder(
             søknader,
-            krav = setOf(avslåttKrav, åpentKrav),
+            krav = setOf(avslåttKrav, ikkeAvslåttKrav),
             vurderingerIBehandling = førsteResultat.systemvurderinger + manuellVurdering,
             avslag = setOf(avslag(avslåttKrav)),
             tidspunkt = tidspunkt.plusSeconds(60),
