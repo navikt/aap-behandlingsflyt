@@ -58,7 +58,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
 import javax.sql.DataSource
-import kotlin.time.measureTimedValue
 
 private val log = LoggerFactory.getLogger("api.sak")
 
