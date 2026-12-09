@@ -309,20 +309,21 @@ Raske tester (`-PcoreTestsOnly=true`):
 
 Flyttester (Docker, én klasse per kjøring):
 
-`FakeUnleash` har `KravManuellVurdering = true`. Med planen får derfor alle flyttester delautomatisk
-kravvurdering, og `RettighetsperiodeSteg` blir no-op.
-
-Eksisterende tester som bruker `VURDER_RETTIGHETSPERIODE`, kjører med `KravManuellVurdering = false`. Det gjøres
-med en egen `FakeUnleash`-variant, slik `KravStegTest` og `Avslag11_27FlytTest` gjør. Disse testene er regresjon
-for det gamle løpet, som fortsatt gjelder i prod til togglen er på for alle:
+`FakeUnleashBase` og `FakeUnleashBaseWithDefaultDisabled` gir alltid `false` fra `erPåskruddForSak`. 16 av 19
+flyttester bruker `AlleAvskruddUnleash` og kjører derfor allerede med `KravManuellVurdering` av per sak. De er
+regresjon for det gamle løpet, som gjelder i prod til togglen er på for alle, og trenger ingen endring:
 
 - `RettighetsperiodeFlytTest`, `FlytOrkestratorTest`, `KvalitetssikringFlytTest`
-- `SykepengeerstatningFlytTest`, `KlageFlytTest`
-- de delene av `EnklereFlytOrkestratorTest` og hjelperne i `AbstraktFlytOrkestratorTest` som bruker
-  rettighetsperioden
+- `SykepengeerstatningFlytTest`, `KlageFlytTest`, `EnklereFlytOrkestratorTest` og de andre som bruker
+  `AlleAvskruddUnleash`
 
-`OrdinærAapFlytTest` og `MigreringFraArenaFlytTest` kjører med togglen på. Se etter forventede
-`VURDER_KRAV`-behov som automatikken nå løser selv.
+Tester som bruker `LokalUnleash`, får togglen på (`erPåskruddForSak` = `isEnabled`) og dermed nytt løp i PR 4:
+`StudentFlytTest`, `BarnepensjonFlytTest`, API-testene i `app` (`OpprettOgFullførBehandlingApiTest`, `ApiTest`,
+`MigrerFraArenaApiTest`) og enkelte tester for avklaringsbehov og informasjonskrav. Sjekk dem i PR 4. Endrer en
+forventning seg fordi automatikken løser et `VURDER_KRAV`-behov, rettes forventningen, ikke koden.
+
+Testfakes som skal ha togglen på, overstyrer `erPåskruddForSak`, slik `KravManuellVurderingUnleash` i
+`KravStegTest` og `Avslag11_27FlytTestUnleash` gjør.
 
 Ny `FlereKravAvslag11_27FlytTest` (togglen på):
 
@@ -392,7 +393,7 @@ Grønn sone, kan delegeres:
 - DTO- og API-felt
 - toggle-sjekk og unntak i `RettighetsperiodeSteg`
 - bytte fra `Avslag11_27` til `KravManuellVurdering` (B4)
-- `FakeUnleash`-varianter for eksisterende flyttester
+- `FakeUnleash`-varianter for nye tester med togglen på
 - utflytting av vilkårsfunksjonen
 - testskjeletter og testdata
 - frontend
@@ -415,7 +416,8 @@ Grønn sone, kan delegeres:
 
 1. `KravManuellVurdering` er enveis per sak. Ingen kode for å skru den av, bare en kommentar (B3).
 2. `KravManuellVurdering` erstatter `Avslag11_27` (B4).
-3. Eksisterende flyttester for rettighetsperioden kjører med togglen av. Nye flyttester dekker avslag 11-27 og
+3. Eksisterende flyttester for rettighetsperioden kjører med togglen av (det gjør de allerede via
+   `AlleAvskruddUnleash`). Nye flyttester dekker avslag 11-27 og
    nytt krav, og regresjonstester kjører med togglen på.
 4. Risikoen ved at rettighetsperioden ligger på saken, er godtatt.
 5. Saksbehandler trenger ikke se rettighetsperioden i kravsteget.
