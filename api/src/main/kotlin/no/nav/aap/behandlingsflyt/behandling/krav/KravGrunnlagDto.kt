@@ -12,6 +12,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Tilleggsopply
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.TrukketSøknad
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.verdityper.Bruker
+import no.nav.aap.krav.KravOgAvslag11_27
 import no.nav.aap.verdityper.dokument.JournalpostId
 import java.time.Instant
 import java.time.LocalDate
@@ -24,6 +25,8 @@ data class KravGrunnlagDto(
     val gjeldendeVurderinger: List<KravVurderingDto>,
     val søknaderUtenKravvurdering: List<SøknadUtenKravDto>,
     val søknader: List<SøknadUtenKravDto>,
+    /** Sann når saken har mer enn ett krav uten avslag etter § 11-27. Behandlingen stopper da i 11-27-steget. */
+    val harFlereIkkeAvslåtteKrav: Boolean,
 )
 
 sealed interface KravVurderingDto {
@@ -47,6 +50,7 @@ data class RelevantKravDto(
     val søknadsdato: Søknadsdato,
     val overstyrMuligRettFra: OverstyrMuligRettFra?,
     val muligRettFra: LocalDate,
+    val harAvslag11_27: Boolean,
 ) : KravVurderingDto {
     override val type: KravType = KravType.RELEVANT_KRAV
 }
@@ -102,7 +106,7 @@ data class MigrertKravDto(
     override val journalpostId: JournalpostId? = null
 }
 
-fun KravVurdering.somDto(): KravVurderingDto = when (this) {
+fun KravVurdering.somDto(kravOgAvslag: KravOgAvslag11_27): KravVurderingDto = when (this) {
     is RelevantSøknadKrav -> RelevantKravDto(
         referanse = this.referanse.verdi,
         journalpostId = this.journalpostId,
@@ -113,6 +117,7 @@ fun KravVurdering.somDto(): KravVurderingDto = when (this) {
         søknadsdato = this.søknadsdato,
         overstyrMuligRettFra = this.overstyrMuligRettFra,
         muligRettFra = this.muligRettFra,
+        harAvslag11_27 = kravOgAvslag.harAvslag11_27(this),
     )
 
     is TrukketSøknad -> TrukketSøknadDto(

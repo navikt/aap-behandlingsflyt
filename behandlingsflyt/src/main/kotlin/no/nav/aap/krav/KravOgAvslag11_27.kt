@@ -37,6 +37,9 @@ class KravOgAvslag11_27(
     fun ikkeAvslåtteKrav(): List<RelevantSøknadKrav> =
         relevanteSøknadskravSortert().filterNot { harAvslag11_27(it) }
 
+    /** Brudd på A1: saken har mer enn ett krav uten avslag etter § 11-27. */
+    fun harFlereIkkeAvslåtteKrav(): Boolean = ikkeAvslåtteKrav().size > 1
+
     /**
      * Ikke avslåtte krav som må få avslag etter § 11-27 før behandlingen kan gå videre: alle unntatt kravet med
      * senest søknadsdato. Tom liste betyr at saken har høyst ett ikke avslått krav, og at det i så fall er det siste.
