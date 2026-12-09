@@ -41,7 +41,6 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingType
-import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovMedPeriode
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
@@ -874,7 +873,7 @@ class KravStegTest {
     private object KravManuellVurderingUnleash : FakeUnleashBaseWithDefaultDisabled(
         listOf(BehandlingsflytFeature.KravSteg)
     ) {
-        override fun erPåskruddForSak(featureToggle: FeatureToggle, variantName: String, saksnummer: Saksnummer) =
-            featureToggle == BehandlingsflytFeature.KravManuellVurdering
+        override fun isEnabled(featureToggle: FeatureToggle) =
+            featureToggle == BehandlingsflytFeature.KravManuellVurdering || super.isEnabled(featureToggle)
     }
 }

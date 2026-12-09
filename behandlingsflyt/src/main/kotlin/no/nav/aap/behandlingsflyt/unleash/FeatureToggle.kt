@@ -44,7 +44,6 @@ enum class BehandlingsflytFeature(
     MigrererBeregningstidspunktFraArenaAutomatisk,
 
     // ------
-    Avslag11_27,
     BosattStatsborgerskapGjennomslipp,
     KanVurdereRefusjonIRevurdering,
     KunEnAktivKlagebehandling,

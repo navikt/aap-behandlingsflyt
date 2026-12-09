@@ -69,12 +69,9 @@ class KravSteg(
             return Fullført
         }
 
-        val manuellVurderingIkkeAktivertForSak = !unleashGateway.erPåskruddForSak(
-            BehandlingsflytFeature.KravManuellVurdering,
-            "saksnummer"
-        ) { sakRepository.hent(kontekst.sakId).saksnummer }
+        val manuellVurderingErAvskrudd = !unleashGateway.isEnabled(BehandlingsflytFeature.KravManuellVurdering)
 
-        if (manuellVurderingIkkeAktivertForSak && harIkkeMigrertKrav(kontekst)) {
+        if (manuellVurderingErAvskrudd && harIkkeMigrertKrav(kontekst)) {
             vurderHelautomatisk(kontekst)
         } else {
             when (kontekst.behandlingType) {

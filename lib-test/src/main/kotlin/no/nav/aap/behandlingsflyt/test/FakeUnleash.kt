@@ -105,7 +105,6 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.SimuleringStegForNyttUtbetalingsgrensesnitt to true,
 
         // ------
-        BehandlingsflytFeature.Avslag11_27 to true,
         BehandlingsflytFeature.BosattStatsborgerskapGjennomslipp to true,
         BehandlingsflytFeature.KanVurdereRefusjonIRevurdering to false,
         BehandlingsflytFeature.KunEnAktivKlagebehandling to true,

@@ -33,8 +33,10 @@ class VurderAvslag11_27Løser(
         kontekst: AvklaringsbehovKontekst,
         løsning: VurderAvslag11_27Løsning
     ): LøsningsResultat {
-        check(unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27)) {
-            "Avslag11_27-toggle er avskrudd, men løsningen ble kalt. Behandling: ${kontekst.behandlingId()}"
+        // KravManuellVurdering erstatter Avslag11_27. Togglen skal ikke skrus av igjen etter at den har vært på:
+        // saker kan da ha flere krav, som helautomatikken ikke håndterer.
+        check(unleashGateway.isEnabled(BehandlingsflytFeature.KravManuellVurdering)) {
+            "KravManuellVurdering er avskrudd, men løsningen ble kalt. Behandling: ${kontekst.behandlingId()}"
         }
 
         val vurdertAv = kontekst.bruker.ident

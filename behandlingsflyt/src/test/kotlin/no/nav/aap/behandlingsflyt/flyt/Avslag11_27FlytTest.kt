@@ -13,6 +13,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.repository.postgresRepositoryRegistry
 import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.FeatureToggle
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.type.Periode
 import org.assertj.core.api.Assertions.assertThat
@@ -416,7 +417,9 @@ class Avslag11_27FlytTest : AbstraktFlytOrkestratorTest(Avslag11_27FlytTestUnlea
 object Avslag11_27FlytTestUnleash : FakeUnleashBaseWithDefaultDisabled(
     enabledFlags = listOf(
         BehandlingsflytFeature.IngenValidering,
-        BehandlingsflytFeature.Avslag11_27,
         BehandlingsflytFeature.KravSteg,
     )
-)
+) {
+    override fun isEnabled(featureToggle: FeatureToggle) =
+        featureToggle == BehandlingsflytFeature.KravManuellVurdering || super.isEnabled(featureToggle)
+}

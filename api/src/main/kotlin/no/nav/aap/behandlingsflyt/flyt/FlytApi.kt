@@ -104,7 +104,7 @@ fun NormalOpenAPIRoute.flytApi(
 
                     val skalViseKravSteg =
                         unleashGateway.isEnabled(BehandlingsflytFeature.KravSteg)
-                    val skalViseAvslag11_27 = unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27)
+                    val skalViseAvslag11_27 = unleashGateway.isEnabled(BehandlingsflytFeature.KravManuellVurdering)
 
                     val stegGrupper =
                         flyt.stegene().groupBy { steg -> steg.gruppe }
