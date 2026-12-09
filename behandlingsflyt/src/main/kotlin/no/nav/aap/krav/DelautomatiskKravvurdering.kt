@@ -19,27 +19,28 @@ import java.time.LocalDate
  * Delautomatisk vurdering av krav: søknader der svaret er åpenbart, vurderes automatisk. De andre står uten
  * vurdering, og saksbehandler vurderer dem i `VURDER_KRAV`.
  *
- * Systemvurderingene regnes på nytt ved hver kjøring ut fra vedtatte vurderinger og vurderinger saksbehandler har
- * gjort i behandlingen. Vurderinger fra saksbehandler blir aldri endret.
+ * Søknadene i behandlingen vurderes én om gangen i rekkefølge etter mottatt dato. Hver søknad vurderes mot det som
+ * ligger før den i tid: vedtatte vurderinger og vurderingene av tidligere søknader i behandlingen, både
+ * systemforslag og saksbehandlers vurderinger. Saksbehandlers vurdering av en søknad påvirker derfor bare forslag
+ * for senere søknader. Vurderinger fra saksbehandler blir aldri endret.
  *
- * En søknad er bare åpenbar når forslaget ikke avhenger av hvordan en uklar søknad blir vurdert. Derfor endres ikke
- * et systemforslag når saksbehandler vurderer de uklare søknadene.
+ * Er en søknad uklar, blir alle senere søknader uten vurdering fra saksbehandler også uklare, fordi forslagene
+ * deres kan avhenge av den uklare søknaden.
  *
- * Regler (dato for søknad = mottatt dato, «etter» betyr strengt etter):
+ * Regler for én søknad S (dato = mottatt dato, «etter» betyr strengt etter):
  *
- * | Situasjon                                       | Søknad                                    | Resultat                                      |
- * |-------------------------------------------------|-------------------------------------------|-----------------------------------------------|
- * | Ingen relevante krav                            | Tidligste                                 | Nytt krav                                     |
- * |                                                 | Øvrige                                    | Tilleggsopplysning                            |
- * | Ett ikke avslått krav K, ingen krav med avslag  | Før K (tidligste)                         | Tar over som krav, K blir tilleggsopplysning  |
- * |                                                 | Ellers                                    | Tilleggsopplysning                            |
- * | Bare krav med avslag                            | Alle etter siste avslåtte krav: tidligste | Nytt krav, øvrige tilleggsopplysning          |
- * |                                                 | Minst én på eller før siste avslåtte krav | Alle manuelle                                 |
- * | Krav med avslag og ett ikke avslått krav K      | Etter K                                   | Tilleggsopplysning                            |
- * |                                                 | På eller før K                            | Manuell                                       |
- * | Flere ikke avslåtte krav                        | Alle                                      | Manuell                                       |
+ * | Situasjon før S                                 | S                              | Resultat                                     |
+ * |-------------------------------------------------|--------------------------------|----------------------------------------------|
+ * | Ingen relevante krav                            |                                | Nytt krav                                    |
+ * | Ett ikke avslått krav K, ingen krav med avslag  | Før K                          | Tar over som krav, K blir tilleggsopplysning |
+ * |                                                 | Ellers                         | Tilleggsopplysning                           |
+ * | Bare krav med avslag                            | Etter siste avslåtte krav      | Nytt krav                                    |
+ * |                                                 | Ellers                         | Manuell                                      |
+ * | Krav med avslag og ett ikke avslått krav K      | Etter K                        | Tilleggsopplysning                           |
+ * |                                                 | Ellers                         | Manuell                                      |
+ * | Flere ikke avslåtte krav                        |                                | Manuell                                      |
  *
- * Et krav K saksbehandler har vurdert i behandlingen, tas aldri over automatisk: søknader før K blir manuelle.
+ * Et krav K saksbehandler har vurdert i behandlingen, tas aldri over automatisk: S før K blir manuell.
  */
 class DelautomatiskKravvurdering(
     private val behandlingId: BehandlingId,
@@ -58,59 +59,95 @@ class DelautomatiskKravvurdering(
         val uklareSøknader: List<UklarSøknad>,
     )
 
+    private sealed interface Utfall {
+        data class Vurdert(val vurderinger: List<KravVurdering>) : Utfall
+        data class Uklar(val årsak: String) : Utfall
+    }
+
     private val saksbehandlersVurderinger = vurderingerIBehandling.filterNot { it.erAutomatiskVurdert() }.toSet()
     private val tidligereSystemvurderinger = vurderingerIBehandling.filter { it.erAutomatiskVurdert() }
 
-    /** Vurderingene systemet ikke kan endre: vedtatte og saksbehandlers vurderinger i behandlingen. */
-    private val fasteVurderinger = KravGrunnlag(vedtatteVurderinger + saksbehandlersVurderinger)
-    private val kravOgAvslag = KravOgAvslag11_27(fasteVurderinger, avslag11_27Grunnlag)
-
     fun vurder(søknaderIBehandling: List<Søknad>): Resultat {
         val søknader = søknaderIBehandling
-            .filter { søknad -> fasteVurderinger.vurderinger.none { it.forJournalpostId(søknad.journalpostId) } }
+            .filter { søknad -> vedtatteVurderinger.none { it.forJournalpostId(søknad.journalpostId) } }
             .sortedBy { it.mottattDato }
-        if (søknader.isEmpty()) return Resultat(emptySet(), emptyList())
 
+        // Saksbehandlers nye vurderinger av vedtatte krav (f.eks. sjuende ledd) gjelder fra start. Vurderinger av
+        // søknader i behandlingen legges til når søknaden kommer i rekkefølgen.
+        val vurderingAvSøknad = saksbehandlersVurderinger
+            .filter { vurdering -> søknader.any { vurdering.forJournalpostId(it.journalpostId) } }
+            .associateBy { it.journalpostId }
+        var tilstand: Set<KravVurdering> = vedtatteVurderinger + (saksbehandlersVurderinger - vurderingAvSøknad.values.toSet())
+
+        val systemvurderinger = mutableListOf<KravVurdering>()
+        val uklare = mutableListOf<UklarSøknad>()
+
+        for (søknad in søknader) {
+            val manuell = vurderingAvSøknad[søknad.journalpostId]
+            if (manuell != null) {
+                tilstand = tilstand.erstattMed(listOf(manuell))
+                continue
+            }
+            if (uklare.isNotEmpty()) {
+                uklare += UklarSøknad(søknad.journalpostId, "søknad etter en uklar søknad")
+                continue
+            }
+            when (val utfall = vurderEn(søknad, KravOgAvslag11_27(KravGrunnlag(tilstand), avslag11_27Grunnlag))) {
+                is Utfall.Uklar -> uklare += UklarSøknad(søknad.journalpostId, utfall.årsak)
+                is Utfall.Vurdert -> {
+                    systemvurderinger += utfall.vurderinger
+                    tilstand = tilstand.erstattMed(utfall.vurderinger)
+                }
+            }
+        }
+        return Resultat(systemvurderinger.toSet(), uklare)
+    }
+
+    /** Nye vurderinger erstatter tidligere vurderinger med samme referanse, f.eks. et krav som blir nedgradert. */
+    private fun Set<KravVurdering>.erstattMed(nye: List<KravVurdering>): Set<KravVurdering> {
+        val referanser = nye.map { it.referanse }.toSet()
+        return filterNot { it.referanse in referanser }.toSet() + nye
+    }
+
+    private fun vurderEn(søknad: Søknad, kravOgAvslag: KravOgAvslag11_27): Utfall {
         val krav = kravOgAvslag.relevanteSøknadskravSortert()
         val ikkeAvslåtteKrav = kravOgAvslag.ikkeAvslåtteKrav()
         val avslåtteKrav = krav.filter { kravOgAvslag.harAvslag11_27(it) }
 
         return when {
             ikkeAvslåtteKrav.size > 1 ->
-                alleUklare(søknader, "saken har flere krav uten avslag etter § 11-27")
+                Utfall.Uklar("saken har flere krav uten avslag etter § 11-27")
 
             krav.isEmpty() ->
-                nyttKravOgTilleggsopplysninger(søknader)
+                Utfall.Vurdert(listOf(nyttKrav(søknad, overstyrMuligRettFra = null)))
 
             ikkeAvslåtteKrav.size == 1 && avslåtteKrav.isEmpty() ->
-                vurderMotIkkeAvslåttKrav(søknader, ikkeAvslåtteKrav.single())
+                vurderMotIkkeAvslåttKrav(søknad, ikkeAvslåtteKrav.single())
 
             ikkeAvslåtteKrav.size == 1 ->
-                vurderMotIkkeAvslåttKravEtterAvslag(søknader, ikkeAvslåtteKrav.single())
+                if (søknad.mottattDato.isAfter(ikkeAvslåtteKrav.single().søknadsdato.dato)) {
+                    Utfall.Vurdert(listOf(tilleggsopplysning(søknad)))
+                } else {
+                    Utfall.Uklar("søknad på eller før ikke avslått krav etter avslag 11-27")
+                }
 
             else ->
-                vurderEtterAvslag(søknader, avslåtteKrav.last())
+                if (søknad.mottattDato.isAfter(avslåtteKrav.last().søknadsdato.dato)) {
+                    Utfall.Vurdert(listOf(nyttKrav(søknad, overstyrMuligRettFra = null)))
+                } else {
+                    Utfall.Uklar("søknad på eller før krav med avslag 11-27")
+                }
         }
     }
 
-    /** Ett ikke avslått krav K og ingen avslag: dagens regel. En søknad før K tar over, resten blir tilleggsopplysning. */
-    private fun vurderMotIkkeAvslåttKrav(søknader: List<Søknad>, ikkeAvslåttKrav: RelevantSøknadKrav): Resultat {
-        val førKrav = søknader.filter { it.mottattDato.isBefore(ikkeAvslåttKrav.søknadsdato.dato) }
-        val etterKrav = søknader - førKrav.toSet()
-        val tilleggsopplysninger = etterKrav.map(::tilleggsopplysning)
-
-        if (førKrav.isEmpty()) {
-            return Resultat(tilleggsopplysninger.toSet(), emptyList())
+    /** Ett ikke avslått krav K og ingen avslag: dagens regel. En søknad før K tar over, ellers tilleggsopplysning. */
+    private fun vurderMotIkkeAvslåttKrav(søknad: Søknad, ikkeAvslåttKrav: RelevantSøknadKrav): Utfall {
+        if (!søknad.mottattDato.isBefore(ikkeAvslåttKrav.søknadsdato.dato)) {
+            return Utfall.Vurdert(listOf(tilleggsopplysning(søknad)))
         }
         if (ikkeAvslåttKrav.vurdertIBehandling == behandlingId && !ikkeAvslåttKrav.erAutomatiskVurdert()) {
-            return Resultat(
-                tilleggsopplysninger.toSet(),
-                førKrav.map { UklarSøknad(it.journalpostId, "søknad før krav saksbehandler har vurdert") }
-            )
+            return Utfall.Uklar("søknad før krav saksbehandler har vurdert")
         }
-
-        val overtar = førKrav.first()
-        val nyttKrav = nyttKrav(overtar, overstyringSomKanFølgeMed(ikkeAvslåttKrav, overtar))
         val nedgradert = gjenbruk(
             Tilleggsopplysning(
                 referanse = ikkeAvslåttKrav.referanse,
@@ -121,38 +158,8 @@ class DelautomatiskKravvurdering(
                 opprettet = tidspunkt,
             )
         )
-        val øvrige = førKrav.drop(1).map(::tilleggsopplysning)
-        return Resultat((listOf(nyttKrav, nedgradert) + øvrige + tilleggsopplysninger).toSet(), emptyList())
+        return Utfall.Vurdert(listOf(nyttKrav(søknad, overstyringSomKanFølgeMed(ikkeAvslåttKrav, søknad)), nedgradert))
     }
-
-    /** Krav med avslag og ett ikke avslått krav K: søknader etter K er tilleggsopplysninger, de andre er uklare. */
-    private fun vurderMotIkkeAvslåttKravEtterAvslag(søknader: List<Søknad>, ikkeAvslåttKrav: RelevantSøknadKrav): Resultat {
-        val (etterKrav, påEllerFørKrav) = søknader.partition { it.mottattDato.isAfter(ikkeAvslåttKrav.søknadsdato.dato) }
-        return Resultat(
-            etterKrav.map(::tilleggsopplysning).toSet(),
-            påEllerFørKrav.map { UklarSøknad(it.journalpostId, "søknad på eller før ikke avslått krav etter avslag 11-27") }
-        )
-    }
-
-    /**
-     * Bare krav med avslag: tidligste søknad blir nytt krav hvis alle søknader kommer etter siste avslåtte krav.
-     * Kommer én søknad på eller før, avhenger alle forslagene av den, og alle blir uklare.
-     */
-    private fun vurderEtterAvslag(søknader: List<Søknad>, sisteAvslåtteKrav: RelevantSøknadKrav): Resultat {
-        if (søknader.any { !it.mottattDato.isAfter(sisteAvslåtteKrav.søknadsdato.dato) }) {
-            return alleUklare(søknader, "søknad på eller før krav med avslag 11-27")
-        }
-        return nyttKravOgTilleggsopplysninger(søknader)
-    }
-
-    private fun nyttKravOgTilleggsopplysninger(søknader: List<Søknad>): Resultat {
-        val nyttKrav = nyttKrav(søknader.first(), overstyrMuligRettFra = null)
-        val tilleggsopplysninger = søknader.drop(1).map(::tilleggsopplysning)
-        return Resultat((listOf(nyttKrav) + tilleggsopplysninger).toSet(), emptyList())
-    }
-
-    private fun alleUklare(søknader: List<Søknad>, årsak: String) =
-        Resultat(emptySet(), søknader.map { UklarSøknad(it.journalpostId, årsak) })
 
     /**
      * Overstyring etter § 22-13 sjuende ledd følger med til kravet som tar over, slik som i dag. Den følger bare

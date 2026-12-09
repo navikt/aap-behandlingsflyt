@@ -87,16 +87,16 @@ class DelautomatiskKravvurderingTest {
     }
 
     @Test
-    fun `søknad før krav saksbehandler har vurdert blir uklar og kravet beholdes`() {
+    fun `søknad før krav saksbehandler har vurdert gjør senere søknad uklar og kravet beholdes`() {
         val kravVurdertIBehandling = krav(datoB, vurdertAv = saksbehandler, vurdertIBehandling = behandlingId)
         val før = søknad("S-FØR", datoA)
         val etter = søknad("S-ETTER", datoC)
 
         val resultat = vurder(listOf(før, etter), krav = setOf(kravVurdertIBehandling))
 
-        assertThat(resultat.systemvurderinger).hasSize(1)
-        assertThat(vurdering(resultat, etter.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
-        assertThat(resultat.uklareSøknader.map { it.journalpostId }).containsExactly(før.journalpostId)
+        assertThat(resultat.systemvurderinger).isEmpty()
+        assertThat(resultat.uklareSøknader.map { it.journalpostId })
+            .containsExactly(før.journalpostId, etter.journalpostId)
         assertThat(resultat.systemvurderinger).doesNotContain(kravVurdertIBehandling)
     }
 
@@ -163,7 +163,7 @@ class DelautomatiskKravvurderingTest {
     }
 
     @Test
-    fun `med avslått krav blir søknad etter ikke avslått krav tilleggsopplysning mens søknad på eller før blir uklar`() {
+    fun `uklar søknad på eller før ikke avslått krav gjør senere søknad etter K uklar`() {
         val avslåttKrav = krav(datoA)
         val ikkeAvslåttKrav = krav(datoB)
         val etter = søknad("S-ETTER", datoD)
@@ -176,10 +176,25 @@ class DelautomatiskKravvurderingTest {
             avslag = setOf(avslag(avslåttKrav)),
         )
 
-        assertThat(resultat.systemvurderinger).hasSize(1)
-        assertThat(vurdering(resultat, etter.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
+        assertThat(resultat.systemvurderinger).isEmpty()
         assertThat(resultat.uklareSøknader.map { it.journalpostId })
-            .containsExactlyInAnyOrder(sammeDato.journalpostId, før.journalpostId)
+            .containsExactly(før.journalpostId, sammeDato.journalpostId, etter.journalpostId)
+    }
+
+    @Test
+    fun `søknad etter ikke avslått krav blir tilleggsopplysning når ingen tidligere søknad er uklar`() {
+        val avslåttKrav = krav(datoA)
+        val ikkeAvslåttKrav = krav(datoB)
+        val etter = søknad("S-ETTER", datoD)
+
+        val resultat = vurder(
+            listOf(etter),
+            krav = setOf(avslåttKrav, ikkeAvslåttKrav),
+            avslag = setOf(avslag(avslåttKrav)),
+        )
+
+        assertThat(resultat.uklareSøknader).isEmpty()
+        assertThat(vurdering(resultat, etter.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
     }
 
     @Test
@@ -240,7 +255,7 @@ class DelautomatiskKravvurderingTest {
     }
 
     @Test
-    fun `systemforslag for tydelig søknad endres ikke når saksbehandler vurderer uklar søknad`() {
+    fun `saksbehandlers vurdering av uklar søknad gir senere søknad systemforslag`() {
         val avslåttKrav = krav(datoA)
         val ikkeAvslåttKrav = krav(datoB)
         val uklarSøknad = søknad("S-UKLAR", datoA.plusDays(15))
@@ -251,7 +266,6 @@ class DelautomatiskKravvurderingTest {
             krav = setOf(avslåttKrav, ikkeAvslåttKrav),
             avslag = setOf(avslag(avslåttKrav)),
         )
-        val førsteSystemforslag = vurdering(førsteResultat, tydeligSøknad.journalpostId)
         val manuellVurdering = Tilleggsopplysning(
             referanse = Kravreferanse.ny(),
             journalpostId = uklarSøknad.journalpostId,
@@ -269,9 +283,117 @@ class DelautomatiskKravvurderingTest {
             tidspunkt = tidspunkt.plusSeconds(60),
         )
 
-        assertThat(førsteResultat.uklareSøknader.map { it.journalpostId }).containsExactly(uklarSøknad.journalpostId)
+        assertThat(førsteResultat.systemvurderinger).isEmpty()
+        assertThat(førsteResultat.uklareSøknader.map { it.journalpostId })
+            .containsExactly(uklarSøknad.journalpostId, tydeligSøknad.journalpostId)
         assertThat(andreResultat.uklareSøknader).isEmpty()
-        assertThat(vurdering(andreResultat, tydeligSøknad.journalpostId)).isEqualTo(førsteSystemforslag)
+        assertThat(vurdering(andreResultat, tydeligSøknad.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
+    }
+
+    @Test
+    fun `manuell vurdering av senere søknad påvirker ikke tidligere søknad`() {
+        val tidligere = søknad("S-A", datoA)
+        val senere = søknad("S-B", datoB)
+        val manuellVurdering = krav(
+            dato = senere.mottattDato,
+            journalpostId = senere.journalpostId,
+            vurdertIBehandling = behandlingId,
+        )
+
+        val resultat = vurder(
+            listOf(tidligere, senere),
+            vurderingerIBehandling = setOf(manuellVurdering),
+        )
+
+        assertThat(resultat.uklareSøknader).isEmpty()
+        assertThat(resultat.systemvurderinger).hasSize(1)
+        assertThat(vurdering(resultat, tidligere.journalpostId)).isInstanceOf(RelevantSøknadKrav::class.java)
+    }
+
+    @Test
+    fun `manuell tilleggsopplysning for senere søknad endrer ikke tidligere søknad til krav`() {
+        val tidligere = søknad("S-A", datoA)
+        val senere = søknad("S-B", datoB)
+        val manuellVurdering = Tilleggsopplysning(
+            referanse = Kravreferanse.ny(),
+            journalpostId = senere.journalpostId,
+            vurdertAv = saksbehandler,
+            begrunnelse = "Vurdert av saksbehandler",
+            vurdertIBehandling = behandlingId,
+            opprettet = tidspunkt,
+        )
+
+        val resultat = vurder(
+            listOf(tidligere, senere),
+            vurderingerIBehandling = setOf(manuellVurdering),
+        )
+
+        assertThat(resultat.uklareSøknader).isEmpty()
+        assertThat(vurdering(resultat, tidligere.journalpostId)).isInstanceOf(RelevantSøknadKrav::class.java)
+    }
+
+    @Test
+    fun `saksbehandlers vurdering påvirker bare senere søknader`() {
+        val s1 = søknad("S1", datoA)
+        val s2 = søknad("S2", datoB)
+        val s3 = søknad("S3", datoC)
+        val manuellVurdering = krav(
+            dato = s2.mottattDato,
+            journalpostId = s2.journalpostId,
+            vurdertIBehandling = behandlingId,
+        )
+
+        val resultat = vurder(
+            listOf(s1, s2, s3),
+            vurderingerIBehandling = setOf(manuellVurdering),
+        )
+
+        assertThat(resultat.systemvurderinger).hasSize(1)
+        assertThat(vurdering(resultat, s1.journalpostId)).isInstanceOf(RelevantSøknadKrav::class.java)
+        assertThat(resultat.uklareSøknader.map { it.journalpostId }).containsExactly(s3.journalpostId)
+        assertThat(resultat.uklareSøknader.single().årsak)
+            .isEqualTo("saken har flere krav uten avslag etter § 11-27")
+    }
+
+    @Test
+    fun `tilbakedatert søknad tar over tidligere systemforslag og gjenbruker referansen`() {
+        val tidligereSøknad = søknad("S-A", datoB)
+        val nySøknad = søknad("S0", datoA)
+        val tidligereSystemforslag = krav(
+            dato = tidligereSøknad.mottattDato,
+            journalpostId = tidligereSøknad.journalpostId,
+            vurdertAv = SYSTEMBRUKER,
+            vurdertIBehandling = behandlingId,
+        )
+
+        val resultat = vurder(
+            listOf(nySøknad, tidligereSøknad),
+            vurderingerIBehandling = setOf(tidligereSystemforslag),
+        )
+
+        assertThat(resultat.uklareSøknader).isEmpty()
+        assertThat(vurdering(resultat, nySøknad.journalpostId)).isInstanceOf(RelevantSøknadKrav::class.java)
+        val nedgradertKrav = vurdering(resultat, tidligereSøknad.journalpostId) as Tilleggsopplysning
+        assertThat(nedgradertKrav.referanse).isEqualTo(tidligereSystemforslag.referanse)
+    }
+
+    @Test
+    fun `samme dato etter avslått krav gir første søknad som krav og neste uklar`() {
+        val avslåttKrav = krav(datoA)
+        val s1 = søknad("S1", datoB)
+        val s2 = søknad("S2", datoB)
+
+        val resultat = vurder(
+            listOf(s1, s2),
+            krav = setOf(avslåttKrav),
+            avslag = setOf(avslag(avslåttKrav)),
+        )
+
+        assertThat(resultat.systemvurderinger).hasSize(1)
+        assertThat(vurdering(resultat, s1.journalpostId)).isInstanceOf(RelevantSøknadKrav::class.java)
+        assertThat(resultat.uklareSøknader.map { it.journalpostId }).containsExactly(s2.journalpostId)
+        assertThat(resultat.uklareSøknader.single().årsak)
+            .isEqualTo("søknad på eller før ikke avslått krav etter avslag 11-27")
     }
 
     @Test
