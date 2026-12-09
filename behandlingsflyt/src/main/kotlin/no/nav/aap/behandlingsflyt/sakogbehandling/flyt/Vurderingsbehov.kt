@@ -88,7 +88,8 @@ enum class Vurderingsbehov {
     VURDER_AVSLAG_11_27,
     VURDER_ARBEIDSOPPTRAPPING,
     MIGRERING_FRA_ARENA,
-    SØKNAD_UTENLANDSOPPHOLD
+    SØKNAD_UTENLANDSOPPHOLD,
+    INNHENT_NYTT_INNTEKTSGRUNNLAG,
     ;
 
     companion object {
@@ -193,4 +194,5 @@ fun EksponertÅrsak.tilVurderingsbehov() =
         EksponertÅrsak.FERIE_I_SYKEPENGEPERIODE -> Vurderingsbehov.FERIE_I_SYKEPENGEPERIODE
         EksponertÅrsak.MIGRERING_FRA_ARENA -> Vurderingsbehov.MIGRERING_FRA_ARENA
         EksponertÅrsak.SØKNAD_UTENLANDSOPPHOLD -> Vurderingsbehov.SØKNAD_UTENLANDSOPPHOLD
+        EksponertÅrsak.INNHENT_NYTT_INNTEKTSGRUNNLAG -> Vurderingsbehov.INNHENT_NYTT_INNTEKTSGRUNNLAG
     }
