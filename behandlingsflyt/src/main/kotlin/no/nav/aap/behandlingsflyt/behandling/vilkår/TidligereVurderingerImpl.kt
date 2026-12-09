@@ -324,12 +324,6 @@ class TidligereVurderingerImpl(
                 sjekker.filterNot { it.steg == StegType.AVKLAR_STUDENT }
             }
             .let { sjekker ->
-                if (unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27))
-                    sjekker
-                else
-                    sjekker.filterNot { it.steg == StegType.VURDER_AVSLAG_11_27 }
-            }
-            .let { sjekker ->
                 if (unleashGateway.isEnabled(BehandlingsflytFeature.VedtaksperiodeBeslutter))
                     sjekker
                 else
