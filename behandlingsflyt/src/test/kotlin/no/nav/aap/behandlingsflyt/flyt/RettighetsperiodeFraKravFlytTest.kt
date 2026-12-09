@@ -48,7 +48,9 @@ class RettighetsperiodeFraKravFlytTest : AbstraktFlytOrkestratorTest(Avslag11_27
         )
         val overstyrtDato = søknadsdatoB.minusMonths(1)
 
-        behandling.medKontekst {
+        // B er før vedtatt krav A og tar over automatisk. Saksbehandler åpner kravvurderingen for å overstyre.
+        val medKravbehov = behandling.leggTilVurderingsbehov(Vurderingsbehov.VURDER_KRAV)
+        medKravbehov.medKontekst {
             assertThat(avklaringsbehovSomMåLøses.map { it.definisjon }).contains(Definisjon.VURDER_KRAV)
         }
         val kravB = hentKravB(behandling.id, journalpostB)
@@ -72,7 +74,7 @@ class RettighetsperiodeFraKravFlytTest : AbstraktFlytOrkestratorTest(Avslag11_27
             )
         )
 
-        val etterOverstyring = behandling.løsAvklaringsBehov(løsningMedOverstyring)
+        val etterOverstyring = medKravbehov.løsAvklaringsBehov(løsningMedOverstyring)
         assertThat(hentSak(sak.saksnummer).rettighetsperiode)
             .isEqualTo(Periode(overstyrtDato, Tid.MAKS))
 
