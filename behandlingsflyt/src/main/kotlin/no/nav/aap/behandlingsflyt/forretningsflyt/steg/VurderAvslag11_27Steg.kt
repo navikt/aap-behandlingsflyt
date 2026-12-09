@@ -4,22 +4,30 @@ import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovServ
 import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Repository
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderingerImpl
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import no.nav.aap.behandlingsflyt.flyt.steg.BehandlingSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.FlytSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.Fullført
 import no.nav.aap.behandlingsflyt.flyt.steg.StegResultat
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.VurderingType
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.krav.KravOgAvslag11_27
 import no.nav.aap.lookup.repository.RepositoryProvider
 
 class VurderAvslag11_27Steg(
     private val avslag11_27repository: Avslag11_27Repository,
+    private val kravRepository: KravRepository,
     private val avklaringsbehovService: AvklaringsbehovService,
     private val tidligereVurderinger: TidligereVurderinger,
+    private val unleashGateway: UnleashGateway,
 ) : BehandlingSteg {
 
     override fun utfør(kontekst: FlytKontekstMedPerioder): StegResultat {
@@ -29,6 +37,7 @@ class VurderAvslag11_27Steg(
             vedtakBehøverVurdering = { vedtakBehøverVurdering(kontekst) },
             erTilstrekkeligVurdert = {
                 avslag11_27repository.hentHvisEksisterer(kontekst.behandlingId) != null
+                        && kravSomMåAvslås(kontekst, kontekst.behandlingId).isEmpty()
             },
             tilbakestillGrunnlag = {
                 avslag11_27repository.tilbakestillGrunnlag(
@@ -48,6 +57,7 @@ class VurderAvslag11_27Steg(
             VurderingType.MIGERING_FRA_ARENA ->
                 (tidligereVurderinger.muligMedRettTilAAP(kontekst, type())
                         && Vurderingsbehov.VURDER_AVSLAG_11_27 in kontekst.vurderingsbehovRelevanteForSteg)
+                        || harFlereÅpneKravEtterVedtatteAvslag(kontekst)
 
             VurderingType.MELDEKORT,
             VurderingType.AUTOMATISK_BREV,
@@ -62,6 +72,31 @@ class VurderAvslag11_27Steg(
         }
     }
 
+    /**
+     * Saken har flere relevante krav uten avslag etter § 11-27, regnet med avslagene som var vedtatt før denne
+     * behandlingen. Da må saksbehandler vurdere § 11-27 også når et tidligere steg gir avslag, så vedtaket aldri
+     * får flere åpne krav.
+     *
+     * Bruker vedtatte avslag og ikke avslag fra denne behandlingen, slik at svaret ikke endrer seg når
+     * avklaringsbehovet løses.
+     */
+    private fun harFlereÅpneKravEtterVedtatteAvslag(kontekst: FlytKontekstMedPerioder): Boolean {
+        return kravSomMåAvslås(kontekst, kontekst.forrigeBehandlingId).isNotEmpty()
+    }
+
+    private fun kravSomMåAvslås(
+        kontekst: FlytKontekstMedPerioder,
+        avslagFraBehandling: BehandlingId?,
+    ): List<RelevantSøknadKrav> {
+        // KravManuellVurdering skal ikke skrus av igjen etter at den har vært på: saker kan da ha flere krav.
+        val erManuellKravvurdering = unleashGateway.isEnabled(BehandlingsflytFeature.KravManuellVurdering)
+        if (!erManuellKravvurdering) return emptyList()
+
+        val kravGrunnlag = kravRepository.hentHvisEksisterer(kontekst.behandlingId) ?: return emptyList()
+        val avslag11_27Grunnlag = avslagFraBehandling?.let { avslag11_27repository.hentHvisEksisterer(it) }
+        return KravOgAvslag11_27(kravGrunnlag, avslag11_27Grunnlag).kravSomMåAvslås()
+    }
+
     companion object : FlytSteg {
         override fun konstruer(
             repositoryProvider: RepositoryProvider,
@@ -69,8 +104,10 @@ class VurderAvslag11_27Steg(
         ): BehandlingSteg {
             return VurderAvslag11_27Steg(
                 avslag11_27repository = repositoryProvider.provide(),
+                kravRepository = repositoryProvider.provide(),
                 avklaringsbehovService = AvklaringsbehovService(repositoryProvider, gatewayProvider),
                 tidligereVurderinger = TidligereVurderingerImpl(repositoryProvider, gatewayProvider),
+                unleashGateway = gatewayProvider.provide(),
             )
         }
 
