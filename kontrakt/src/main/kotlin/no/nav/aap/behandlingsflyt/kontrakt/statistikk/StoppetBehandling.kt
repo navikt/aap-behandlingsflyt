@@ -120,6 +120,7 @@ public enum class Vurderingsbehov {
     FASTSETT_ARBEIDSEVNE,
     KLAGE_TRUKKET,
     REVURDER_MANUELL_INNTEKT,
+    INNHENT_NYTT_INNTEKTSGRUNNLAG,
 
     /**
      * Hendelser fra klage andreinstans
