@@ -56,15 +56,10 @@ class SimulerUtbetalingSteg internal constructor(
         val tilkjentYtelseDto = utbetalingService.lagTilkjentYtelseForUtbetaling(sakId, behandlingId, simulering = true)
             ?: throw IllegalStateException("Ingen tilkjent ytelse på for siste utbetalingsjobb")
 
-        val migrertTilNyUtbetalingsløsning =
-            utbetalingGateway.erMigrert(tilkjentYtelseDto.personIdent, tilkjentYtelseDto.saksnummer)
-        if (migrertTilNyUtbetalingsløsning) {
-            log.info("Henter simulering for sakId $sakId og behandlingId $behandlingId")
-            val simuleringsresponseDto = utbetalingGateway.simuleringV2(tilkjentYtelseDto)
-            simuleringRepository.lagre(behandlingId, simuleringsresponseDto.tilSimulering())
-        } else {
-            simuleringRepository.deaktiver(behandlingId)
-        }
+        log.info("Henter simulering for sakId $sakId og behandlingId $behandlingId")
+        val simuleringsresponseDto = utbetalingGateway.simuleringV2(tilkjentYtelseDto)
+        simuleringRepository.lagre(behandlingId, simuleringsresponseDto.tilSimulering())
+
         return Fullført
     }
 
