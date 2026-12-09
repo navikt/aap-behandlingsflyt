@@ -21,7 +21,8 @@ som skrus på samtidig. Togglen er enveis: når den er slått på for en sak, sk
 - **muligRettFra** er datoen vi vurderer fra. Den er lik søknadsdato, eller tidligere ved § 22-13 sjuende ledd.
 - **Krav med avslag 11-27** er et gjeldende `RelevantSøknadKrav` der gjeldende `Avslag11_27Vurdering` for
   samme `Kravreferanse` har `skalAvslås1127 == true`. Vi starter med denne sjekken og utvider den senere ved behov.
-- **Åpent krav** er et gjeldende relevant søknadskrav uten avslag 11-27.
+- **Ikke avslått krav** er et gjeldende relevant søknadskrav uten avslag etter § 11-27. Det er det eneste avslaget
+  som knyttes direkte til kravreferansen. Avslag på andre vilkår gjelder perioden, ikke kravet.
 
 Migrerte krav (`RelevantMigrertKrav`) er utenfor denne planen. Regelen om at migrert krav og søknadskrav ikke
 kan gjelde samtidig, står ved lag, og migreringsløpet i `KravSteg` endres ikke.
@@ -30,11 +31,11 @@ kan gjelde samtidig, står ved lag, og migreringsløpet i `KravSteg` endres ikke
 
 ### B1. Invarianten håndheves i 11-27-steget, ikke i kravsteget
 
-`KRAV` kommer før `VURDER_AVSLAG_11_27` i flyten. Hvis kravsteget krever maks ett åpent krav, kan ikke
+`KRAV` kommer før `VURDER_AVSLAG_11_27` i flyten. Hvis kravsteget krever maks ett ikke avslått krav, kan ikke
 saksbehandler gjøre en søknad til nytt krav i samme behandling som avslaget settes: avslaget finnes ikke ennå
 (deadlock). Derfor:
 
-- Kravsteget tillater flere åpne krav, men viser at dette må løses i 11-27-steget.
+- Kravsteget tillater flere ikke avslåtte krav, men viser at dette må løses i 11-27-steget.
 - 11-27-steget løfter `VURDER_AVSLAG_11_27` og slipper ikke behandlingen videre før invarianten holder.
 - Viser det seg at søknaden skulle vært tilleggsopplysning, går saksbehandler tilbake til kravsteget.
 
@@ -133,18 +134,18 @@ en løsning, blir systemforslagene de samme, og behovet trenger ikke åpnes igje
 |---|---|---|
 | Ingen relevante krav | Tidligste S | Nytt krav |
 | | Øvrige S | Tilleggsopplysning |
-| Ett åpent krav K, ingen krav med avslag | S før K.søknadsdato | Tar over som krav, K nedgraderes til tilleggsopplysning, overstyring etter sjuende ledd følger med (som i dag) |
+| Ett ikke avslått krav K, ingen krav med avslag | S før K.søknadsdato | Tar over som krav, K nedgraderes til tilleggsopplysning, overstyring etter sjuende ledd følger med (som i dag) |
 | | S etter K.søknadsdato | Tilleggsopplysning |
-| Krav med avslag A (seneste: A_maks), ingen åpne krav, alle S etter A_maks.søknadsdato | Tidligste S | Nytt krav |
+| Krav med avslag A (seneste: A_maks), ingen ikke avslåtte krav, alle S etter A_maks.søknadsdato | Tidligste S | Nytt krav |
 | | Øvrige S | Tilleggsopplysning |
-| Krav med avslag A, ingen åpne krav, minst én S på eller før A_maks.søknadsdato | Alle S | Manuell |
-| Krav med avslag og ett åpent krav K | S etter K.søknadsdato | Tilleggsopplysning |
+| Krav med avslag A, ingen ikke avslåtte krav, minst én S på eller før A_maks.søknadsdato | Alle S | Manuell |
+| Krav med avslag og ett ikke avslått krav K | S etter K.søknadsdato | Tilleggsopplysning |
 | | S på eller før K.søknadsdato | Manuell |
-| Flere enn ett åpent krav | Alle S | Manuell |
+| Flere enn ett ikke avslått krav | Alle S | Manuell |
 
 «Etter» betyr strengt etter. Samme dato regnes som «på eller før» og gir manuell vurdering.
 
-Flere åpne krav kan bare oppstå midt i en behandling, etter manuell kravvurdering og før 11-27-steget.
+Flere ikke avslåtte krav kan bare oppstå midt i en behandling, etter manuell kravvurdering og før 11-27-steget.
 
 ### Avklaringsbehov
 
@@ -173,24 +174,24 @@ Regel K1–K4 er nye, og K5–K6 finnes fra før.
 K4 krever ikke samme vurdering etter sjuende ledd for alle krav. Den slår bare inn når et krav legger seg foran
 et krav med tidligere søknadsdato.
 
-Kravløseren sjekker ikke antall åpne krav (B1).
+Kravløseren sjekker ikke antall ikke avslåtte krav (B1).
 
 ## Guard i 11-27-steget 🔴
 
 Ny invariant `KravValidering.validerAvslag11_27MotKrav(krav, avslag1127)`, eller en egen
 `Avslag11_27KravValidering`:
 
-- A1: Maks ett åpent krav.
-- A2: Hvis det finnes et åpent krav, er det kravet med senest søknadsdato.
+- A1: Maks ett ikke avslått krav.
+- A2: Hvis det finnes et ikke avslått krav, er det kravet med senest søknadsdato.
 
 Den brukes slik:
 
 - **`VurderAvslag11_27Løser`:** validerer på `nye ∪ vedtatte` 11-27-vurderinger mot behandlingens aktive
   kravgrunnlag og kaster `UgyldigForespørselException` ved brudd. Dette stopper også at et eksisterende avslag
-  fjernes, slik at saken får to åpne krav.
+  fjernes, slik at saken får to ikke avslåtte krav.
 - **`VurderAvslag11_27Steg.vedtakBehøverVurdering`:** blir også sann når invarianten er brutt og
   `KravManuellVurdering` er på for saken. Dette gjelder også når et tidligere steg gir avslag
-  (`muligMedRettTilAAP == false`), så vedtaket aldri får to åpne krav.
+  (`muligMedRettTilAAP == false`), så vedtaket aldri får to ikke avslåtte krav.
 - **`VurderAvslag11_27Steg.erTilstrekkeligVurdert`:** krever at grunnlag finnes og at invarianten holder. Går
   saksbehandler tilbake og legger til et krav, åpner behovet seg igjen.
 
@@ -250,11 +251,11 @@ Tilleggene er bakoverkompatible, slik at frontend kan rulles ut etterpå.
   `harTilgangTilÅSaksbehandle`. Saksmenyen og opprettelse av revurdering trenger også verdien, se «Avklares før
   implementering».
 - `RelevantKravDto.harAvslag11_27: Boolean`
-- `harFlereÅpneKrav: Boolean` er sann når invariant A1 er brutt.
+- `harFlereIkkeAvslåtteKrav: Boolean` er sann når invariant A1 er brutt.
 
 11-27-grunnlaget (`VURDER_AVSLAG_11_27`):
 
-- `kravSomMåAvslås: List<UUID>` inneholder referansene til alle åpne krav unntatt det siste, når A1 eller A2 er
+- `kravSomMåAvslås: List<UUID>` inneholder referansene til alle ikke avslåtte krav unntatt det siste, når A1 eller A2 er
   brutt.
 
 Endringen krever ingen nye endepunkter og ingen endring i tilgang. `kontrakt/` endres ikke.
@@ -265,7 +266,7 @@ Endringen krever ingen nye endepunkter og ingen endring i tilgang. `kontrakt/` e
 |---|---|
 | `forretningsflyt/steg/KravSteg.kt` | Løpsvalg (B3), delautomatisk vurdering, rettighetsperiode fra krav |
 | `faktagrunnlag/saksbehandler/krav/KravValidering.kt` | K1–K4, invariant A1–A2 |
-| `faktagrunnlag/saksbehandler/krav/KravGrunnlag.kt` | Hjelpere: `åpneKrav(avslag1127)` og `relevanteSøknadskravSortert()` |
+| `faktagrunnlag/saksbehandler/krav/KravGrunnlag.kt` | Hjelpere: `ikkeAvslåtteKrav()` og `relevanteSøknadskravSortert()` |
 | `behandling/avklaringsbehov/løser/VurderKravLøser.kt` | Slår sammen med eksisterende vurderinger i behandlingen, kaller K1–K4 |
 | `behandling/avklaringsbehov/løser/VurderAvslag11_27Løser.kt` | Kaller A1–A2, bytter toggle (B4) |
 | `behandling/vilkår/TidligereVurderingerImpl.kt` | Bytter toggle (B4) |
@@ -302,8 +303,8 @@ Raske tester (`-PcoreTestsOnly=true`):
   Se om de deaktiverte testene rundt linje 603 og 664 kan aktiveres eller skrives om.
 - **`VurderKravLøserTest`:** K1–K4 gir 400. En løsning for bare den uklare søknaden beholder systemvurderingene
   fra behandlingen. En tom løsning er gyldig når alle søknader har systemvurdering.
-- **`VurderAvslag11_27LøserTest`:** fjernet avslag som gir to åpne krav, og avslag på det siste kravet mens et
-  tidligere krav står åpent.
+- **`VurderAvslag11_27LøserTest`:** fjernet avslag som gir to ikke avslåtte krav, og avslag på det siste kravet mens et
+  tidligere krav ikke er avslått.
 - **`VurderAvslag11_27StegTest` og `RettighetsperiodeStegTest`:** behov ved brudd og no-op bak toggle, også
   unntaket for åpent behov.
 
@@ -400,7 +401,7 @@ Grønn sone, kan delegeres:
 
 ## Besluttet i fase 2
 
-1. 11-27-steget løfter behov ved flere åpne krav også når et tidligere steg gir avslag.
+1. 11-27-steget løfter behov ved flere ikke avslåtte krav også når et tidligere steg gir avslag.
 2. Steget vurderer de åpenbare søknadene automatisk og lar de uklare stå åpne.
 3. K2 bruker kravets søknadsdato for relevante krav og mottatt dato for tilleggsopplysninger.
 4. To relevante krav med samme søknadsdato gir valideringsfeil (K3).
@@ -426,7 +427,7 @@ Grønn sone, kan delegeres:
 
 Avklart i fase 4:
 
-- Hjelperne for åpne krav ligger i en egen klasse i en feature-pakke.
+- Hjelperne for ikke avslåtte krav ligger i en egen klasse i en feature-pakke.
 - A1–A2 ligger i `KravValidering`.
 - `TidligereVurderingerImpl`: velg løsningen som krever minst og enklest kode.
 - Kilden for `erManuellVurderingPåskrudd` i saksmenyen: velg løsningen som gir renest kode.

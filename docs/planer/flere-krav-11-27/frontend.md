@@ -19,7 +19,7 @@ tilbakemelding, og viser feilmeldingen fra backend når den kommer.
 Nye felt, alle bakoverkompatible:
 
 - `KravGrunnlagDto.erManuellVurderingPåskrudd`
-- `KravGrunnlagDto.harFlereÅpneKrav`
+- `KravGrunnlagDto.harFlereIkkeAvslåtteKrav`
 - `RelevantKravDto.harAvslag11_27`
 - 11-27-grunnlaget: `kravSomMåAvslås: string[]` (kravreferanser)
 
@@ -45,7 +45,7 @@ Typene genereres på nytt fra OpenAPI (`package.json`, skriptene for typegenerer
 - **Avslag 11-27 per krav.** `KravTabellRadInnhold` viser en `Tag` (Aksel) «Avslag § 11-27» når
   `harAvslag11_27` er sann.
 - **Informasjon om begrensningen.** Når skjemaet har mer enn ett relevant krav uten avslag 11-27, eller
-  `harFlereÅpneKrav` er sann, viser steget en `InlineMessage`/`LocalAlert` med `status="info"`. Teksten sier at
+  `harFlereIkkeAvslåtteKrav` er sann, viser steget en `InlineMessage`/`LocalAlert` med `status="info"`. Teksten sier at
   saken bare kan ha ett krav uten avslag etter § 11-27, at det må være kravet med senest søknadsdato, og hvilke
   krav (med søknadsdato) som må få avslag i steget for § 11-27. Steget blokkerer ikke innsending.
 - **Klientvalidering** i `vurderKravUtils.ts`, speilet fra backend K1–K4:
@@ -82,7 +82,7 @@ Typene genereres på nytt fra OpenAPI (`package.json`, skriptene for typegenerer
 
 - `VurderKravUtils.test.ts`: K1–K4 med de samme kanttilfellene som i backend. `byggKravVurderingerFraSkjema`
   sender bare endrede og nye vurderinger, og tom liste når ingenting er endret.
-- `VurderKrav.test.tsx`: infoboksen ved flere åpne krav (med kravene som må avslås), taggen for avslag, merket
+- `VurderKrav.test.tsx`: infoboksen ved flere ikke avslåtte krav (med kravene som må avslås), taggen for avslag, merket
   «Automatisk vurdert», bekreftelse med tom løsning og togglen fra grunnlaget.
 - `Avslag11_27.test.tsx`: varselet og listen over krav som må avslås, A1–A2 i klientvalideringen, visning av
   backendfeil.
