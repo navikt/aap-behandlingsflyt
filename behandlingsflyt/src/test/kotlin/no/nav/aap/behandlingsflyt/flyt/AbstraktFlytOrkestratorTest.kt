@@ -263,6 +263,7 @@ open class AbstraktFlytOrkestratorTest(
     fun happyCaseFørstegangsbehandling(
         fom: LocalDate = LocalDate.now().minusMonths(3),
         person: TestPerson = TestPersoner.STANDARD_PERSON(),
+        erBehovForArbeidsrettetTiltak: Boolean = false,
         sendMeldekort: Boolean = true,
     ): Sak {
         // Sender inn en søknad
@@ -277,17 +278,8 @@ open class AbstraktFlytOrkestratorTest(
             assertThat(behandling.status()).isEqualTo(Status.UTREDES)
         }
             .løsSykdom(sak.rettighetsperiode.fom)
-            .løsBistand(fom = sak.rettighetsperiode.fom)
-            .løsAvklaringsBehov(
-                RefusjonkravLøsning(
-                    listOf(
-                        RefusjonkravVurderingDto(
-                            harKrav = true,
-                            navKontor = "",
-                        )
-                    )
-                )
-            )
+            .løsBistand(fom = sak.rettighetsperiode.fom, erBehovForArbeidsrettetTiltak = erBehovForArbeidsrettetTiltak)
+            .løsRefusjonskrav()
             .løsSykdomsvurderingBrev()
 
         if (sendMeldekort) {

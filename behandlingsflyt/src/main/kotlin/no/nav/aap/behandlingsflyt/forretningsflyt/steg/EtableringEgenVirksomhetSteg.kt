@@ -40,6 +40,10 @@ class EtableringEgenVirksomhetSteg(
             ),
             nårVurderingErRelevant = ::nårVurderingErRelevant,
             nårVurderingErGyldig = { tilstrekkeligVurdert(kontekst) },
+            gjeldendeVurderinger = {
+                etableringEgenVirksomhetRepository.hentHvisEksisterer(kontekst.behandlingId)
+                    ?.gjeldendeVurderingerSomTidslinje()
+            },
             kontekst = kontekst,
             tilbakestillGrunnlag = {
                 val vedtatteVurderinger = kontekst.forrigeBehandlingId
@@ -81,8 +85,9 @@ class EtableringEgenVirksomhetSteg(
         }
 
         val feil = etableringEgenVirksomhetService.validerVurdering(
-                behandlingId = kontekst.behandlingId,
-                vurderinger = grunnlag.vurderinger,)
+            behandlingId = kontekst.behandlingId,
+            vurderinger = grunnlag.vurderinger,
+        )
 
         return Tidslinje(kontekst.rettighetsperiode, feil == null)
     }

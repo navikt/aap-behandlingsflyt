@@ -314,12 +314,11 @@ class AvklaringsbehovService(
 
     /**
      * Disse avklaringsbehovene er ikke rene frivillige avklaringsbehov, men er noen
-     * ganger frivillige og andre ganger påkrevd.  Kan derfor ikke bruke den nye koden
+     * ganger frivillige og andre ganger påkrevd. Kan derfor ikke bruke den nye koden
      * for å håndtere frivillige avklaringsbehov for disse.
      */
     private val ikkeEkteFrivillig = listOf(
         Definisjon.AVKLAR_VEDTAKSLENGDE,
-        Definisjon.ETABLERING_EGEN_VIRKSOMHET,
         Definisjon.AVKLAR_SAMORDNING_GRADERING,
         Definisjon.AVKLAR_SAMORDNING_SYKESTIPEND,
         Definisjon.AVKLAR_SAMORDNING_UFØRE,
