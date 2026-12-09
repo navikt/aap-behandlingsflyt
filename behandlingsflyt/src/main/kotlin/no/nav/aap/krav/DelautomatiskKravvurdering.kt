@@ -31,13 +31,13 @@ import java.time.LocalDate
  * |-------------------------------------------------|-------------------------------------------|-----------------------------------------------|
  * | Ingen relevante krav                            | Tidligste                                 | Nytt krav                                     |
  * |                                                 | Øvrige                                    | Tilleggsopplysning                            |
- * | Ett åpent krav K, ingen krav med avslag         | Før K (tidligste)                         | Tar over som krav, K blir tilleggsopplysning  |
+ * | Ett ikke avslått krav K, ingen krav med avslag  | Før K (tidligste)                         | Tar over som krav, K blir tilleggsopplysning  |
  * |                                                 | Ellers                                    | Tilleggsopplysning                            |
- * | Krav med avslag, ingen åpne krav                | Alle etter siste avslåtte krav: tidligste | Nytt krav, øvrige tilleggsopplysning          |
+ * | Bare krav med avslag                            | Alle etter siste avslåtte krav: tidligste | Nytt krav, øvrige tilleggsopplysning          |
  * |                                                 | Minst én på eller før siste avslåtte krav | Alle manuelle                                 |
- * | Krav med avslag og ett åpent krav K             | Etter K                                   | Tilleggsopplysning                            |
+ * | Krav med avslag og ett ikke avslått krav K      | Etter K                                   | Tilleggsopplysning                            |
  * |                                                 | På eller før K                            | Manuell                                       |
- * | Flere åpne krav                                 | Alle                                      | Manuell                                       |
+ * | Flere ikke avslåtte krav                        | Alle                                      | Manuell                                       |
  *
  * Et krav K saksbehandler har vurdert i behandlingen, tas aldri over automatisk: søknader før K blir manuelle.
  */
@@ -72,37 +72,37 @@ class DelautomatiskKravvurdering(
         if (søknader.isEmpty()) return Resultat(emptySet(), emptyList())
 
         val krav = kravOgAvslag.relevanteSøknadskravSortert()
-        val åpneKrav = kravOgAvslag.åpneKrav()
+        val ikkeAvslåtteKrav = kravOgAvslag.ikkeAvslåtteKrav()
         val avslåtteKrav = krav.filter { kravOgAvslag.harAvslag11_27(it) }
 
         return when {
-            åpneKrav.size > 1 ->
+            ikkeAvslåtteKrav.size > 1 ->
                 alleUklare(søknader, "saken har flere krav uten avslag etter § 11-27")
 
             krav.isEmpty() ->
                 nyttKravOgTilleggsopplysninger(søknader)
 
-            åpneKrav.size == 1 && avslåtteKrav.isEmpty() ->
-                vurderMotÅpentKrav(søknader, åpneKrav.single())
+            ikkeAvslåtteKrav.size == 1 && avslåtteKrav.isEmpty() ->
+                vurderMotIkkeAvslåttKrav(søknader, ikkeAvslåtteKrav.single())
 
-            åpneKrav.size == 1 ->
-                vurderMotÅpentKravEtterAvslag(søknader, åpneKrav.single())
+            ikkeAvslåtteKrav.size == 1 ->
+                vurderMotIkkeAvslåttKravEtterAvslag(søknader, ikkeAvslåtteKrav.single())
 
             else ->
                 vurderEtterAvslag(søknader, avslåtteKrav.last())
         }
     }
 
-    /** Ett åpent krav K og ingen avslag: dagens regel. En søknad før K tar over, resten blir tilleggsopplysning. */
-    private fun vurderMotÅpentKrav(søknader: List<Søknad>, åpentKrav: RelevantSøknadKrav): Resultat {
-        val førKrav = søknader.filter { it.mottattDato.isBefore(åpentKrav.søknadsdato.dato) }
+    /** Ett ikke avslått krav K og ingen avslag: dagens regel. En søknad før K tar over, resten blir tilleggsopplysning. */
+    private fun vurderMotIkkeAvslåttKrav(søknader: List<Søknad>, ikkeAvslåttKrav: RelevantSøknadKrav): Resultat {
+        val førKrav = søknader.filter { it.mottattDato.isBefore(ikkeAvslåttKrav.søknadsdato.dato) }
         val etterKrav = søknader - førKrav.toSet()
         val tilleggsopplysninger = etterKrav.map(::tilleggsopplysning)
 
         if (førKrav.isEmpty()) {
             return Resultat(tilleggsopplysninger.toSet(), emptyList())
         }
-        if (åpentKrav.vurdertIBehandling == behandlingId && !åpentKrav.erAutomatiskVurdert()) {
+        if (ikkeAvslåttKrav.vurdertIBehandling == behandlingId && !ikkeAvslåttKrav.erAutomatiskVurdert()) {
             return Resultat(
                 tilleggsopplysninger.toSet(),
                 førKrav.map { UklarSøknad(it.journalpostId, "søknad før krav saksbehandler har vurdert") }
@@ -110,11 +110,11 @@ class DelautomatiskKravvurdering(
         }
 
         val overtar = førKrav.first()
-        val nyttKrav = nyttKrav(overtar, overstyringSomKanFølgeMed(åpentKrav, overtar))
+        val nyttKrav = nyttKrav(overtar, overstyringSomKanFølgeMed(ikkeAvslåttKrav, overtar))
         val nedgradert = gjenbruk(
             Tilleggsopplysning(
-                referanse = åpentKrav.referanse,
-                journalpostId = åpentKrav.journalpostId,
+                referanse = ikkeAvslåttKrav.referanse,
+                journalpostId = ikkeAvslåttKrav.journalpostId,
                 vurdertAv = SYSTEMBRUKER,
                 begrunnelse = BEGRUNNELSE,
                 vurdertIBehandling = behandlingId,
@@ -125,12 +125,12 @@ class DelautomatiskKravvurdering(
         return Resultat((listOf(nyttKrav, nedgradert) + øvrige + tilleggsopplysninger).toSet(), emptyList())
     }
 
-    /** Krav med avslag og ett åpent krav K: søknader etter K er tilleggsopplysninger, de andre er uklare. */
-    private fun vurderMotÅpentKravEtterAvslag(søknader: List<Søknad>, åpentKrav: RelevantSøknadKrav): Resultat {
-        val (etterKrav, påEllerFørKrav) = søknader.partition { it.mottattDato.isAfter(åpentKrav.søknadsdato.dato) }
+    /** Krav med avslag og ett ikke avslått krav K: søknader etter K er tilleggsopplysninger, de andre er uklare. */
+    private fun vurderMotIkkeAvslåttKravEtterAvslag(søknader: List<Søknad>, ikkeAvslåttKrav: RelevantSøknadKrav): Resultat {
+        val (etterKrav, påEllerFørKrav) = søknader.partition { it.mottattDato.isAfter(ikkeAvslåttKrav.søknadsdato.dato) }
         return Resultat(
             etterKrav.map(::tilleggsopplysning).toSet(),
-            påEllerFørKrav.map { UklarSøknad(it.journalpostId, "søknad på eller før åpent krav etter avslag 11-27") }
+            påEllerFørKrav.map { UklarSøknad(it.journalpostId, "søknad på eller før ikke avslått krav etter avslag 11-27") }
         )
     }
 
