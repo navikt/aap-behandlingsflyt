@@ -293,6 +293,161 @@ class DelautomatiskKravvurderingTest {
         assertThat(nyttKrav).isNotEqualTo(tidligereVurdering)
     }
 
+    @Test
+    fun `uten manuell vurdering tar tilbakedatert søknad over tidligere systemkrav`() {
+        val søknadA = søknad("S-A", datoB)
+        val førsteResultat = vurder(listOf(søknadA))
+        val tidligereSystemkrav = vurdering(førsteResultat, søknadA.journalpostId)
+        val søknadFørA = søknad("S0", datoA)
+
+        val resultat = vurder(
+            listOf(søknadA, søknadFørA),
+            vurderingerIBehandling = førsteResultat.systemvurderinger,
+        )
+
+        assertThat(resultat.uklareSøknader).isEmpty()
+        val nyttKrav = vurdering(resultat, søknadFørA.journalpostId) as RelevantSøknadKrav
+        assertThat(nyttKrav.søknadsdato.dato).isEqualTo(datoA)
+        assertThat(vurdering(resultat, søknadA.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
+        assertThat(vurdering(resultat, søknadA.journalpostId).referanse).isEqualTo(tidligereSystemkrav.referanse)
+    }
+
+    @Test
+    fun `manuell vurdering holder tidligere systemforslag fast`() {
+        val søknadA = søknad("S-A", datoA)
+        val søknadB = søknad("S-B", datoB)
+        val førsteResultat = vurder(listOf(søknadA))
+        val tidligereSystemkrav = vurdering(førsteResultat, søknadA.journalpostId)
+        val manueltKravB = krav(
+            dato = datoB,
+            journalpostId = søknadB.journalpostId,
+            vurdertIBehandling = behandlingId,
+        )
+
+        val resultat = vurder(
+            listOf(søknadA, søknadB),
+            vurderingerIBehandling = førsteResultat.systemvurderinger + manueltKravB,
+        )
+
+        assertThat(resultat.uklareSøknader).isEmpty()
+        assertThat(resultat.systemvurderinger.single { it.journalpostId == søknadA.journalpostId })
+            .isSameAs(tidligereSystemkrav)
+    }
+
+    @Test
+    fun `manuell vurdering lar senere ny søknad vurderes mot alt vurdert`() {
+        val søknadA = søknad("S-A", datoA)
+        val søknadB = søknad("S-B", datoB)
+        val søknadS3 = søknad("S3", datoC)
+        val førsteResultat = vurder(listOf(søknadA))
+        val tidligereSystemkrav = vurdering(førsteResultat, søknadA.journalpostId)
+        val manueltTilleggB = Tilleggsopplysning(
+            referanse = Kravreferanse.ny(),
+            journalpostId = søknadB.journalpostId,
+            vurdertAv = saksbehandler,
+            begrunnelse = "Vurdert av saksbehandler",
+            vurdertIBehandling = behandlingId,
+            opprettet = tidspunkt,
+        )
+
+        val resultat = vurder(
+            listOf(søknadA, søknadB, søknadS3),
+            vurderingerIBehandling = førsteResultat.systemvurderinger + manueltTilleggB,
+        )
+
+        assertThat(resultat.uklareSøknader).isEmpty()
+        assertThat(vurdering(resultat, søknadS3.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
+        assertThat(resultat.systemvurderinger.single { it.journalpostId == søknadA.journalpostId })
+            .isSameAs(tidligereSystemkrav)
+    }
+
+    @Test
+    fun `manuell vurdering gjør alle nye søknader uklare når en ikke er senere enn vurderte søknader`() {
+        val søknadA = søknad("S-A", datoA)
+        val søknadB = søknad("S-B", datoB)
+        val søknadPåDatoB = søknad("S-NY-PÅ", datoB)
+        val søknadEtterB = søknad("S-NY-ETTER", datoC)
+        val førsteResultat = vurder(listOf(søknadA))
+        val tidligereSystemkrav = vurdering(førsteResultat, søknadA.journalpostId)
+        val manueltTilleggB = Tilleggsopplysning(
+            referanse = Kravreferanse.ny(),
+            journalpostId = søknadB.journalpostId,
+            vurdertAv = saksbehandler,
+            begrunnelse = "Vurdert av saksbehandler",
+            vurdertIBehandling = behandlingId,
+            opprettet = tidspunkt,
+        )
+
+        val resultat = vurder(
+            listOf(søknadA, søknadB, søknadPåDatoB, søknadEtterB),
+            vurderingerIBehandling = førsteResultat.systemvurderinger + manueltTilleggB,
+        )
+
+        assertThat(resultat.uklareSøknader.map { it.journalpostId })
+            .containsExactlyInAnyOrder(søknadPåDatoB.journalpostId, søknadEtterB.journalpostId)
+        assertThat(resultat.uklareSøknader).allSatisfy {
+            assertThat(it.årsak).contains("allerede er vurdert")
+        }
+        assertThat(resultat.systemvurderinger.single { it.journalpostId == søknadA.journalpostId })
+            .isSameAs(tidligereSystemkrav)
+    }
+
+    @Test
+    fun `ny søknad før manuelt vurdert vedtatt krav blir uklar mens senere søknad blir tilleggsopplysning`() {
+        val vedtattKrav = krav(datoB)
+        val overstyring = OverstyrMuligRettFra(
+            dato = datoA.plusDays(10),
+            årsak = OverstyrMuligRettFraÅrsak.IkkeIStandTilÅSøkeTidligere,
+            begrunnelse = "Overstyrt",
+        )
+        val manueltVurdertKrav = vedtattKrav.copy(
+            vurdertIBehandling = behandlingId,
+            opprettet = tidspunkt.plusSeconds(60),
+            overstyrMuligRettFra = overstyring,
+        )
+        val søknadFørKrav = søknad("S-FØR-K", datoA)
+        val søknadEtterKrav = søknad("S-ETTER-K", datoC)
+
+        val resultat = vurder(
+            listOf(søknadFørKrav, søknadEtterKrav),
+            vedtatte = setOf(vedtattKrav),
+            vurderingerIBehandling = setOf(manueltVurdertKrav),
+        )
+
+        assertThat(resultat.uklareSøknader.map { it.journalpostId }).containsExactly(søknadFørKrav.journalpostId)
+        assertThat(resultat.uklareSøknader.single().årsak).contains("søknad før krav saksbehandler har vurdert")
+        assertThat(vurdering(resultat, søknadEtterKrav.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
+    }
+
+    @Test
+    fun `manuell vurdering holder systemforslag fast når avslagsgrunnlaget endres`() {
+        val kravA = krav(datoA)
+        val søknadS = søknad("S", datoB)
+        val søknadManuell = søknad("S-MANUELL", datoC)
+        val førsteResultat = vurder(listOf(søknadS), vedtatte = setOf(kravA))
+        val tidligereSystemtillegg = vurdering(førsteResultat, søknadS.journalpostId)
+        val manuellVurdering = Tilleggsopplysning(
+            referanse = Kravreferanse.ny(),
+            journalpostId = søknadManuell.journalpostId,
+            vurdertAv = saksbehandler,
+            begrunnelse = "Vurdert av saksbehandler",
+            vurdertIBehandling = behandlingId,
+            opprettet = tidspunkt,
+        )
+
+        val resultat = vurder(
+            listOf(søknadS, søknadManuell),
+            vedtatte = setOf(kravA),
+            vurderingerIBehandling = førsteResultat.systemvurderinger + manuellVurdering,
+            avslag = setOf(avslag(kravA)),
+        )
+
+        assertThat(resultat.uklareSøknader).isEmpty()
+        assertThat(resultat.systemvurderinger.single { it.journalpostId == søknadS.journalpostId })
+            .isSameAs(tidligereSystemtillegg)
+        assertThat(vurdering(resultat, søknadS.journalpostId)).isInstanceOf(Tilleggsopplysning::class.java)
+    }
+
     private fun vurder(
         søknader: List<DelautomatiskKravvurdering.Søknad>,
         krav: Set<KravVurdering> = emptySet(),
