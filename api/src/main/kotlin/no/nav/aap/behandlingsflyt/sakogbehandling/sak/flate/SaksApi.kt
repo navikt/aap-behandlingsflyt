@@ -58,6 +58,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
 import javax.sql.DataSource
+import kotlin.time.measureTimedValue
 
 private val log = LoggerFactory.getLogger("api.sak")
 
@@ -125,7 +126,7 @@ fun NormalOpenAPIRoute.saksApi(
                     val repositoryProvider = repositoryRegistry.provider(connection)
                     val sakId = repositoryProvider.provide<SakRepository>().hent(Saksnummer(req.saksnummer)).id
                     val låsRepository = repositoryProvider.provide<TaSkriveLåsRepository>()
-                    
+
                     val skrivelås = låsRepository.låsSak(sakId)
 
                     val behandling = BehandlingService(repositoryProvider, gatewayProvider)
@@ -330,7 +331,9 @@ fun NormalOpenAPIRoute.saksApi(
                 val saksnummer = req.saksnummer
                 val (sak, behandlinger, søknadErTrukket, virkningstidspunkt) = dataSource.transaction(readOnly = true) { connection ->
                     val repositoryProvider = repositoryRegistry.provider(connection)
-                    SakOgBehandlingService(repositoryProvider, gatewayProvider).finnSakOgBehandlinger(Saksnummer(saksnummer))
+
+                    SakOgBehandlingService(repositoryProvider, gatewayProvider)
+                        .finnSakOgBehandlinger(Saksnummer(saksnummer))
                 }
 
                 respond(

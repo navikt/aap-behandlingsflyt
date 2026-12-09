@@ -263,12 +263,11 @@ class UnderveisService(
     }
 
     fun harRett(behandlingId: BehandlingId): Boolean {
-        return rettighetsType(behandlingId).isNotEmpty()
+        return underveisRepository.harRett(behandlingId)
     }
 
     /** Henter harRett for mange behandlinger i ett DB-kall. */
     fun harRettForBehandlinger(behandlingIds: List<BehandlingId>): Map<BehandlingId, Boolean> {
-        return underveisRepository.hentBulk(behandlingIds)
-            .mapValues { (_, grunnlag) -> grunnlag.harRett() }
+        return underveisRepository.harRettForBehandlinger(behandlingIds)
     }
 }

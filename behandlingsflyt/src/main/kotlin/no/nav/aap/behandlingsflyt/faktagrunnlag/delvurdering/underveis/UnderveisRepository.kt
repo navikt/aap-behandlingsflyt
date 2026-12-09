@@ -12,6 +12,8 @@ interface UnderveisRepository : Repository {
     fun hent(behandlingId: BehandlingId): UnderveisGrunnlag
     fun hentHvisEksisterer(behandlingId: BehandlingId): UnderveisGrunnlag?
     fun hentBulk(behandlingIds: List<BehandlingId>): Map<BehandlingId, UnderveisGrunnlag>
+    fun harRett(behandlingId: BehandlingId): Boolean
+    fun harRettForBehandlinger(behandlingIds: List<BehandlingId>): Map<BehandlingId, Boolean>
     fun lagre(
         behandlingId: BehandlingId,
         underveisperioder: List<Underveisperiode>,

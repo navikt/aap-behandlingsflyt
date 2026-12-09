@@ -3,14 +3,17 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.underve
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.Kvote
 import no.nav.aap.behandlingsflyt.faktagrunnlag.Faktagrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.ArbeidsGradering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.Konsekvens
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.UnderveisGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.UnderveisRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.Underveisperiode
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.UnderveisÅrsak
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.ApplikasjonsVersjon
 import no.nav.aap.behandlingsflyt.integrasjon.unleash.UnleashGatewayImpl
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.Row
 import no.nav.aap.komponenter.type.Periode
@@ -23,7 +26,10 @@ import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
 
-class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisRepository {
+class UnderveisRepositoryImpl(
+    private val connection: DBConnection,
+    private val unleashGateway: UnleashGateway = UnleashGatewayImpl
+) : UnderveisRepository {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -48,7 +54,7 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
             ORDER BY up.periode
         """.trimIndent()
 
-        val backfillStansOpphorEnabled = UnleashGatewayImpl.isEnabled(BehandlingsflytFeature.BackfillStansOpphor)
+        val backfillStansOpphorEnabled = unleashGateway.isEnabled(BehandlingsflytFeature.BackfillStansOpphor)
 
         val rows = connection.queryList(query) {
             setParams {
@@ -79,7 +85,7 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
             ORDER BY ug.behandling_id, up.periode
         """.trimIndent()
 
-        val backfillStansOpphorEnabled = UnleashGatewayImpl.isEnabled(BehandlingsflytFeature.BackfillStansOpphor)
+        val backfillStansOpphorEnabled = unleashGateway.isEnabled(BehandlingsflytFeature.BackfillStansOpphor)
 
         val rows = connection.queryList(query) {
             setParams {
@@ -98,6 +104,52 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
                 val perioder = grunnlagOgPerioder.mapNotNull { it.second }
                 UnderveisGrunnlag(grunnlagId, perioder)
             }
+    }
+
+    override fun harRett(behandlingId: BehandlingId): Boolean {
+        return harRettForBehandlinger(listOf(behandlingId))[behandlingId] ?: false
+    }
+
+    override fun harRettForBehandlinger(behandlingIds: List<BehandlingId>): Map<BehandlingId, Boolean> {
+        if (behandlingIds.isEmpty()) return emptyMap()
+
+        val backfillStansOpphorEnabled = unleashGateway.isEnabled(BehandlingsflytFeature.BackfillStansOpphor)
+        val avslagsårsakerMedReduksjon = UnderveisÅrsak.entries
+            .filter { it.konsekvens == Konsekvens.REDUKSJON }
+            .map { it.name }
+
+        val rettighetsbetingelse = if (backfillStansOpphorEnabled) {
+            "(up.utfall = 'OPPFYLT' OR up.avslagsarsak = ANY(?::text[]))"
+        } else {
+            "up.utfall = 'OPPFYLT'"
+        }
+        val query = """
+            SELECT ug.behandling_id,
+                   EXISTS (
+                       SELECT 1
+                       FROM underveis_periode up
+                       WHERE up.perioder_id = ug.perioder_id
+                         AND up.rettighetstype IS NOT NULL
+                         AND $rettighetsbetingelse
+                   ) AS har_rett
+            FROM underveis_grunnlag ug
+            WHERE ug.behandling_id = ANY(?)
+              AND ug.aktiv = true
+        """.trimIndent()
+
+        return connection.queryList(query) {
+            setParams {
+                if (backfillStansOpphorEnabled) {
+                    setArray(1, avslagsårsakerMedReduksjon)
+                    setLongArray(2, behandlingIds.map { it.toLong() })
+                } else {
+                    setLongArray(1, behandlingIds.map { it.toLong() })
+                }
+            }
+            setRowMapper {
+                BehandlingId(it.getLong("behandling_id")) to it.getBoolean("har_rett")
+            }
+        }.toMap()
     }
 
     private fun mapPeriode(it: Row, backfillStansOpphorEnabled: Boolean): Underveisperiode? {
