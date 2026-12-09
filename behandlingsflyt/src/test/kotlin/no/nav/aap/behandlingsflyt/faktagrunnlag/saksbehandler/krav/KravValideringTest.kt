@@ -225,7 +225,7 @@ class KravValideringTest {
     }
 
     @Test
-    fun `A1 og A2 godtar ett åpent siste krav`() {
+    fun `A1 og A2 godtar at bare siste krav ikke er avslått`() {
         val første = krav("1", 10 januar 2026)
         val siste = krav("2", 10 februar 2026)
         val avslag = avslag(første)

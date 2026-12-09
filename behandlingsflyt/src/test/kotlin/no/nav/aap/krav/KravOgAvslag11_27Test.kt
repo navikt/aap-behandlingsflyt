@@ -29,21 +29,21 @@ class KravOgAvslag11_27Test {
         val kravOgAvslag = KravOgAvslag11_27(KravGrunnlag(emptySet()), null)
 
         assertThat(kravOgAvslag.relevanteSøknadskravSortert()).isEmpty()
-        assertThat(kravOgAvslag.åpneKrav()).isEmpty()
+        assertThat(kravOgAvslag.ikkeAvslåtteKrav()).isEmpty()
         assertThat(kravOgAvslag.kravSomMåAvslås()).isEmpty()
     }
 
     @Test
-    fun `ett krav uten avslag er åpent og må ikke avslås`() {
+    fun `ett krav uten avslag er ikke avslått og må ikke avslås`() {
         val krav = krav(datoA)
         val kravOgAvslag = kravOgAvslag(setOf(krav))
 
-        assertThat(kravOgAvslag.åpneKrav()).containsExactly(krav)
+        assertThat(kravOgAvslag.ikkeAvslåtteKrav()).containsExactly(krav)
         assertThat(kravOgAvslag.kravSomMåAvslås()).isEmpty()
     }
 
     @Test
-    fun `avslått første krav og åpent siste krav gir ingen krav som må avslås`() {
+    fun `avslått første krav og ikke avslått siste krav gir ingen krav som må avslås`() {
         val første = krav(datoA)
         val siste = krav(datoB)
 
@@ -51,7 +51,7 @@ class KravOgAvslag11_27Test {
     }
 
     @Test
-    fun `to åpne krav krever avslag på det første`() {
+    fun `to ikke avslåtte krav krever avslag på det første`() {
         val første = krav(datoA)
         val siste = krav(datoB)
 
@@ -59,7 +59,7 @@ class KravOgAvslag11_27Test {
     }
 
     @Test
-    fun `åpent første krav og avslått siste krav krever avslag på det første`() {
+    fun `ikke avslått første krav og avslått siste krav krever avslag på det første`() {
         val første = krav(datoA)
         val siste = krav(datoB)
 
@@ -68,7 +68,7 @@ class KravOgAvslag11_27Test {
     }
 
     @Test
-    fun `tre krav der bare det siste er åpent gir ingen krav som må avslås`() {
+    fun `tre krav der bare det siste er ikke avslått gir ingen krav som må avslås`() {
         val første = krav(datoA)
         val andre = krav(datoB)
         val siste = krav(datoC)
@@ -78,25 +78,25 @@ class KravOgAvslag11_27Test {
     }
 
     @Test
-    fun `nyeste vurdering per referanse avgjør om kravet er åpent`() {
+    fun `nyeste vurdering per referanse avgjør om kravet er avslått`() {
         val første = krav(datoA)
         val siste = krav(datoB)
         val eldreAvslag = vurdering(første, true, Instant.parse("2026-01-02T00:00:00Z"))
         val nyereVurderingUtenAvslag = vurdering(første, false, Instant.parse("2026-01-03T00:00:00Z"))
         val kravOgAvslag = kravOgAvslag(setOf(første, siste), eldreAvslag, nyereVurderingUtenAvslag)
 
-        assertThat(kravOgAvslag.åpneKrav()).containsExactly(første, siste)
+        assertThat(kravOgAvslag.ikkeAvslåtteKrav()).containsExactly(første, siste)
         assertThat(kravOgAvslag.kravSomMåAvslås()).containsExactly(første)
     }
 
     @Test
-    fun `null og false for skalAvslås regnes som åpne krav`() {
+    fun `null og false for skalAvslås regnes som ikke avslåtte krav`() {
         val første = krav(datoA)
         val siste = krav(datoB)
 
         val kravOgAvslag = kravOgAvslag(setOf(første, siste), vurdering(første, null), vurdering(siste, false))
 
-        assertThat(kravOgAvslag.åpneKrav()).containsExactly(første, siste)
+        assertThat(kravOgAvslag.ikkeAvslåtteKrav()).containsExactly(første, siste)
         assertThat(kravOgAvslag.kravSomMåAvslås()).containsExactly(første)
     }
 
@@ -119,7 +119,7 @@ class KravOgAvslag11_27Test {
         val kravOgAvslag = kravOgAvslag(setOf(søknadskrav, migrertKrav))
 
         assertThat(kravOgAvslag.relevanteSøknadskravSortert()).containsExactly(søknadskrav)
-        assertThat(kravOgAvslag.åpneKrav()).containsExactly(søknadskrav)
+        assertThat(kravOgAvslag.ikkeAvslåtteKrav()).containsExactly(søknadskrav)
     }
 
     private fun krav(dato: LocalDate) = RelevantSøknadKrav(

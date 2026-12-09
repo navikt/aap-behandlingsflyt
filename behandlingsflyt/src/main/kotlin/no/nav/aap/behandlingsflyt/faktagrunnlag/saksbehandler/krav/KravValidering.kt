@@ -136,7 +136,7 @@ object KravValidering {
 
     /**
      * A1–A2: Saken kan ha høyst ett relevant krav uten avslag etter § 11-27, og det må være kravet med senest
-     * søknadsdato. Kravsteget tillater flere åpne krav, så regelen håndheves i steget for § 11-27.
+     * søknadsdato. Kravsteget tillater flere ikke avslåtte krav, så regelen håndheves i steget for § 11-27.
      */
     fun validerAvslag11_27MotKrav(kravOgAvslag: KravOgAvslag11_27) {
         val kravSomMåAvslås = kravOgAvslag.kravSomMåAvslås()

@@ -180,7 +180,7 @@ class VurderAvslag11_27LøserTest {
     }
 
     @Test
-    fun `kaster når løsning fjerner avslag på eldste krav og begge krav blir åpne`() {
+    fun `kaster når løsning fjerner avslag på eldste krav og ingen av kravene er avslått`() {
         val (sak, forrigeBehandling) = opprettInMemorySakOgBehandling(1 januar 2026)
         val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
         lagreKrav(behandling.id)
@@ -202,7 +202,7 @@ class VurderAvslag11_27LøserTest {
     }
 
     @Test
-    fun `kaster når siste krav får avslag mens et tidligere krav står åpent`() {
+    fun `kaster når siste krav får avslag mens et tidligere krav ikke er avslått`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
         lagreKrav(behandling.id)
 
@@ -216,7 +216,7 @@ class VurderAvslag11_27LøserTest {
     }
 
     @Test
-    fun `lagrer avslag på eldste krav mens siste krav står åpent`() {
+    fun `lagrer avslag på eldste krav mens siste krav ikke er avslått`() {
         val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
         lagreKrav(behandling.id)
 
