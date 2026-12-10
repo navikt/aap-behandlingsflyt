@@ -25,17 +25,16 @@ import java.util.*
 
 class VurderAvslag11_27LøserTest {
 
-    val unleashMedAvslag1127 = FakeUnleashBaseWithDefaultDisabled(
-        enabledFlags = listOf(
-            BehandlingsflytFeature.Avslag11_27
-        )
-    )
-    private val unleashUtenAvslag1127 = FakeUnleashBaseWithDefaultDisabled(enabledFlags = emptyList())
+    private val unleashMedKravManuellVurdering =
+        FakeUnleashBaseWithDefaultDisabled(listOf(BehandlingsflytFeature.KravManuellVurdering))
+    private val unleashUtenKravManuellVurdering = FakeUnleashBaseWithDefaultDisabled(emptyList())
 
     private val ref1 = Kravreferanse(UUID.randomUUID())
     private val ref2 = Kravreferanse(UUID.randomUUID())
 
-    private fun løser(unleash: FakeUnleashBaseWithDefaultDisabled = unleashMedAvslag1127) = VurderAvslag11_27Løser(
+    private fun løser(
+        unleash: FakeUnleashBaseWithDefaultDisabled = unleashMedKravManuellVurdering
+    ) = VurderAvslag11_27Løser(
         behandlingRepository = InMemoryBehandlingRepository,
         avslag11_27repository = InMemoryAvslag11_27Repository,
         unleashGateway = unleash
@@ -61,17 +60,17 @@ class VurderAvslag11_27LøserTest {
     )
 
     @Test
-    fun `kaster IllegalStateException når toggle er avskrudd`() {
+    fun `kaster IllegalStateException når KravManuellVurdering er avskrudd`() {
         val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
 
         assertThatThrownBy {
-            løser(unleashUtenAvslag1127).løs(
+            løser(unleashUtenKravManuellVurdering).løs(
                 avklaringsbehovKontekst { this.behandling = behandling },
                 løsning(vurderingDto(ref1))
             )
         }
             .isInstanceOf(IllegalStateException::class.java)
-            .hasMessageContaining("Avslag11_27-toggle er avskrudd")
+            .hasMessageContaining("KravManuellVurdering er avskrudd")
     }
 
     @Test
