@@ -2,6 +2,7 @@ package no.nav.aap.behandlingsflyt.flyt
 
 import no.nav.aap.barnetillegg.VurderingerForBarnetillegg
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
+import no.nav.aap.behandlingsflyt.Klokke
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehov
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovOrkestrator
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
@@ -165,11 +166,13 @@ import no.nav.aap.verdityper.dokument.JournalpostId
 import no.nav.aap.verdityper.dokument.Kanal
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.provider.Arguments
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
@@ -219,6 +222,8 @@ open class AbstraktFlytOrkestratorTest(
 
     protected open fun unleashGateway(): KClass<out UnleashGateway> = configuredUnleashGateway
 
+    protected open fun klokke(): Clock? = null
+
     private var gatewayProviderForTest: GatewayProvider? = null
 
     protected val gatewayProvider: GatewayProvider
@@ -227,6 +232,16 @@ open class AbstraktFlytOrkestratorTest(
 
     protected fun resetGatewayProvider() {
         gatewayProviderForTest = null
+    }
+
+    @BeforeEach
+    fun beforeEachSetClock() {
+        klokke()?.let { Klokke.gjeldende = it }
+    }
+
+    @AfterEach
+    fun afterEachResetClock() {
+        Klokke.gjeldende = Clock.systemDefaultZone()
     }
 
     private var nesteJournalpostId = (300..1000000)
