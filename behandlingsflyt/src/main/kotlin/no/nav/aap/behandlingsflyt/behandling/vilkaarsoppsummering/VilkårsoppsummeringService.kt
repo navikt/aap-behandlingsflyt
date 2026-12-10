@@ -62,7 +62,9 @@ internal data class Oppsummeringsvurdering(
     // Flere barn, ytelser og krav kan vurderes uavhengig i samme avklaringsbehov.
     val gruppe: Any = Unit,
     // Kort med flere spørsmål og svar har egen innholdstype. Uten den vises bare begrunnelsen.
-    val innhold: VurderingInnhold? = null
+    val innhold: VurderingInnhold? = null,
+    // Bruker og tidspunkt gjelder hele grunnlaget og fornyes også for vurderinger som ikke er endret (barnetillegg).
+    val felleSignatur: Boolean = false
 ) {
     fun innholdEllerTekst(): VurderingInnhold = innhold ?: TekstInnhold(begrunnelse)
 
@@ -117,9 +119,9 @@ class VilkårsoppsummeringService(private val repositoryProvider: RepositoryProv
                         behov.definisjon.kode,
                         it,
                         kvalitetssikretAv = behovene.hentNyesteKvalitetssikringGittDefinisjon(behov.definisjon)
-                            ?.let { endring -> endring.tilVurdertAv(Status.SENDT_TILBAKE_FRA_KVALITETSSIKRER) },
+                            ?.tilVurdertAv(Status.SENDT_TILBAKE_FRA_KVALITETSSIKRER),
                         besluttetAv = behovene.hentNyesteBeslutningGittDefinisjon(behov.definisjon)
-                            ?.let { endring -> endring.tilVurdertAv(Status.SENDT_TILBAKE_FRA_BESLUTTER) },
+                            ?.tilVurdertAv(Status.SENDT_TILBAKE_FRA_BESLUTTER),
                     )
                 }
             }
@@ -157,24 +159,32 @@ internal fun byggPeriodevurderinger(
     }.sortedWith(compareBy<Periodevurdering> { it.fom }.thenBy { it.tom })
 }
 
-/** Behandlingene vi laster vurderinger fra: forrige og denne, i rekkefølge. */
+/**
+ * Alderen til en vurdering er posisjonen til opphavsbehandlingen. Vurderinger videreføres bare fra forgjengere,
+ * så opphav som verken er forrige eller nåværende behandling er en eldre forgjenger som ikke lastes.
+ */
 private class Behandlingskjede(
     private val behandlingId: BehandlingId,
     private val forrigeBehandlingId: BehandlingId?,
     private val vurderingerFraForrigeBehandling: List<Oppsummeringsvurdering>
 ) {
-    private val rekkefølge = listOfNotNull(forrigeBehandlingId, behandlingId)
-    private val posisjonIKjeden = rekkefølge.withIndex().associate { it.value to it.index }
-    private val eldsteLastedeBehandling = rekkefølge.minOf { it.id }
+    private val posisjonForrige = 0
+    private val posisjonNåværende = 1
+    private val posisjonEldre = -1
+
+    // Innholdet kan være beriket med registerdata som er endret siden forrige behandling, uten at vurderingen er det.
+    private val forrigeUtenInnhold = vurderingerFraForrigeBehandling.associateBy { it.videreføringsnøkkel() }
 
     val sortering: Comparator<Oppsummeringsvurdering> =
         compareBy<Oppsummeringsvurdering> { requireNotNull(posisjon(it.vurdertIBehandling)) }
             .thenBy { it.opprettet }
             .thenBy { it.periode?.fom }
 
-    // Behandlinger eldre enn forrige behandling lastes ikke, men vurderinger videreført derfra gjelder fortsatt.
-    fun posisjon(id: BehandlingId?): Int? = id?.let {
-        posisjonIKjeden[it] ?: (-1).takeIf { _ -> it.id < eldsteLastedeBehandling }
+    fun posisjon(id: BehandlingId?): Int? = when (id) {
+        null -> null
+        behandlingId -> posisjonNåværende
+        forrigeBehandlingId -> posisjonForrige
+        else -> posisjonEldre
     }
 
     // Eldre grunnlag mangler opphavsbehandling. Lik vurdering i forrige behandling er videreført.
@@ -183,11 +193,16 @@ private class Behandlingskjede(
         lestFraBehandling: BehandlingId
     ): Oppsummeringsvurdering {
         if (vurdering.vurdertIBehandling != null) return vurdering
-        val erVidereført = forrigeBehandlingId != null &&
-                posisjonIKjeden.getValue(forrigeBehandlingId) <= posisjonIKjeden.getValue(lestFraBehandling) &&
-                vurdering in vurderingerFraForrigeBehandling
-        val opphav = if (erVidereført) forrigeBehandlingId else lestFraBehandling
-        return vurdering.copy(vurdertIBehandling = opphav)
+        val forrige = forrigeUtenInnhold[vurdering.videreføringsnøkkel()]
+            ?.takeIf { forrigeBehandlingId != null && posisjonForrige <= requireNotNull(posisjon(lestFraBehandling)) }
+            ?: return vurdering.copy(vurdertIBehandling = lestFraBehandling)
+        // Den uendrede vurderingen beholder den opprinnelige signaturen når den ikke er unik for vurderingen.
+        val signatur = if (vurdering.felleSignatur) forrige else vurdering
+        return vurdering.copy(
+            vurdertIBehandling = forrigeBehandlingId,
+            bruker = signatur.bruker,
+            opprettet = signatur.opprettet
+        )
     }
 
     // Det som gjaldt i forrige behandling, uansett hvilken behandling vurderingen opprinnelig ble gjort i.
@@ -195,7 +210,7 @@ private class Behandlingskjede(
     fun vurderingerIForrigeBehandling(): List<Oppsummeringsvurdering> {
         val id = forrigeBehandlingId ?: return emptyList()
         return vurderingerFraForrigeBehandling.map { fyllInnOpphavsbehandling(it, id) }
-            .filter { (posisjon(it.vurdertIBehandling) ?: Int.MAX_VALUE) <= posisjonIKjeden.getValue(id) }
+            .filter { (posisjon(it.vurdertIBehandling) ?: Int.MAX_VALUE) <= posisjonForrige }
             .groupBy { it.gruppe }.values.flatMap { gjeldendePerioder(it, sortering) }
             .filter { it.bruker != SYSTEMBRUKER }
             .distinct()
@@ -244,3 +259,10 @@ private fun Oppsummeringsvurdering.tilPeriodevurdering(
     vurdertAv(),
     historiske
 )
+
+private fun Oppsummeringsvurdering.videreføringsnøkkel() =
+    if (felleSignatur) {
+        copy(bruker = null, opprettet = null, innhold = (innhold as? BarnetilleggInnhold)?.copy(ident = null, navn = null, fødselsdato = null, erFolkeregisterbarn = false))
+    } else {
+        copy(innhold = null)
+    }

@@ -174,19 +174,22 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
         return when (definisjon) {
             Definisjon.AVKLAR_HELSEINSTITUSJON ->
                 repositories.provide<InstitusjonsoppholdRepository>().hentHvisEksisterer(id)
-                    ?.helseoppholdvurderinger?.vurderinger.orEmpty().map {
-                        Oppsummeringsvurdering(
-                            it.periode,
-                            when {
-                                it.erHistoriskUtenReduksjonsberegning ->
-                                    VurderingStatus.HISTORISK_UTEN_REDUKSJONSBEREGNING
-                                it.giReduksjon() -> VurderingStatus.REDUKSJON
-                                else -> VurderingStatus.IKKE_REDUKSJON
-                            },
-                            it.begrunnelse, it.vurdertAv, it.vurdertTidspunkt?.tilInstant(), it.vurdertIBehandling,
-                            innhold = it.tilInnhold()
-                        )
-                    }
+                    ?.let { grunnlag ->
+                        val oppholdsgrupper = grunnlag.helseoppholdsgrupper()
+                        grunnlag.helseoppholdvurderinger?.vurderinger.orEmpty().map {
+                            Oppsummeringsvurdering(
+                                it.periode,
+                                when {
+                                    it.erHistoriskUtenReduksjonsberegning ->
+                                        VurderingStatus.HISTORISK_UTEN_REDUKSJONSBEREGNING
+                                    it.giReduksjon() -> VurderingStatus.REDUKSJON
+                                    else -> VurderingStatus.IKKE_REDUKSJON
+                                },
+                                it.begrunnelse, it.vurdertAv, it.vurdertTidspunkt?.tilInstant(), it.vurdertIBehandling,
+                                innhold = it.tilInnhold(oppholdsgrupper)
+                            )
+                        }
+                    }.orEmpty()
 
             Definisjon.AVKLAR_SONINGSFORRHOLD ->
                 repositories.provide<InstitusjonsoppholdRepository>().hentHvisEksisterer(id)
@@ -196,19 +199,25 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                             Oppsummeringsvurdering(
                                 it.periode, if (it.verdi.skalOpphøre) VurderingStatus.STANS else VurderingStatus.IKKE_STANS,
                                 it.verdi.begrunnelse,
-                                grunnlag.vurdertAv, grunnlag.vurdertTidspunkt.tilInstant(), innhold = it.verdi
+                                grunnlag.vurdertAv, grunnlag.vurdertTidspunkt.tilInstant(), innhold = it.verdi,
+                                felleSignatur = true
                             )
                         }
                     }.orEmpty()
 
             Definisjon.AVKLAR_BARNETILLEGG ->
-                repositories.provide<BarnRepository>().hentVurderteBarnHvisEksisterer(id)?.let { vurderte ->
+                repositories.provide<BarnRepository>().let { barnRepository ->
+                    val registerbarn = barnRepository.hentHvisEksisterer(id)?.registerbarn?.barn.orEmpty()
+                    barnRepository.hentVurderteBarnHvisEksisterer(id)?.let { vurderte -> vurderte to registerbarn }
+                }?.let { (vurderte, registerbarn) ->
                     vurderte.barn.flatMap { barn ->
                         barn.tilTidslinje().segmenter().map {
                             Oppsummeringsvurdering(
                                 it.periode, oppfylt(it.verdi.harForeldreAnsvar), it.verdi.begrunnelse,
-                                vurderte.vurdertAv, vurderte.vurdertTidspunkt.tilInstant(), gruppe = barn.ident,
-                                innhold = it.verdi.tilInnhold()
+                                vurderte.vurdertAv, vurderte.vurdertTidspunkt.tilInstant(),
+                                gruppe = barn.ident.hentIdent() ?: barn.ident,
+                                innhold = it.verdi.tilInnhold(barn.ident, registerbarn.any { rb -> rb.ident.er(barn.ident) }),
+                                felleSignatur = true
                             )
                         }
                     }
@@ -383,6 +392,3 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
         }
     }
 }
-
-private fun reduksjon(reduseres: Boolean): VurderingStatus =
-    if (reduseres) VurderingStatus.REDUKSJON else VurderingStatus.IKKE_REDUKSJON

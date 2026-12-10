@@ -1,5 +1,6 @@
 package no.nav.aap.behandlingsflyt.behandling.grunnlag.samordning
 
+import no.nav.aap.behandlingsflyt.behandling.samordning.SamordningYtelseMedEndring
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andrestatligeytelservurdering.SamordningAndreStatligeYtelserVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andrestatligeytelservurdering.gateway.DagpengerKilde
@@ -11,7 +12,18 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.uførevu
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.ytelsevurdering.SamordningVurderingGrunnlag
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.uføre.UførePeriodeMedEndringStatus
+
+fun SamordningYtelseMedEndring.tilDto(): SamordningYtelseDTO =
+    SamordningYtelseDTO(
+        ytelseType = ytelseType,
+        periode = Periode(fom = periode.fom, tom = periode.tom),
+        gradering = gradering?.prosentverdi(),
+        kilde = kilde,
+        saksRef = saksRef,
+        endringStatus = endringStatus
+    )
 
 fun mapSamordningAndreStatligeYtelserVurderingDTO(
     vurdering: SamordningAndreStatligeYtelserVurdering,
