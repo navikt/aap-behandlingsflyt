@@ -8,6 +8,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.avbrytaktivitets
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.inmemorygateway.inMemoryGatewayProvider
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvbrytAktivitetspliktbehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryFlytJobbRepository
@@ -27,7 +28,7 @@ val InMemoryBehandlingService = BehandlingService(
     trukketSøknadService = TrukketSøknadService(
         InMemoryTrukketSøknadRepository
     ),
-    underveisService = UnderveisService(inMemoryRepositoryProvider, minimalGatewayProvider()),
+    underveisService = UnderveisService(inMemoryRepositoryProvider, inMemoryGatewayProvider {  }),
     avbrytAktivitetspliktbehandlingService = AvbrytAktivitetspliktbehandlingService(
         InMemoryAvbrytAktivitetspliktbehandlingRepository
     ),

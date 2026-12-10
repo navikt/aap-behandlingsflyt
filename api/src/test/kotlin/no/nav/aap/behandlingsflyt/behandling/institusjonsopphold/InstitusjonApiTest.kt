@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.behandling.institusjonsopphold
 
-import io.mockk.mockk
+import no.nav.aap.behandlingsflyt.behandling.vurdering.VurderingerMetaResponse
+import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Institusjon
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.InstitusjonsoppholdGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Institusjonstype
@@ -13,6 +14,8 @@ import no.nav.aap.behandlingsflyt.test.april
 import no.nav.aap.behandlingsflyt.test.august
 import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.februar
+import no.nav.aap.behandlingsflyt.test.inmemorygateway.inMemoryGatewayProvider
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.behandlingsflyt.test.juli
 import no.nav.aap.behandlingsflyt.test.juni
@@ -35,6 +38,7 @@ import java.util.*
 
 
 class InstitusjonApiTest {
+    private val vurdertAvService = VurdertAvService(inMemoryRepositoryProvider, inMemoryGatewayProvider())
 
     @Nested
     @DisplayName("Tester funksjonen byggTidslinjeForInstitusjonsopphold")
@@ -597,7 +601,7 @@ class InstitusjonApiTest {
                 )
 
                 val vurderingDto =
-                    mapVurderingerToDto(vurderingerPerOpphold, oppholdInfo, vurdertAvService = mockk(relaxed = true))
+                    mapVurderingerToDto(vurderingerPerOpphold, oppholdInfo, vurdertAvService = vurdertAvService)
 
                 assertThat(vurderingDto).hasSize(1)
                 assertThat(vurderingDto.first().oppholdId).isEqualTo(forventetOppholdId)
@@ -644,7 +648,7 @@ class InstitusjonApiTest {
                 )
 
                 val vurderingDto =
-                    mapVurderingerToDto(vurderingerPerOpphold, oppholdInfo, vurdertAvService = mockk(relaxed = true))
+                    mapVurderingerToDto(vurderingerPerOpphold, oppholdInfo, vurdertAvService = vurdertAvService)
 
                 assertThat(vurderingDto).hasSize(1)
                 assertThat(vurderingDto.first().oppholdId).isEqualTo(forventetOppholdId)
@@ -827,7 +831,7 @@ class InstitusjonApiTest {
             )
 
             val resultat = mapVurderingerToDto(
-                nyeVurderinger, oppholdInfo, vurdertAvService = mockk(relaxed = true)
+                nyeVurderinger, oppholdInfo, vurdertAvService = vurdertAvService
             )
 
             assertThat(resultat).hasSize(1)
@@ -850,7 +854,7 @@ class InstitusjonApiTest {
                 )
             )
 
-            val resultat = mapVurderingerToDto(nyeVurderinger, oppholdInfo, vurdertAvService = mockk(relaxed = true))
+            val resultat = mapVurderingerToDto(nyeVurderinger, oppholdInfo, vurdertAvService = vurdertAvService)
 
             assertThat(resultat).isEmpty()
         }
@@ -875,7 +879,7 @@ class InstitusjonApiTest {
             )
         )
 
-        val resultat = mapVurderingerToDto(nyeVurderinger, oppholdInfo, vurdertAvService = mockk(relaxed = true))
+        val resultat = mapVurderingerToDto(nyeVurderinger, oppholdInfo, vurdertAvService = vurdertAvService)
 
         assertThat(resultat).hasSize(1)
         assertThat(resultat.first().vurderinger?.first()?.erHistoriskUtenReduksjonsberegning).isTrue
@@ -900,7 +904,7 @@ class InstitusjonApiTest {
                     begrunnelse = "historisk",
                     faarFriKostOgLosji = true,
                     periode = Periode(1 april 2026, 1 april 2026),
-                    vurderingerMeta = mockk(relaxed = true),
+                    vurderingerMeta = VurderingerMetaResponse(),
                     erHistoriskUtenReduksjonsberegning = true
                 )
             ),
