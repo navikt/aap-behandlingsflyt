@@ -10,10 +10,12 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.MigrertRettig
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.MigrertKravLøsningDto
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantKravLøsningDto
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.OverstyrMuligRettFra
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.OverstyrMuligRettFraÅrsak
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Tilleggsopplysning
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySak
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingReferanse
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.Instant
 import kotlin.random.Random
 
 class VurderKravLøserTest {
@@ -403,6 +406,149 @@ class VurderKravLøserTest {
         assertThat(InMemoryKravRepository.hentHvisEksisterer(behandlingId)).isNull()
     }
 
+    @Test
+    fun `K1 løseren avviser sak med vurderinger uten relevant krav`() {
+        val sak = opprettInMemorySak()
+        val forrigeBehandlingId = BehandlingId(Random.nextLong())
+        val behandlingId = BehandlingId(Random.nextLong())
+        InMemoryKravRepository.lagre(
+            forrigeBehandlingId,
+            setOf(
+                Tilleggsopplysning(
+                    referanse = Kravreferanse.ny(),
+                    journalpostId = JournalpostId("TILLEGGSOPPLYSNING"),
+                    vurdertAv = Bruker("Z123456"),
+                    begrunnelse = "Tidligere tilleggsopplysning",
+                    vurdertIBehandling = forrigeBehandlingId,
+                    opprettet = Instant.parse("2026-01-01T00:00:00Z"),
+                )
+            )
+        )
+
+        assertThrows<UgyldigForespørselException> {
+            løser.løs(kontekstMedForrige(sak.id, behandlingId, forrigeBehandlingId), VurderKravLøsning(emptySet()))
+        }
+    }
+
+    @Test
+    fun `K2 løseren avviser søknad med tidligst dato som tilleggsopplysning`() {
+        val sak = opprettInMemorySak()
+        val forrigeBehandlingId = BehandlingId(Random.nextLong())
+        val behandlingId = BehandlingId(Random.nextLong())
+        val eldreJournalpost = "ELDRE-OPPLYSNING"
+        val nyereJournalpost = "NYERE-KRAV"
+        InMemoryMottattDokumentRepository.lagre(
+            mottattDokument(
+                forrigeBehandlingId,
+                sak.id,
+                eldreJournalpost,
+                (10 januar 2026).atStartOfDay(),
+            )
+        )
+        InMemoryKravRepository.lagre(
+            forrigeBehandlingId,
+            setOf(
+                Tilleggsopplysning(
+                    referanse = Kravreferanse.ny(),
+                    journalpostId = JournalpostId(eldreJournalpost),
+                    vurdertAv = Bruker("Z123456"),
+                    begrunnelse = "Tilleggsopplysning",
+                    vurdertIBehandling = forrigeBehandlingId,
+                    opprettet = Instant.parse("2026-01-01T00:00:00Z"),
+                )
+            )
+        )
+        InMemoryMottattDokumentRepository.lagre(
+            mottattDokument(behandlingId, sak.id, nyereJournalpost, (10 februar 2026).atStartOfDay())
+        )
+
+        val løsning = VurderKravLøsning(
+            setOf(relevantDto(nyereJournalpost, 10 februar 2026))
+        )
+
+        assertThrows<UgyldigForespørselException> {
+            løser.løs(kontekstMedForrige(sak.id, behandlingId, forrigeBehandlingId), løsning)
+        }
+    }
+
+    @Test
+    fun `K3 løseren avviser to krav med samme søknadsdato`() {
+        val sak = opprettInMemorySak()
+        val behandlingId = BehandlingId(Random.nextLong())
+        val dato = 10 januar 2026
+        InMemoryMottattDokumentRepository.lagre(mottattDokument(behandlingId, sak.id, "KRAV-A", dato.atStartOfDay()))
+        InMemoryMottattDokumentRepository.lagre(mottattDokument(behandlingId, sak.id, "KRAV-B", dato.atStartOfDay()))
+
+        val løsning = VurderKravLøsning(
+            setOf(relevantDto("KRAV-A", dato), relevantDto("KRAV-B", dato))
+        )
+
+        assertThrows<UgyldigForespørselException> {
+            løser.løs(kontekst(sak.id, behandlingId), løsning)
+        }
+    }
+
+    @Test
+    fun `K4 løseren avviser krav som krysser hverandre`() {
+        val sak = opprettInMemorySak()
+        val behandlingId = BehandlingId(Random.nextLong())
+        InMemoryMottattDokumentRepository.lagre(
+            mottattDokument(behandlingId, sak.id, "KRAV-A", (10 januar 2026).atStartOfDay())
+        )
+        InMemoryMottattDokumentRepository.lagre(
+            mottattDokument(behandlingId, sak.id, "KRAV-B", (10 februar 2026).atStartOfDay())
+        )
+
+        val løsning = VurderKravLøsning(
+            setOf(
+                relevantDto("KRAV-A", 10 januar 2026),
+                relevantDto(
+                    "KRAV-B",
+                    10 februar 2026,
+                    OverstyrMuligRettFra(1 januar 2026, OverstyrMuligRettFraÅrsak.IkkeIStandTilÅSøkeTidligere, "Test"),
+                ),
+            )
+        )
+
+        assertThrows<UgyldigForespørselException> {
+            løser.løs(kontekst(sak.id, behandlingId), løsning)
+        }
+    }
+
+    @Test
+    fun `lagrer to relevante krav uten kryssing`() {
+        val sak = opprettInMemorySak()
+        val behandlingId = BehandlingId(Random.nextLong())
+        InMemoryMottattDokumentRepository.lagre(
+            mottattDokument(behandlingId, sak.id, "KRAV-A", (10 januar 2026).atStartOfDay())
+        )
+        InMemoryMottattDokumentRepository.lagre(
+            mottattDokument(behandlingId, sak.id, "KRAV-B", (10 februar 2026).atStartOfDay())
+        )
+
+        val løsning = VurderKravLøsning(
+            setOf(
+                relevantDto("KRAV-A", 10 januar 2026),
+                relevantDto("KRAV-B", 10 februar 2026),
+            )
+        )
+
+        løser.løs(kontekst(sak.id, behandlingId), løsning)
+
+        assertThat(InMemoryKravRepository.hent(behandlingId).gjeldendeSøknadKrav()).hasSize(2)
+    }
+
+    private fun relevantDto(
+        journalpostId: String,
+        søknadsdato: LocalDate,
+        overstyrMuligRettFra: OverstyrMuligRettFra? = null,
+    ) = RelevantKravLøsningDto(
+        journalpostId = JournalpostId(journalpostId),
+        begrunnelse = "Test",
+        søknadsdato = Søknadsdato(søknadsdato, SøknadsdatoÅrsak.SøknadMottatt, "Test"),
+        overstyrMuligRettFra = overstyrMuligRettFra,
+    )
+
     private fun migrertKravLøsningDto(
         muligRettFra: LocalDate = 8 januar 2024,
         virkningstidspunktArena: LocalDate = 1 januar 2024,
@@ -421,6 +567,15 @@ class VurderKravLøserTest {
             Bruker("Z123456"),
             FlytKontekst(sakId, behandlingId, null, TypeBehandling.Førstegangsbehandling)
         )
+
+    private fun kontekstMedForrige(
+        sakId: SakId,
+        behandlingId: BehandlingId,
+        forrigeBehandlingId: BehandlingId,
+    ): AvklaringsbehovKontekst = AvklaringsbehovKontekst(
+        Bruker("Z123456"),
+        FlytKontekst(sakId, behandlingId, forrigeBehandlingId, TypeBehandling.Revurdering)
+    )
 
     private fun mottattDokument(
         behandlingId: BehandlingId,
