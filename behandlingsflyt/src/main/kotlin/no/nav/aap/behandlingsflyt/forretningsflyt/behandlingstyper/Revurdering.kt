@@ -183,6 +183,7 @@ object Revurdering : BehandlingType {
                     Vurderingsbehov.HELHETLIG_VURDERING,
                     Vurderingsbehov.DØDSFALL_BRUKER,
                     Vurderingsbehov.OVERGANG_UFORE,
+                    Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET
                 )
             )
             .medSteg(

@@ -444,7 +444,21 @@ class EtableringEgenVirksomhetLøserTest {
         assertThat(feil.message).contains("Oppsatte utviklingsdager overstiger gjenværende dager: 131 / 131")
     }
 
-    private fun oppfyllSykdomOgBistand(behandling: Behandling) {
+    @Test
+    fun `Ikke oppfylt om ikke 11-5 & 11-6b er oppfylt`() {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(LocalDate.now())
+        oppfyllSykdomOgBistand(behandling, erBehovForArbeidsrettetTiltak = false)
+
+        val kontekst = avklaringsbehovKontekst { this.behandling = behandling }
+        val løsning = EtableringEgenVirksomhetLøsning(
+            listOf(oppfyltVurdering(fom = sak.rettighetsperiode.fom.plusDays(1)))
+        )
+
+        val feil = assertThrows<UgyldigForespørselException> { løser.løs(kontekst, løsning) }
+        assertThat(feil.message).contains("11-5 & 11-6b må være oppfylt i minst én periode")
+    }
+
+    private fun oppfyllSykdomOgBistand(behandling: Behandling, erBehovForArbeidsrettetTiltak: Boolean = true) {
         InMemorySykdomRepository.lagre(
             behandling.id, listOf(
                 Sykdomsvurdering(
@@ -469,7 +483,7 @@ class EtableringEgenVirksomhetLøserTest {
                 Bistandsvurdering(
                     begrunnelse = "...",
                     erBehovForAktivBehandling = true,
-                    erBehovForArbeidsrettetTiltak = true,
+                    erBehovForArbeidsrettetTiltak = erBehovForArbeidsrettetTiltak,
                     erBehovForAnnenOppfølging = false,
                     overgangBegrunnelse = null,
                     skalVurdereAapIOvergangTilArbeid = false,

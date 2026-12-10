@@ -86,6 +86,7 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.NykantIkantForvaltningsmelding to true,
         BehandlingsflytFeature.MaksdatoSykepenger to true,
         BehandlingsflytFeature.ForvaltningsmeldingBrevbygger to true,
+        BehandlingsflytFeature.BarnetilleggSatsendring to true,
 
         // --- Krav ---
         BehandlingsflytFeature.KravSteg to true,
@@ -163,9 +164,4 @@ object FakeUtbetalingGateway : UtbetalingGateway {
     override fun hentTrekk(saksnummer: String): TrekkResponsDto {
         TODO("Not yet implemented")
     }
-
-    override fun erMigrert(personIdent: String, saksnummer: String): Boolean {
-        return true
-    }
-
 }

@@ -7,6 +7,8 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettels
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.lookup.repository.RepositoryProvider
 import no.nav.aap.motor.JobbInput
@@ -18,6 +20,7 @@ class TriggBarnetilleggSatsJobbUtfører(
     val sakRepository: SakRepository,
     private val behandlingService: BehandlingService,
     private val prosesserBehandlingService: ProsesserBehandlingService,
+    private val unleashGateway: UnleashGateway,
 ) : JobbUtfører {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -27,7 +30,7 @@ class TriggBarnetilleggSatsJobbUtfører(
 
         log.info("Oppretter satsendring-behandling for sak med id $sakId.")
 
-        if (OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon.erAktiv) {
+        if (unleashGateway.isEnabled(BehandlingsflytFeature.BarnetilleggSatsendring)) {
             log.info("Trigger behandlinger for barnetillegg sats regulering.")
 
             val behandling = behandlingService.finnEllerOpprettBehandling(
@@ -39,7 +42,7 @@ class TriggBarnetilleggSatsJobbUtfører(
             prosesserBehandlingService.triggProsesserBehandling(behandling)
 
         } else {
-            log.info("Trigger ikke behandlinger for barnetillegg sats regulering. Jobb er ikke aktiv.")
+            log.info("Trigger ikke behandlinger for barnetillegg sats regulering. Feature toggle BarnetilleggSatsendring er avskrudd.")
         }
     }
 
@@ -56,6 +59,7 @@ class TriggBarnetilleggSatsJobbUtfører(
                 sakRepository = repositoryProvider.provide(),
                 behandlingService = BehandlingService(repositoryProvider, gatewayProvider),
                 prosesserBehandlingService = ProsesserBehandlingService(repositoryProvider, gatewayProvider),
+                unleashGateway = gatewayProvider.provide(),
             )
         }
     }
