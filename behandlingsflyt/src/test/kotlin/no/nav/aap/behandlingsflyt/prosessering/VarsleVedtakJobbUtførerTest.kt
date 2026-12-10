@@ -87,6 +87,11 @@ class VarsleVedtakJobbUtførerTest {
         override fun hentTjenestePensjon(ident: String): List<TjenestePensjonForhold> = tpForIdent[ident] ?: emptyList()
     }
 
+    val gatewayProvider = inMemoryGatewayProvider {
+        register<SamGateWayFake>()
+        register<FakeTjenestePensjonGateway>()
+    }
+
     @Test
     fun `varsler vedtak ved innvilgelse`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling()
@@ -100,7 +105,7 @@ class VarsleVedtakJobbUtførerTest {
         val utfører =
             VarsleVedtakJobbUtfører(
                 inMemoryRepositoryProvider,
-                inMemoryGatewayProvider()
+                gatewayProvider
             )
 
         val input = JobbInput(VarsleVedtakJobbUtfører.Companion).medPayload(behandling.id)
