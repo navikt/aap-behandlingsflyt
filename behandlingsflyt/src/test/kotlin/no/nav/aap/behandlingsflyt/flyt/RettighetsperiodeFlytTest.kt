@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.flyt
 
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
+import no.nav.aap.behandlingsflyt.test.fixedClock
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehov
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.AvklarPeriodisertLovvalgMedlemskapLøsning
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.ForeslåVedtakLøsning
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedClass
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -51,6 +53,8 @@ import kotlin.reflect.KClass
 @MethodSource("unleashTestDataSource")
 class RettighetsperiodeFlytTest(val unleashGateway: KClass<UnleashGateway>) :
     AbstraktFlytOrkestratorTest(unleashGateway) {
+
+    override fun klokke(): Clock = fixedClock(LocalDate.of(2026, 1, 8))
 
     @Test
     fun `Skal kunne overstyre rettighetsperioden på en revurdering - innskrenke perioden`() {
@@ -437,7 +441,7 @@ class RettighetsperiodeFlytTest(val unleashGateway: KClass<UnleashGateway>) :
             .løsBistand(justertDato)
             .løsSykdomsvurderingBrev()
             .bekreftVurderinger()
-            .løsBeregningstidspunkt(LocalDate.now())
+            .løsBeregningstidspunkt(søknadsdato)
             .løsOppholdskrav(justertDato)
             .løsUtenSamordning()
             .løsAndreStatligeYtelser()
