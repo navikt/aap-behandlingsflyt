@@ -89,8 +89,7 @@ class VurderAvslag11_27Steg(
         avslagFraBehandling: BehandlingId?,
     ): List<RelevantSøknadKrav> {
         // KravManuellVurdering skal ikke skrus av igjen etter at den har vært på: saker kan da ha flere krav.
-        val erManuellKravvurdering = unleashGateway.isEnabled(BehandlingsflytFeature.KravManuellVurdering)
-        if (!erManuellKravvurdering) return emptyList()
+        if (unleashGateway.isDisabled(BehandlingsflytFeature.KravManuellVurdering)) return emptyList()
 
         val kravGrunnlag = kravRepository.hentHvisEksisterer(kontekst.behandlingId) ?: return emptyList()
         val avslag11_27Grunnlag = avslagFraBehandling?.let { avslag11_27repository.hentHvisEksisterer(it) }
