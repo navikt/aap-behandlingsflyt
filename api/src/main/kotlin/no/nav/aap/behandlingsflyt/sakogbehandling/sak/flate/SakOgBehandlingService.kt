@@ -2,6 +2,7 @@ package no.nav.aap.behandlingsflyt.sakogbehandling.sak.flate
 
 import no.nav.aap.behandlingsflyt.behandling.Resultat
 import no.nav.aap.behandlingsflyt.behandling.ResultatUtleder
+import no.nav.aap.behandlingsflyt.behandling.søknad.TrukketSøknadService
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.VirkningstidspunktService
 import no.nav.aap.behandlingsflyt.behandling.tilbakekrevingsbehandling.TilbakekrevingBehandlingsstatus
 import no.nav.aap.behandlingsflyt.behandling.tilbakekrevingsbehandling.TilbakekrevingRepository
@@ -26,6 +27,7 @@ import java.time.LocalDate
 
 class SakOgBehandlingService(
     private val resultatUtleder: ResultatUtleder,
+    private val trukketSøknadService: TrukketSøknadService,
     private val sakRepository: SakRepository,
     private val behandlingRepository: BehandlingRepository,
     private val tilbakekrevingRepository: TilbakekrevingRepository,
@@ -36,6 +38,7 @@ class SakOgBehandlingService(
 ) {
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         resultatUtleder = ResultatUtleder(repositoryProvider, gatewayProvider),
+        trukketSøknadService = TrukketSøknadService(repositoryProvider),
         sakRepository = repositoryProvider.provide(),
         behandlingRepository = repositoryProvider.provide(),
         tilbakekrevingRepository = repositoryProvider.provide(),
@@ -120,8 +123,7 @@ class SakOgBehandlingService(
 
         val behandlinger = alleBehandlinger.map { behandling ->
             if (behandling.typeBehandling() == TypeBehandling.Førstegangsbehandling) {
-                søknadErTrukket =
-                    resultatUtleder.utledResultatFørstegangsBehandling(behandling) == Resultat.TRUKKET
+                søknadErTrukket = trukketSøknadService.søknadErTrukket(behandling.id)
             }
             val vurderingsbehov = behandling.vurderingsbehov().map(VurderingsbehovMedPeriode::type)
             BehandlinginfoDTO(
