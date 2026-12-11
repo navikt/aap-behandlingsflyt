@@ -1,8 +1,10 @@
 package no.nav.aap.krav
 
 import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Grunnlag
+import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Vurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 
 /**
  * Kobler relevante krav fra søknad med avslag etter § 11-27.
@@ -44,5 +46,35 @@ class KravOgAvslag11_27(
     fun kravSomMåAvslås(): List<RelevantSøknadKrav> {
         val sisteKrav = relevanteSøknadskravSortert().lastOrNull() ?: return emptyList()
         return ikkeAvslåtteKrav().filterNot { it.referanse == sisteKrav.referanse }
+    }
+
+    /**
+     * Foreldreløse avslag fra [behandlingId]: avslag som peker på et krav kravsteget har byttet ut. Vedtatte avslag
+     * fra tidligere behandlinger teller ikke med, siden saksbehandler ikke kan fjerne dem.
+     */
+    private fun avslagPåKravSomIkkeLengerErRelevant(behandlingId: BehandlingId): List<Avslag11_27Vurdering> {
+        val relevanteReferanser = relevanteSøknadskravSortert().map { it.referanse }.toSet()
+        return avslag11_27Grunnlag?.gjeldendeVurderinger().orEmpty()
+            .filter { it.vurdertIBehandling == behandlingId && it.referanse !in relevanteReferanser }
+    }
+
+    /** Krav fra søknad som ble laget i [behandlingId], og som ikke har noen vurdering etter § 11-27. */
+    private fun nyeKravUtenAvslagsvurdering(behandlingId: BehandlingId): List<RelevantSøknadKrav> {
+        val vurderteReferanser = avslag11_27Grunnlag?.gjeldendeVurderinger().orEmpty().map { it.referanse }.toSet()
+        return relevanteSøknadskravSortert()
+            .filter { it.vurdertIBehandling == behandlingId && it.referanse !in vurderteReferanser }
+    }
+
+    /**
+     * Nye krav fra [behandlingId] som må vurderes etter § 11-27 fordi et avslag er foreldreløst. Foreldreløse avslag
+     * finnes i denne tilstanden, mens [etter] avgjør om det nye kravet er vurdert. Løseren sender tilstanden som
+     * skal lagres som [etter].
+     */
+    fun nyeKravSomMåVurderesFordiKravErByttetUt(
+        behandlingId: BehandlingId,
+        etter: KravOgAvslag11_27 = this,
+    ): List<RelevantSøknadKrav> {
+        if (avslagPåKravSomIkkeLengerErRelevant(behandlingId).isEmpty()) return emptyList()
+        return etter.nyeKravUtenAvslagsvurdering(behandlingId)
     }
 }

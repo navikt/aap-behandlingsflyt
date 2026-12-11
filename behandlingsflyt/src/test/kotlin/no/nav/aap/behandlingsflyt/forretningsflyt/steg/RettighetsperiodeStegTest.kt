@@ -19,6 +19,8 @@ import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
+import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovMedPeriode
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
@@ -26,13 +28,15 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettels
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.VurderingType
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryTrukketSøknadRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
-import no.nav.aap.komponenter.verdityper.Bruker
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -44,6 +48,7 @@ class RettighetsperiodeStegTest {
     private lateinit var vilkårsresultatRepository: VilkårsresultatRepository
     private lateinit var sakService: SakService
     private lateinit var avklaringsbehovRepository: AvklaringsbehovRepository
+    private lateinit var avklaringsbehovService: AvklaringsbehovService
     private lateinit var tidligereVurderinger: TidligereVurderinger
     private lateinit var rettighetsperiodeRepository: VurderRettighetsperiodeRepository
     private lateinit var steg: RettighetsperiodeSteg
@@ -71,23 +76,18 @@ class RettighetsperiodeStegTest {
         }
         kravRepository = mockk()
 
-        steg = RettighetsperiodeSteg(
+        avklaringsbehovService = AvklaringsbehovService(
+            avbrytRevurderingService,
+            avklaringsbehovRepository,
+            behandlingRepository,
             vilkårsresultatRepository,
-            sakService,
-            AvklaringsbehovService(
-                avbrytRevurderingService,
-                avklaringsbehovRepository,
-                behandlingRepository,
-                vilkårsresultatRepository,
-                TrukketSøknadService(trukketSøknadRepository),
-                kravRepository,
-                mockk(),
-                gatewayProvider.provide(),
-                AvklaringsbehovValidering(inMemoryRepositoryProvider, createGatewayProvider { register<AlleAvskruddUnleash>() })
-            ),
-            tidligereVurderinger,
-            rettighetsperiodeRepository,
+            TrukketSøknadService(trukketSøknadRepository),
+            kravRepository,
+            mockk(),
+            gatewayProvider.provide(),
+            AvklaringsbehovValidering(inMemoryRepositoryProvider, createGatewayProvider { register<AlleAvskruddUnleash>() })
         )
+        steg = opprettSteg(gatewayProvider)
     }
 
     @ParameterizedTest
@@ -113,6 +113,54 @@ class RettighetsperiodeStegTest {
         assertThat(avklaringsbehov).isNotNull
         assertThat(resultat).isEqualTo(Fullført)
 
+        verify { vilkårsresultatRepository.lagre(behandling.id, any()) }
+    }
+
+    @Test
+    fun `oppretter ikke avklaringsbehov eller oppdaterer vilkårsresultat når manuell kravvurdering er på`() {
+        val sak = opprettInMemorySak()
+        val behandling = behandling(TypeBehandling.Førstegangsbehandling, sakId = sak.id)
+        val flytKontekst = flytKontekstMedPerioder(
+            behandling,
+            vurderingsbehov = Vurderingsbehov.VURDER_RETTIGHETSPERIODE
+        )
+        val avklaringsbehovene = Avklaringsbehovene(InMemoryAvklaringsbehovRepository, behandling.id)
+        every { avklaringsbehovRepository.hentAvklaringsbehovene(behandling.id) } returns avklaringsbehovene
+
+        val resultat = opprettSteg(createGatewayProvider { register<KravManuellVurderingUnleash>() }).utfør(flytKontekst)
+
+        val avklaringsbehov = avklaringsbehovene
+            .hentBehovForDefinisjon(Definisjon.VURDER_RETTIGHETSPERIODE)
+
+        assertThat(avklaringsbehov).isNull()
+        assertThat(resultat).isEqualTo(Fullført)
+        verify(exactly = 0) { vilkårsresultatRepository.lagre(behandling.id, any()) }
+    }
+
+    @Test
+    fun `beholder eksisterende åpent avklaringsbehov når manuell kravvurdering er på`() {
+        val sak = opprettInMemorySak()
+        val behandling = behandling(TypeBehandling.Førstegangsbehandling, sakId = sak.id)
+        val flytKontekst = flytKontekstMedPerioder(
+            behandling,
+            vurderingsbehov = Vurderingsbehov.VURDER_RETTIGHETSPERIODE
+        )
+        val avklaringsbehovene = Avklaringsbehovene(InMemoryAvklaringsbehovRepository, behandling.id)
+        avklaringsbehovene.leggTil(
+            Definisjon.VURDER_RETTIGHETSPERIODE,
+            StegType.VURDER_RETTIGHETSPERIODE,
+            null,
+            null,
+            null
+        )
+        every { avklaringsbehovRepository.hentAvklaringsbehovene(behandling.id) } returns avklaringsbehovene
+
+        val resultat = opprettSteg(createGatewayProvider { register<KravManuellVurderingUnleash>() }).utfør(flytKontekst)
+
+        assertThat(
+            avklaringsbehovene.hentBehovForDefinisjon(Definisjon.VURDER_RETTIGHETSPERIODE)?.erÅpent()
+        ).isTrue()
+        assertThat(resultat).isEqualTo(Fullført)
         verify { vilkårsresultatRepository.lagre(behandling.id, any()) }
     }
 
@@ -244,6 +292,17 @@ class RettighetsperiodeStegTest {
         avklaringsbehovene.løsAvklaringsbehov(Definisjon.VURDER_RETTIGHETSPERIODE, "begrunnelse", Bruker("saksbehandler"))
     }
 
+    private fun opprettSteg(gatewayProvider: GatewayProvider): RettighetsperiodeSteg =
+        RettighetsperiodeSteg(
+            vilkårsresultatRepository = vilkårsresultatRepository,
+            sakService = sakService,
+            unleashGateway = gatewayProvider.provide(),
+            avklaringsbehovRepository = avklaringsbehovRepository,
+            avklaringsbehovService = avklaringsbehovService,
+            tidligereVurderinger = tidligereVurderinger,
+            rettighetsperiodeRepository = rettighetsperiodeRepository
+        )
+
     private fun flytKontekstMedPerioder(
         behandling: Behandling,
         vurderingType: VurderingType? = null,
@@ -257,10 +316,11 @@ class RettighetsperiodeStegTest {
     private fun behandling(
         typeBehandling: TypeBehandling,
         årsak: ÅrsakTilOpprettelse = ÅrsakTilOpprettelse.SØKNAD,
-        vurderingsbehov: Vurderingsbehov = Vurderingsbehov.VURDER_RETTIGHETSPERIODE
+        vurderingsbehov: Vurderingsbehov = Vurderingsbehov.VURDER_RETTIGHETSPERIODE,
+        sakId: SakId = opprettInMemorySak().id
     ): Behandling {
         return behandlingRepository.opprettBehandling(
-            sakId = opprettInMemorySak().id,
+            sakId = sakId,
             typeBehandling = typeBehandling,
             forrigeBehandlingId = null,
             vurderingsbehovOgÅrsak = VurderingsbehovOgÅrsak(
@@ -270,3 +330,7 @@ class RettighetsperiodeStegTest {
         )
     }
 }
+
+object KravManuellVurderingUnleash : FakeUnleashBaseWithDefaultDisabled(
+    listOf(BehandlingsflytFeature.KravSteg, BehandlingsflytFeature.KravManuellVurdering)
+)

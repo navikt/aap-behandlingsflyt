@@ -38,6 +38,7 @@ class VurderAvslag11_27Steg(
             erTilstrekkeligVurdert = {
                 avslag11_27repository.hentHvisEksisterer(kontekst.behandlingId) != null
                         && kravSomMåAvslås(kontekst, kontekst.behandlingId).isEmpty()
+                        && !mangler11_27VurderingAvNyttKrav(kontekst)
             },
             tilbakestillGrunnlag = {
                 avslag11_27repository.tilbakestillGrunnlag(
@@ -82,6 +83,19 @@ class VurderAvslag11_27Steg(
      */
     private fun harFlereIkkeAvslåtteKravEtterVedtatteAvslag(kontekst: FlytKontekstMedPerioder): Boolean {
         return kravSomMåAvslås(kontekst, kontekst.forrigeBehandlingId).isNotEmpty()
+    }
+
+    /**
+     * Et avslag etter § 11-27 er foreldreløst fordi kravet er byttet ut, og det nye kravet er ikke vurdert. Løseren
+     * erstatter avslagene i behandlingen, så det foreldreløse avslaget forsvinner, og steget stopper ikke på nytt.
+     */
+    private fun mangler11_27VurderingAvNyttKrav(kontekst: FlytKontekstMedPerioder): Boolean {
+        if (unleashGateway.isDisabled(BehandlingsflytFeature.KravManuellVurdering)) return false
+
+        val kravGrunnlag = kravRepository.hentHvisEksisterer(kontekst.behandlingId) ?: return false
+        val avslag11_27Grunnlag = avslag11_27repository.hentHvisEksisterer(kontekst.behandlingId)
+        val kravOgAvslag = KravOgAvslag11_27(kravGrunnlag, avslag11_27Grunnlag)
+        return kravOgAvslag.nyeKravSomMåVurderesFordiKravErByttetUt(kontekst.behandlingId).isNotEmpty()
     }
 
     private fun kravSomMåAvslås(

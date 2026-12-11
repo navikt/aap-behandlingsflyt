@@ -57,4 +57,26 @@ class VilkårService(
 
         vilkårsresultatRepository.lagre(behandlingId, vilkårsresultat)
     }
+
+    /**
+     * Tilpasser de obligatoriske vilkårene til en ny rettighetsperiode: hele perioden blir lagt inn som
+     * `IKKE_VURDERT`, og vurderinger utenfor perioden fjernes. Brukes når rettighetsperioden endres etter at
+     * vilkårene er opprettet.
+     */
+    fun tilpassTilRettighetsperiode(behandlingId: BehandlingId, rettighetsperiode: Periode) {
+        // TODO: Hva hvis man innskrenker perioden - må innskrenke vilkår og underveis?
+        val vilkårsresultat = vilkårsresultatRepository.hent(behandlingId)
+
+        Vilkårtype
+            .entries
+            .filter { it.obligatorisk }
+            .forEach { vilkårstype ->
+                vilkårsresultat
+                    .leggTilHvisIkkeEksisterer(vilkårstype)
+                    .leggTilIkkeVurdertPeriode(rettighetsperiode)
+                    .fjernHvisUtenforRettighetsperiode(rettighetsperiode)
+            }
+
+        vilkårsresultatRepository.lagre(behandlingId, vilkårsresultat)
+    }
 }

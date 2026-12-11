@@ -60,8 +60,15 @@ class VurderAvslag11_27Løser(
 
         // Hindrer også at et avslag fjernes slik at saken får flere krav uten avslag etter § 11-27.
         kravRepository.hentHvisEksisterer(kontekst.behandlingId())?.let { kravGrunnlag ->
-            KravValidering.validerAvslag11_27MotKrav(
-                KravOgAvslag11_27(kravGrunnlag, Avslag11_27Grunnlag(alleVurderinger))
+            val etter = KravOgAvslag11_27(kravGrunnlag, Avslag11_27Grunnlag(alleVurderinger))
+            KravValidering.validerAvslag11_27MotKrav(etter)
+            KravValidering.validerNyeKravVurdertEtterEndredeKrav(
+                før = KravOgAvslag11_27(
+                    kravGrunnlag,
+                    avslag11_27repository.hentHvisEksisterer(kontekst.behandlingId())
+                ),
+                etter = etter,
+                behandlingId = kontekst.behandlingId(),
             )
         }
 
