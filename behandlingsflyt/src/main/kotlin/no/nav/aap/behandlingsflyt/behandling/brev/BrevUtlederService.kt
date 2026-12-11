@@ -627,11 +627,14 @@ class BrevUtlederService(
         }
         val tilkjentYtelse = utledTilkjentYtelse(behandling.id, kravdatoUføretrygd)
         val underveisGrunnlag = underveisRepository.hent(behandling.id)
+        val innvilgedePerioder = underveisGrunnlag.perioder.filter { it.utfall == Utfall.OPPFYLT }
         return VurderesForUføretrygd(
             kravdatoUføretrygd = kravdatoUføretrygd,
             sisteDagMedYtelse = underveisGrunnlag.sisteDagMedYtelse(),
             grunnlagBeregning = grunnlagBeregning,
-            tilkjentYtelse = tilkjentYtelse
+            tilkjentYtelse = tilkjentYtelse,
+            harPeriodeMed11_6 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.BISTANDSBEHOV },
+            harPeriodeMed11_18 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
         )
     }
 
@@ -680,7 +683,7 @@ class BrevUtlederService(
                     yrkesSkadeISøknadIkkeIRegister = innvilgelse.yrkesSkadeISøknadIkkeIRegister
                 )
             },
-            harBådeOrdinærAapOgUføretrygd = innvilgedePerioder.any {
+            harPeriodeMed11_6 = innvilgedePerioder.any {
                 it.rettighetsType == RettighetsType.BISTANDSBEHOV
             }
         )

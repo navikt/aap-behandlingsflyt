@@ -35,6 +35,7 @@ import no.nav.aap.behandlingsflyt.test.fakes.TjenestePensjonFake
 import no.nav.aap.behandlingsflyt.test.fakes.UnleashFake
 import no.nav.aap.behandlingsflyt.test.fakes.UtbetalFake
 import no.nav.aap.behandlingsflyt.test.fakes.YrkesskadeFake
+import no.nav.aap.brev.kontrakt.Faktagrunnlag
 import no.nav.aap.dokumentinnhenting.kontrakt.BehandlingsflytToDokumentInnhentingBestillingDto
 import no.nav.aap.dokumentinnhenting.kontrakt.DialogmeldingStatusTilBehandslingsflytDto
 import org.slf4j.LoggerFactory
@@ -100,6 +101,8 @@ object FakeServers : AutoCloseable {
     internal val legeerklæringStatuser: MutableList<Pair<BehandlingsflytToDokumentInnhentingBestillingDto, DialogmeldingStatusTilBehandslingsflytDto>> get() = dokumentinnhenting.statuser
 
     fun hentOversendteKabalHjemler(kildeReferanse: String): List<String>? = kabal.oversendteHjemler[kildeReferanse]
+
+    fun hentFaktagrunnlagForBrev(unikReferanse: String): Set<Faktagrunnlag> = brev.hentFaktagrunnlag(unikReferanse)
 
     fun start(testPersonService: TestPersonService = FakePersoner) {
         if (!started.compareAndSet(false, true)) {

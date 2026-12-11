@@ -589,7 +589,7 @@ class BrevUtlederServiceTest {
                         sisteDagMedYtelse = sisteDagMedYtelse,
                     ),
                     ordinærAAP = null,
-                    harBådeOrdinærAapOgUføretrygd = true
+                    harPeriodeMed11_6 = true
                 )
             )
         }
@@ -686,7 +686,7 @@ class BrevUtlederServiceTest {
                             meldepliktGrunnlag = null,
                             yrkesSkadeISøknadIkkeIRegister = false
                         ),
-                        harBådeOrdinærAapOgUføretrygd = true
+                        harPeriodeMed11_6 = true
                     )
                 )
         }
@@ -732,7 +732,7 @@ class BrevUtlederServiceTest {
                             sisteDagMedYtelse = kravdatoUføretrygd.plusMonths(8),
                         ),
                         ordinærAAP = null,
-                        harBådeOrdinærAapOgUføretrygd = false
+                        harPeriodeMed11_6 = false
                     )
                 )
         }
@@ -1684,12 +1684,12 @@ class BrevUtlederServiceTest {
 
         assertIs<VurderesForUføretrygdV2>(resultat)
         assertNull(resultat.ordinærAAP)
-        assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isFalse()
+        assertThat(resultat.harPeriodeMed11_6).isFalse()
     }
 
     @ParameterizedTest
     @EnumSource(value = Utfall::class, names = ["OPPFYLT", "IKKE_OPPFYLT"])
-    fun `bare innvilgede perioder med ordinær AAP teller som flere AAP-typer`(ordinærtUtfall: Utfall) {
+    fun `bare innvilgede perioder med ordinær AAP teller som perioder etter 11-6`(ordinærtUtfall: Utfall) {
         val behandling = gittBehandling(TypeBehandling.Førstegangsbehandling)
         gittUnderveisGrunnlag(
             behandling.id,
@@ -1729,7 +1729,7 @@ class BrevUtlederServiceTest {
         )
 
         assertIs<VurderesForUføretrygdV2>(resultat)
-        assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
+        assertThat(resultat.harPeriodeMed11_6).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
     }
 
 
