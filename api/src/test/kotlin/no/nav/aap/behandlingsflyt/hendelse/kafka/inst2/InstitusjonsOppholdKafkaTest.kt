@@ -150,6 +150,35 @@ class InstitusjonsOppholdKafkaTest {
         assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).hasSize(1)
     }
 
+    @Test
+    fun `løslatelse utløser revurdering selv om ingen perioder er oppfylt under soningen`() {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)
+        lagreUnderveis(behandling.id)
+        oppholdRepository.lagreOpphold(behandling.id, listOf(opphold(Institusjonstype.FO, fom = 1 juni 2026)))
+
+        håndter(
+            sak.person,
+            opphold(Institusjonstype.FO, fom = 1 juni 2026, tom = 15 juni 2026),
+            InstitusjonsoppholdsType.UTMELDING
+        )
+
+        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).hasSize(1)
+    }
+
+    @Test
+    fun `uendret soningsperiode passerer ikke utfallsfilteret ved avslag under soningen`() {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)
+        lagreUnderveis(behandling.id)
+        val soning = opphold(Institusjonstype.FO, fom = 1 juni 2026)
+        oppholdRepository.lagreOpphold(behandling.id, listOf(soning))
+
+        håndter(sak.person, soning)
+
+        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
+    }
+
     private fun lagreUnderveis(behandlingId: BehandlingId, medTidligereRett: Boolean = true) {
         InMemoryUnderveisRepository.lagre(
             behandlingId,
@@ -182,16 +211,20 @@ class InstitusjonsOppholdKafkaTest {
         meldepliktGradering = null
     )
 
-    private fun håndter(person: Person, endretOpphold: Institusjonsopphold) {
+    private fun håndter(
+        person: Person,
+        endretOpphold: Institusjonsopphold,
+        hendelsestype: InstitusjonsoppholdsType = InstitusjonsoppholdsType.OPPDATERING
+    ) {
         institusjonsoppholdGateway.opphold = endretOpphold
-        service.håndter("melding", melding(person))
+        service.håndter("melding", melding(person, hendelsestype))
     }
 
-    private fun melding(person: Person) = InstitusjonsOppholdHendelseKafkaMelding(
+    private fun melding(person: Person, hendelsestype: InstitusjonsoppholdsType) = InstitusjonsOppholdHendelseKafkaMelding(
         hendelseId = 1,
         oppholdId = 1,
         norskident = person.aktivIdent().identifikator,
-        type = InstitusjonsoppholdsType.OPPDATERING,
+        type = hendelsestype,
         kilde = InstitusjonsoppholdKilde.INST,
         institusjonsOpphold = null,
     )

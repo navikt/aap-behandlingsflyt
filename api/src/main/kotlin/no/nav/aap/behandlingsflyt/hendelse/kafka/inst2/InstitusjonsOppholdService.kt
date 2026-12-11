@@ -99,14 +99,23 @@ class InstitusjonsOppholdService(
         }
 
         // Lagrede opphold har ikke registerets oppholdId. Behold mulige korrigeringer av tidligere opphold.
-        val lagredePerioder = behandling?.let { institusjonsoppholdRepository.hentHvisEksisterer(it.id) }
+        val lagredeOpphold = behandling?.let { institusjonsoppholdRepository.hentHvisEksisterer(it.id) }
             ?.oppholdene?.opphold.orEmpty()
             .filter { it.verdi.type == Institusjonstype.HS || it.verdi.type == Institusjonstype.FO }
-            .map { it.periode }
-        val relevantePerioder = (lagredePerioder + opphold.periode()).filter { it.overlapper(rettighetsperiode) }
+        val nyPeriode = opphold.periode()
+        val relevantePerioder = (lagredeOpphold.map { it.periode } + nyPeriode).filter { it.overlapper(rettighetsperiode) }
         if (relevantePerioder.isEmpty()) return false
 
         if (behandling == null || !behandling.status().erVedtatt()) return true
+
+        // Soningen kan selv ha stanset ytelsen. En tidligere sluttdato kan derfor gi rett etter soningen.
+        if (opphold.institusjonstype == Institusjonstype.FO && lagredeOpphold.any {
+                it.verdi.type == Institusjonstype.FO &&
+                    it.periode.fom == nyPeriode.fom &&
+                    it.periode.tom.isAfter(nyPeriode.tom) &&
+                    it.periode.overlapper(rettighetsperiode)
+            }) return true
+
         val underveis = underveisRepository.hentHvisEksisterer(behandling.id)?.perioder
         return underveis.isNullOrEmpty() || underveis.any { periode ->
             periode.utfall != Utfall.IKKE_OPPFYLT &&
