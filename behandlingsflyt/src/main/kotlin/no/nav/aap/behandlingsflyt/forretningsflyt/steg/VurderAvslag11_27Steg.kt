@@ -86,13 +86,8 @@ class VurderAvslag11_27Steg(
     }
 
     /**
-     * Et avslag fra denne behandlingen peker på et krav som ikke lenger er relevant, og et nytt krav fra denne
-     * behandlingen er ikke vurdert. Da har kravsteget erstattet kravet saksbehandler vurderte, for eksempel fordi en
-     * tidligere søknad har blitt nytt krav. Saksbehandler må vurdere § 11-27 for det nye kravet.
-     *
-     * Saksbehandler kommer ikke ut av dette uten å vurdere det nye kravet:
-     * [no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.VurderAvslag11_27Løser] erstatter avslagene fra
-     * behandlingen, så det foreldreløse avslaget forsvinner når behovet løses.
+     * Et krav saksbehandler har vurdert etter § 11-27 er byttet ut, og det nye kravet er ikke vurdert. Løseren
+     * erstatter avslagene i behandlingen, så steget stopper ikke på nytt etter at det nye kravet er vurdert.
      */
     private fun mangler11_27VurderingAvNyttKrav(kontekst: FlytKontekstMedPerioder): Boolean {
         if (unleashGateway.isDisabled(BehandlingsflytFeature.KravManuellVurdering)) return false

@@ -49,9 +49,8 @@ class KravOgAvslag11_27(
     }
 
     /**
-     * Avslag etter § 11-27 lagt inn i [behandlingId] som peker på et krav som ikke lenger er relevant. Det skjer når
-     * kravsteget regner ut kravene på nytt, for eksempel når en søknad mottatt før kravet med avslag blir nytt krav.
-     * Vedtatte avslag fra tidligere behandlinger teller ikke med: saksbehandler kan ikke fjerne dem.
+     * Avslag fra [behandlingId] som peker på et krav som er byttet ut av kravsteget. Vedtatte avslag fra tidligere
+     * behandlinger teller ikke med, siden saksbehandler ikke kan fjerne dem.
      */
     private fun avslagPåKravSomIkkeLengerErRelevant(behandlingId: BehandlingId): List<Avslag11_27Vurdering> {
         val relevanteReferanser = relevanteSøknadskravSortert().map { it.referanse }.toSet()
@@ -67,13 +66,9 @@ class KravOgAvslag11_27(
     }
 
     /**
-     * Nye krav fra [behandlingId] som saksbehandler må vurdere etter § 11-27, fordi kravsteget har byttet ut et krav
-     * saksbehandler hadde vurdert i behandlingen. Uten vurdering av det nye kravet ville avslaget på det gamle
-     * kravet forsvunnet uten at noen har tatt stilling til det nye.
-     *
-     * Reglen leser *denne* tilstanden for å finne ut om et krav er byttet ut, og [etter] for å se om de nye kravene er
-     * vurdert. Steget bruker dagens tilstand for begge. Løseren bruker tilstanden før løsningen som «denne», og
-     * tilstanden som skal lagres som [etter], slik at en løsning som vurderer det nye kravet slipper videre.
+     * Nye krav fra [behandlingId] som må vurderes etter § 11-27 fordi et krav saksbehandler har vurdert, er byttet
+     * ut. Bytte oppdages i denne tilstanden, mens [etter] avgjør om det nye kravet er vurdert. Løseren sender
+     * tilstanden som skal lagres som [etter].
      */
     fun nyeKravSomMåVurderesFordiKravErByttetUt(
         behandlingId: BehandlingId,

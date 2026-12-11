@@ -171,12 +171,8 @@ object KravValidering {
     }
 
     /**
-     * Har kravsteget erstattet et krav saksbehandler har vurdert etter § 11-27 i denne behandlingen, må saksbehandler
-     * vurdere § 11-27 for de nye kravene i behandlingen. Uten det forsvinner avslaget på det gamle kravet, og det nye
-     * kravet blir stående uvurdert.
-     *
-     * Dette kan ikke låse behandlingen: avslagene i behandlingen erstattes av løsningen, så kravet gjelder bare
-     * så lenge det foreldreløse avslaget ligger i grunnlaget, og alle krav i oversikten kan vurderes.
+     * Er et krav saksbehandler har vurdert etter § 11-27 byttet ut, må det nye kravet vurderes. Ellers forsvinner
+     * avslaget uten at noen har tatt stilling til det nye kravet.
      */
     fun validerNyeKravVurdertEtterEndredeKrav(
         før: KravOgAvslag11_27,
