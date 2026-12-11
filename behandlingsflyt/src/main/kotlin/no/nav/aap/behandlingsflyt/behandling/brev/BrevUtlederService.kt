@@ -627,11 +627,14 @@ class BrevUtlederService(
         }
         val tilkjentYtelse = utledTilkjentYtelse(behandling.id, kravdatoUføretrygd)
         val underveisGrunnlag = underveisRepository.hent(behandling.id)
+        val innvilgedePerioder = underveisGrunnlag.perioder.filter { it.utfall == Utfall.OPPFYLT }
         return VurderesForUføretrygd(
             kravdatoUføretrygd = kravdatoUføretrygd,
             sisteDagMedYtelse = underveisGrunnlag.sisteDagMedYtelse(),
             grunnlagBeregning = grunnlagBeregning,
-            tilkjentYtelse = tilkjentYtelse
+            tilkjentYtelse = tilkjentYtelse,
+            harPeriodeMed11_6 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.BISTANDSBEHOV },
+            harPeriodeMed11_18 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
         )
     }
 
@@ -648,9 +651,9 @@ class BrevUtlederService(
         val innvilgedePerioder = underveisRepository.hent(behandling.id)
             .perioder
             .filter { it.utfall == Utfall.OPPFYLT }
-        val maksDatoOvergangUføre = innvilgedePerioder
+        val perioderMed11_18 = innvilgedePerioder
             .filter { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
-            .maxOfOrNull { it.periode.tom }
+        val maksDatoOvergangUføre = perioderMed11_18.maxOfOrNull { it.periode.tom }
         checkNotNull(kravdatoUføretrygd) {
             "Vedtak godkjent etter 11-18 mangler kravdato"
         }
@@ -680,9 +683,10 @@ class BrevUtlederService(
                     yrkesSkadeISøknadIkkeIRegister = innvilgelse.yrkesSkadeISøknadIkkeIRegister
                 )
             },
-            harBådeOrdinærAapOgUføretrygd = innvilgedePerioder.any {
+            harPeriodeMed11_6 = innvilgedePerioder.any {
                 it.rettighetsType == RettighetsType.BISTANDSBEHOV
-            }
+            },
+            harPeriodeMed11_18 = perioderMed11_18.isNotEmpty()
         )
     }
 

@@ -589,7 +589,8 @@ class BrevUtlederServiceTest {
                         sisteDagMedYtelse = sisteDagMedYtelse,
                     ),
                     ordinærAAP = null,
-                    harBådeOrdinærAapOgUføretrygd = true
+                    harPeriodeMed11_6 = true,
+                    harPeriodeMed11_18 = true
                 )
             )
         }
@@ -686,7 +687,8 @@ class BrevUtlederServiceTest {
                             meldepliktGrunnlag = null,
                             yrkesSkadeISøknadIkkeIRegister = false
                         ),
-                        harBådeOrdinærAapOgUføretrygd = true
+                        harPeriodeMed11_6 = true,
+                        harPeriodeMed11_18 = true
                     )
                 )
         }
@@ -732,7 +734,8 @@ class BrevUtlederServiceTest {
                             sisteDagMedYtelse = kravdatoUføretrygd.plusMonths(8),
                         ),
                         ordinærAAP = null,
-                        harBådeOrdinærAapOgUføretrygd = false
+                        harPeriodeMed11_6 = false,
+                        harPeriodeMed11_18 = true
                     )
                 )
         }
@@ -1684,6 +1687,8 @@ class BrevUtlederServiceTest {
 
         assertIs<VurderesForUføretrygdV2>(resultat)
         assertNull(resultat.ordinærAAP)
+        assertThat(resultat.harPeriodeMed11_6).isFalse()
+        assertThat(resultat.harPeriodeMed11_18).isTrue()
         assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isFalse()
     }
 
@@ -1729,6 +1734,8 @@ class BrevUtlederServiceTest {
         )
 
         assertIs<VurderesForUføretrygdV2>(resultat)
+        assertThat(resultat.harPeriodeMed11_6).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
+        assertThat(resultat.harPeriodeMed11_18).isTrue()
         assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
     }
 
