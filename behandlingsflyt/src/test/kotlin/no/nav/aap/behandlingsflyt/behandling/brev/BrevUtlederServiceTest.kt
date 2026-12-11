@@ -588,7 +588,8 @@ class BrevUtlederServiceTest {
                         kravdatoUføretrygd = kravdatoUføretrygd,
                         sisteDagMedYtelse = sisteDagMedYtelse,
                     ),
-                    ordinærAAP = null
+                    ordinærAAP = null,
+                    harBådeOrdinærAapOgUføretrygd = true
                 )
             )
         }
@@ -684,7 +685,8 @@ class BrevUtlederServiceTest {
                             foreldreansvarVurderinger = emptyList(),
                             meldepliktGrunnlag = null,
                             yrkesSkadeISøknadIkkeIRegister = false
-                        )
+                        ),
+                        harBådeOrdinærAapOgUføretrygd = true
                     )
                 )
         }
@@ -729,7 +731,8 @@ class BrevUtlederServiceTest {
                             kravdatoUføretrygd = kravdatoUføretrygd,
                             sisteDagMedYtelse = kravdatoUføretrygd.plusMonths(8),
                         ),
-                        ordinærAAP = null
+                        ordinærAAP = null,
+                        harBådeOrdinærAapOgUføretrygd = false
                     )
                 )
         }
@@ -1681,17 +1684,19 @@ class BrevUtlederServiceTest {
 
         assertIs<VurderesForUføretrygdV2>(resultat)
         assertNull(resultat.ordinærAAP)
+        assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isFalse()
     }
 
-    @Test
-    fun `førstegangsbehandling med både ordinær AAP og 11-18 skal gi innvilgelsesbrev`() {
+    @ParameterizedTest
+    @EnumSource(value = Utfall::class, names = ["OPPFYLT", "IKKE_OPPFYLT"])
+    fun `bare innvilgede perioder med ordinær AAP teller som flere AAP-typer`(ordinærtUtfall: Utfall) {
         val behandling = gittBehandling(TypeBehandling.Førstegangsbehandling)
         gittUnderveisGrunnlag(
             behandling.id,
             underveisperiode(
                 periode = Periode(1 januar 2025, 31 januar 2025),
                 rettighetsType = RettighetsType.BISTANDSBEHOV,
-                utfall = Utfall.OPPFYLT,
+                utfall = ordinærtUtfall,
             ),
             underveisperiode(
                 periode = Periode(1 februar 2025, 31 august 2025),
@@ -1724,6 +1729,7 @@ class BrevUtlederServiceTest {
         )
 
         assertIs<VurderesForUføretrygdV2>(resultat)
+        assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
     }
 
 

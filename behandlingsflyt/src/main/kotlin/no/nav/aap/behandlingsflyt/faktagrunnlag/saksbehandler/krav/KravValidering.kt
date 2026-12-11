@@ -8,6 +8,23 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+/**
+ * Regler for manuell kravvurdering. Forkortelsene K1–K6 og A1–A2 brukes i KDoc, tester og kommentarer.
+ *
+ * | Regel | Innhold                                                                                      | Metode                                  |
+ * |-------|----------------------------------------------------------------------------------------------|-----------------------------------------|
+ * | K1    | Minst ett gjeldende relevant krav når saken har søknader                                     | [validerRelevanteKrav]                  |
+ * | K2    | Søknaden med tidligst dato er et relevant krav, ikke en tilleggsopplysning                   | [validerTidligsteSøknadErRelevantKrav]  |
+ * | K3    | To relevante krav kan ikke ha samme søknadsdato                                              | [validerUlikSøknadsdato]                |
+ * | K4    | Krav krysser ikke hverandre: tidligere søknadsdato gir tidligere `muligRettFra`              | [validerKravKrysserIkke]                |
+ * | K5    | `muligRettFra` er aldri senere enn søknadsdato                                               | [validerRelevantKrav]                   |
+ * | K6    | Migrert krav og søknadskrav gjelder ikke samtidig                                            | [validerIkkeBådeMigrertKravOgSøknadKrav]|
+ * | A1    | Maks ett relevant krav uten avslag etter § 11-27                                             | [validerAvslag11_27MotKrav]             |
+ * | A2    | Et slikt krav er kravet med senest søknadsdato                                               | [validerAvslag11_27MotKrav]             |
+ *
+ * K2–K4 gjelder ikke saker med migrert krav.
+ * Kravløseren sjekker ikke antall ikke-avslåtte krav (A1–A2): det gjøres i steget for § 11-27.
+ */
 object KravValidering {
     fun erKravVurderingTilstrekkeligVurdert(søknaderIBehandling: Set<MottattDokument>, kravVurderinger: Set<KravVurdering>): Boolean {
         val erAlleSøknaderIBehandlingVurdert =
@@ -16,6 +33,7 @@ object KravValidering {
         return erAlleSøknaderIBehandlingVurdert
     }
 
+    /** K5: `muligRettFra` er aldri senere enn søknadsdato. Sjekker også at søknadsdato stemmer med mottatt dato. */
     fun validerRelevantKrav(
         vurdering: RelevantSøknadKrav,
         søknadForVurdering: MottattDokument?
@@ -56,7 +74,9 @@ object KravValidering {
     }
 
     /**
-     * Regler for relevante krav som gjelder alle saker med manuell kravvurdering (K1–K4).
+     * Regler for relevante krav som gjelder alle saker med manuell kravvurdering (K1–K4, se [KravValidering]).
+     *
+     * K1: Saken må ha minst ett relevant krav når den har søknader eller vurderinger.
      *
      * [gjeldendeVurderinger] er kravvurderingene slik de blir etter lagring, både nye og vedtatte.
      * [søknaderISak] er alle søknader i saken. K2–K4 gjelder ikke saker med migrert krav: der er alle søknader
@@ -153,6 +173,8 @@ object KravValidering {
     private fun LocalDate.norsk(): String = format(norskDatoformat)
 
     /**
+     * K6: Migrert krav og søknadskrav kan ikke gjelde samtidig.
+     *
      * Vi kan ikke ha både et søknadskrav og et migrert krav som er gjeldende samtidig. Her må det nok gjøres noen
      * endringer på sikt når vi skal støtte flere krav, men noe validering gir nok fortsatt mening å ha. Fordi
      * normal-situasjonen vil da være at et krav overtar/erstatter det migrerte kravet. Eksempelvis fordi man har

@@ -80,8 +80,6 @@ class KravSteg(
             return Fullført
         }
 
-        // KravManuellVurdering skal ikke skrus av igjen etter at den har vært på: saker kan da ha flere krav, som
-        // vurderHelautomatisk ikke håndterer.
         val manuellVurderingErAvskrudd = unleashGateway.isDisabled(BehandlingsflytFeature.KravManuellVurdering)
 
         if (manuellVurderingErAvskrudd && harIkkeMigrertKrav(kontekst)) {

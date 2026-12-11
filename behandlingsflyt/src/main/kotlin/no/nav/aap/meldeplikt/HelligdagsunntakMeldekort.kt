@@ -41,15 +41,16 @@ val TEST_FRITAKSUNNTAK_I_DEV = mapOf(
     LocalDate.of(2026, 11, 25) to LocalDate.of(2026, 11, 23),
     LocalDate.of(2026, 12, 2) to LocalDate.of(2026, 11, 25),
     LocalDate.of(2026, 12, 9) to LocalDate.of(2026, 12, 7),
+    LocalDate.of(2026, 12, 16) to LocalDate.of(2026, 12, 10), // Overstyrer unntaket i prod-map for testmiljø
 )
 
 @VisibleForTesting
 internal fun helligdagsunntakFritaksUtbetalingDato(erProd: Boolean): Map<LocalDate, LocalDate> =
     EKSISTERNDE_FRITAKSUNNTAK_I_PROD +
             if (erProd)
-                emptyMap()
+                emptyMap() // 2026-12-16 to 2026-12-14 beholdes
             else
-                (TEST_FRITAKSUNNTAK_I_DEV)
+                (TEST_FRITAKSUNNTAK_I_DEV) // 2026-12-16 to 2026-12-14 oversytres til 2026-12-10
 
 private val erProd = Miljø.erProd()
 

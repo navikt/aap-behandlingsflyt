@@ -103,7 +103,7 @@ class HelligdagsunntakMeldekortTest {
             LocalDate.of(2026, 4, 1) to LocalDate.of(2026, 3, 30),
             LocalDate.of(2026, 5, 13) to LocalDate.of(2026, 5, 12),
 
-            LocalDate.of(2026, 12, 16) to LocalDate.of(2026, 12, 14),
+            LocalDate.of(2026, 12, 16) to LocalDate.of(2026, 12, 10),
             LocalDate.of(2026, 12, 23) to LocalDate.of(2026, 12, 16),
             LocalDate.of(2026, 12, 30) to LocalDate.of(2026, 12, 28),
             LocalDate.of(2026, 11, 25) to LocalDate.of(2026, 11, 23),
