@@ -42,13 +42,20 @@ class VurderKravLøser(
             vurderingDto.tilVurdering(kontekst.behandlingId(), kontekst.bruker, Instant.now())
         }.toSet()
 
-        validerGyldighet(kontekst.behandlingId(), nyeVurderinger, søknaderISak)
+        validerGyldighet(nyeVurderinger, søknaderISak)
 
         val iverksatteVurderinger = kontekst.kontekst.forrigeBehandlingId?.let {
             kravRepository.hentHvisEksisterer(it)
         }?.vurderinger.orEmpty()
 
-        val alleVurderinger = nyeVurderinger + iverksatteVurderinger
+        val alleVurderinger =
+            nyeVurderinger + vurderingerIBehandlingSomBeholdes(kontekst.behandlingId(), nyeVurderinger) +
+                    iverksatteVurderinger
+
+        val søknaderIBehandling = søknaderISak.filter { it.behandlingId == kontekst.behandlingId() }.toSet()
+        if (!KravValidering.erKravVurderingTilstrekkeligVurdert(søknaderIBehandling, alleVurderinger)) {
+            throw UgyldigForespørselException("Mangler vurdering av krav for innsendt søknad.")
+        }
         val gjeldendeVurderinger = KravGrunnlag(alleVurderinger).gjeldendeVurderinger()
 
         KravValidering.validerIkkeBådeMigrertKravOgSøknadKrav(KravGrunnlag(alleVurderinger).gjeldendeRelevanteKravInkludertMigrerteKrav())
@@ -69,17 +76,32 @@ class VurderKravLøser(
         return LøsningsResultat("Fullført")
     }
 
+    private fun vurderingerIBehandlingSomBeholdes(
+        behandlingId: BehandlingId,
+        nyeVurderinger: Set<KravVurdering>,
+    ): Set<KravVurdering> {
+        return kravRepository.hentHvisEksisterer(behandlingId)?.vurderinger.orEmpty()
+            .filter { it.vurdertIBehandling == behandlingId }
+            .filterNot { it.erstattesAvEnNyVurdering(nyeVurderinger) }
+            .toSet()
+    }
+
+    private fun KravVurdering.erstattesAvEnNyVurdering(nyeVurderinger: Set<KravVurdering>): Boolean {
+        return nyeVurderinger.any { ny -> erVurderingAvSammeKrav(ny, this) }
+    }
+
+    private fun erVurderingAvSammeKrav(ny: KravVurdering, eksisterende: KravVurdering): Boolean {
+        val harSammeReferanse = ny.referanse == eksisterende.referanse
+        val harSammeJournalpost = ny.journalpostId != null && ny.journalpostId == eksisterende.journalpostId
+        val erBeggeMigrertKrav = ny is RelevantMigrertKrav && eksisterende is RelevantMigrertKrav // saken kan bare ha ett
+
+        return harSammeReferanse || harSammeJournalpost || erBeggeMigrertKrav
+    }
+
     private fun validerGyldighet(
-        behnadlingId: BehandlingId,
         vurderinger: Set<KravVurdering>,
         søknaderISak: Set<MottattDokument>
     ) {
-        val søknaderIBehandling = søknaderISak.filter { it.behandlingId == behnadlingId }.toSet()
-
-        if (!KravValidering.erKravVurderingTilstrekkeligVurdert(søknaderIBehandling, vurderinger)) {
-            throw UgyldigForespørselException("Mangler vurdering av krav for innsendt søknad.")
-        }
-
         val migrerteKravVurderinger = vurderinger.filterIsInstance<RelevantMigrertKrav>()
 
         if (migrerteKravVurderinger.size > 1) {
