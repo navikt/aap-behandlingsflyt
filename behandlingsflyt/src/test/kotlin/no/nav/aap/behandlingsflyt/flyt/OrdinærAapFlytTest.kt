@@ -229,7 +229,10 @@ class OrdinærAapFlytTest(val unleashGateway: KClass<UnleashGateway>) : Abstrakt
         ).medKontekst {
             assertThat(behandling.status()).isEqualTo(Status.UTREDES)
 
-            if (unleashGateway.objectInstance!!.isEnabled(BehandlingsflytFeature.KravSteg)) {
+            val unleash = unleashGateway.objectInstance!!
+            if (unleash.isEnabled(BehandlingsflytFeature.KravSteg)
+                && unleash.isDisabled(BehandlingsflytFeature.KravManuellVurdering)
+            ) {
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .containsExactlyInAnyOrder(
                         Definisjon.VURDER_KRAV,
