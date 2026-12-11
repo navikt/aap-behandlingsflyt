@@ -79,6 +79,7 @@ internal fun VurderingsbehovMedPeriode.tilKontraktVurderingsbehov(): no.nav.aap.
         Vurderingsbehov.FERIE_I_SYKEPENGEPERIODE -> no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov.FERIE_I_SYKEPENGEPERIODE
         Vurderingsbehov.MIGRERING_FRA_ARENA -> no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov.MIGRERING_FRA_ARENA
         Vurderingsbehov.SØKNAD_UTENLANDSOPPHOLD -> no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov.SØKNAD_UTENLANDSOPPHOLD
+        Vurderingsbehov.INNHENT_NYTT_INNTEKTSGRUNNLAG -> no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov.INNHENT_NYTT_INNTEKTSGRUNNLAG
     }
 
 

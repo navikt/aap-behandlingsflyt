@@ -133,7 +133,8 @@ class FlytKontekstMedPeriodeService(
                 Vurderingsbehov.AVVIST_SOKNAD_OM_AAP_UNDER_OPPHOLD_I_UTLANDET,
                 Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET,
                 Vurderingsbehov.VURDER_ARBEIDSOPPTRAPPING,
-                Vurderingsbehov.UTENLANDSOPPHOLD_FOR_SOKNADSTIDSPUNKT ->
+                Vurderingsbehov.UTENLANDSOPPHOLD_FOR_SOKNADSTIDSPUNKT,
+                Vurderingsbehov.INNHENT_NYTT_INNTEKTSGRUNNLAG ->
                     REVURDERING
 
                 Vurderingsbehov.MOTTATT_MELDEKORT,
