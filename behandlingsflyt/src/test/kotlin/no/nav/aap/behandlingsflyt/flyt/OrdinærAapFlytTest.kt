@@ -203,7 +203,7 @@ class OrdinærAapFlytTest(val unleashGateway: KClass<UnleashGateway>) : Abstrakt
         settBehandlingPåVent(
             behandling.id,
             BehandlingSattPåVent(
-                frist = null,
+                frist = LocalDate.now().plusDays(10),
                 begrunnelse = "Avventer dokumentasjon",
                 bruker = SYSTEMBRUKER,
                 behandlingVersjon = behandling.versjon,

@@ -9,5 +9,5 @@ class SettPåVentRequest(
         value = "behandlingVersjon",
         required = true,
         defaultValue = "0"
-    ) val behandlingVersjon: Long, val begrunnelse: String, val grunn: ÅrsakTilSettPåVent, val frist: LocalDate?
+    ) val behandlingVersjon: Long, val begrunnelse: String, val grunn: ÅrsakTilSettPåVent, val frist: LocalDate
 )

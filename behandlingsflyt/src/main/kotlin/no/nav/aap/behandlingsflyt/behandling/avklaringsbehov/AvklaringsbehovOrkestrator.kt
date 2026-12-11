@@ -7,11 +7,13 @@ import no.nav.aap.behandlingsflyt.flyt.FlytOrkestrator
 import no.nav.aap.behandlingsflyt.hendelse.avløp.BehandlingHendelseService
 import no.nav.aap.behandlingsflyt.hendelse.avløp.BehandlingHendelseServiceProvider
 import no.nav.aap.behandlingsflyt.hendelse.mottak.BehandlingSattPåVent
+import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.AvklaringsbehovKode
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.prosessering.ProsesserBehandlingService
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.lookup.repository.RepositoryProvider
 import org.slf4j.LoggerFactory
@@ -114,6 +116,32 @@ class AvklaringsbehovOrkestrator(
         avklaringsbehovene.validerTilstand(behandling = behandling)
         avklaringsbehovene.validerPlassering(behandling = behandling)
 
+        behandlingHendelseService.stoppet(behandling, avklaringsbehovene)
+    }
+
+    fun oppdaterVentebehovForBehandling(
+        behandlingId: BehandlingId,
+        avklaringsbehovKode: AvklaringsbehovKode,
+        hendelse: BehandlingSattPåVent
+    ) {
+        val behandling = behandlingRepository.hent(behandlingId)
+
+        val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandlingId)
+        avklaringsbehovene.validerTilstand(behandling = behandling)
+        val eksisterendeVentebehov =
+            avklaringsbehovene.hentÅpentVentebehovForDefinisjon(Definisjon.fraKode(avklaringsbehovKode))
+                ?: throw UgyldigForespørselException("Behandling[${behandling.referanse}] har ikke et åpent ventebehov for avklaringsbehov[$avklaringsbehovKode]")
+
+        avklaringsbehovene.oppdaterVentebehov(
+            avklaringsbehov = eksisterendeVentebehov,
+            frist = hendelse.frist,
+            begrunnelse = hendelse.begrunnelse,
+            grunn = hendelse.grunn,
+            bruker = hendelse.bruker
+        )
+
+        avklaringsbehovene.validerTilstand(behandling = behandling)
+        avklaringsbehovene.validerPlassering(behandling = behandling)
         behandlingHendelseService.stoppet(behandling, avklaringsbehovene)
     }
 }
