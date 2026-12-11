@@ -7,6 +7,12 @@
       <env name="NAIS_DATABASE_BEHANDLINGSFLYT_BEHANDLINGSFLYT_PASSWORD" value="" />
       <env name="INTEGRASJON_MELDEKORT_URL" value="http://localhost:8087" />
       <env name="BEHANDLINGSFLYT_AZP" value="5b4656d2-e8f0-4df1-9e10-269133df697f" />
+      <env name="AAP_SAKSBEHANDLER_NASJONAL" value="saksbehandler-rolle" />
+      <env name="AAP_SAKSBEHANDLER_OPPFOLGING" value="veileder-rolle" />
+      <env name="AAP_KVALITETSSIKRER" value="kvalitetssikrer-rolle" />
+      <env name="AAP_BESLUTTER" value="beslutter-rolle" />
+      <env name="AAP_LES" value="les-rolle" />
+      <env name="AAP_PRODUKSJONSSTYRING" value="produksjonsstyring-rolle" />
     </envs>
     <option name="MAIN_CLASS_NAME" value="no.nav.aap.behandlingsflyt.TestAppKt" />
     <module name="behandlingsflyt.app.test" />

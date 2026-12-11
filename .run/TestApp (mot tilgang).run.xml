@@ -6,6 +6,12 @@
       <env name="NAIS_DATABASE_BEHANDLINGSFLYT_BEHANDLINGSFLYT_USERNAME" value="postgres" />
       <env name="NAIS_DATABASE_BEHANDLINGSFLYT_BEHANDLINGSFLYT_PASSWORD" value="" />
       <env name="INTEGRASJON_TILGANG_URL" value="http://localhost:8088" />
+      <env name="AAP_SAKSBEHANDLER_NASJONAL" value="saksbehandler-rolle" />
+      <env name="AAP_SAKSBEHANDLER_OPPFOLGING" value="veileder-rolle" />
+      <env name="AAP_KVALITETSSIKRER" value="kvalitetssikrer-rolle" />
+      <env name="AAP_BESLUTTER" value="beslutter-rolle" />
+      <env name="AAP_LES" value="les-rolle" />
+      <env name="AAP_PRODUKSJONSSTYRING" value="produksjonsstyring-rolle" />
     </envs>
     <option name="MAIN_CLASS_NAME" value="no.nav.aap.behandlingsflyt.TestAppKt" />
     <module name="behandlingsflyt.app.test" />

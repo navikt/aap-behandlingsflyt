@@ -298,7 +298,22 @@ spec:
       value: http://pdfgenerator-saksbehandling
     - name: INTEGRASJON_PDFGENERATOR_SAKSBEHANDLING_SCOPE
       value: api://dev-gcp.aap.pdfgenerator-saksbehandling/.default
-    - name: NAIS_TEAM_AAP
-      value: ee2a0374-97a6-462e-9a05-3cb7be3d8fc5
+    ## Hentet fra aap-tilgang/.nais/dev-gcp.yaml
+    - name: AAP_BESLUTTER
+      value: f0f6cad5-e3c0-4308-99a2-3630ac60174a
+    - name: AAP_LES
+      value: 96e18023-db50-45f7-b023-3251279df28d
+    - name: AAP_SAKSBEHANDLER_OPPFOLGING
+      value: 33e00155-169b-41e5-8a3f-5582ed975a15
+    - name: AAP_KVALITETSSIKRER
+      value: c3e18aef-a7ac-49df-806e-4fe58b81460d
+    - name: AAP_SAKSBEHANDLER_NASJONAL
+      value: 3377dc51-ca61-4e36-b812-21b5fc34474f
+    - name: AAP_DRIFT
+      value: bc89623f-4624-4978-ac54-acd048c0f2a5
     - name: AAP_DRIFT_LES
       value: 8e5bc6be-a934-41f0-8a92-e974ea7b80d3
+    - name: AAP_PRODUKSJONSSTYRING
+      value: c75883f9-4cb2-42c7-b75c-3f0f29ee3ead
+    - name: NAIS_TEAM_AAP
+      value: ee2a0374-97a6-462e-9a05-3cb7be3d8fc5
