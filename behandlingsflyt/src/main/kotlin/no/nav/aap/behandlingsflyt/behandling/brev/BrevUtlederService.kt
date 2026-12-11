@@ -683,7 +683,7 @@ class BrevUtlederService(
                     yrkesSkadeISøknadIkkeIRegister = innvilgelse.yrkesSkadeISøknadIkkeIRegister
                 )
             },
-            harPeriodeMed11_6 = innvilgedePerioder.any {
+            harBådeOrdinærAapOgUføretrygd = innvilgedePerioder.any {
                 it.rettighetsType == RettighetsType.BISTANDSBEHOV
             }
         )

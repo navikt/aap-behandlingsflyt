@@ -443,7 +443,10 @@ class BrevGateway : BrevbestillingGateway {
 
             is VurderesForUføretrygdV2 -> {
                 buildSet {
-                    if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
+                    add(Faktagrunnlag.FlerePerioderMed11_6Og11_18(brevBehov.harBådeOrdinærAapOgUføretrygd))
+                    if (brevBehov.harBådeOrdinærAapOgUføretrygd) {
+                        add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
+                    }
                     add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
                     brevBehov.ordinærAAP?.let { ordinær ->
                         add(Faktagrunnlag.AapFomDato(ordinær.virkningstidspunkt))

@@ -589,7 +589,7 @@ class BrevUtlederServiceTest {
                         sisteDagMedYtelse = sisteDagMedYtelse,
                     ),
                     ordinærAAP = null,
-                    harPeriodeMed11_6 = true
+                    harBådeOrdinærAapOgUføretrygd = true
                 )
             )
         }
@@ -686,7 +686,7 @@ class BrevUtlederServiceTest {
                             meldepliktGrunnlag = null,
                             yrkesSkadeISøknadIkkeIRegister = false
                         ),
-                        harPeriodeMed11_6 = true
+                        harBådeOrdinærAapOgUføretrygd = true
                     )
                 )
         }
@@ -732,7 +732,7 @@ class BrevUtlederServiceTest {
                             sisteDagMedYtelse = kravdatoUføretrygd.plusMonths(8),
                         ),
                         ordinærAAP = null,
-                        harPeriodeMed11_6 = false
+                        harBådeOrdinærAapOgUføretrygd = false
                     )
                 )
         }
@@ -1684,12 +1684,12 @@ class BrevUtlederServiceTest {
 
         assertIs<VurderesForUføretrygdV2>(resultat)
         assertNull(resultat.ordinærAAP)
-        assertThat(resultat.harPeriodeMed11_6).isFalse()
+        assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isFalse()
     }
 
     @ParameterizedTest
     @EnumSource(value = Utfall::class, names = ["OPPFYLT", "IKKE_OPPFYLT"])
-    fun `bare innvilgede perioder med ordinær AAP teller som perioder etter 11-6`(ordinærtUtfall: Utfall) {
+    fun `bare innvilgede perioder med ordinær AAP teller som flere AAP-typer`(ordinærtUtfall: Utfall) {
         val behandling = gittBehandling(TypeBehandling.Førstegangsbehandling)
         gittUnderveisGrunnlag(
             behandling.id,
@@ -1729,7 +1729,7 @@ class BrevUtlederServiceTest {
         )
 
         assertIs<VurderesForUføretrygdV2>(resultat)
-        assertThat(resultat.harPeriodeMed11_6).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
+        assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
     }
 
 

@@ -16,7 +16,6 @@ import no.nav.aap.brev.kontrakt.Brev
 import no.nav.aap.brev.kontrakt.BrevbestillingResponse
 import no.nav.aap.brev.kontrakt.BrevdataDto
 import no.nav.aap.brev.kontrakt.Brevtype
-import no.nav.aap.brev.kontrakt.Faktagrunnlag
 import no.nav.aap.brev.kontrakt.FerdigstillBrevRequest
 import no.nav.aap.brev.kontrakt.HentSignaturerRequest
 import no.nav.aap.brev.kontrakt.HentSignaturerResponse
@@ -34,11 +33,7 @@ import java.util.*
 
 class BrevFake : FakeServer() {
     private val brevStore = mutableMapOf<String, BrevbestillingResponse>()
-    private val faktagrunnlag = mutableMapOf<String, Set<Faktagrunnlag>>()
     private val mutex = Any()
-
-    fun hentFaktagrunnlag(unikReferanse: String): Set<Faktagrunnlag> =
-        synchronized(mutex) { faktagrunnlag.getValue(unikReferanse) }
 
     override val server = embeddedServer(Netty, port = 0, module = module())
 
@@ -72,7 +67,6 @@ class BrevFake : FakeServer() {
                         Status.UNDER_ARBEID
                     }
                     synchronized(mutex) {
-                        faktagrunnlag[request.unikReferanse] = request.faktagrunnlag.orEmpty().toSet()
                         brevStore.put(
                             request.unikReferanse, brevbestilling(
                                 brevbestillingReferanse = brevbestillingReferanse,
@@ -158,7 +152,6 @@ class BrevFake : FakeServer() {
                         }
                     """.trimIndent()
                     synchronized(mutex) {
-                        faktagrunnlag[request.unikReferanse] = request.faktagrunnlag.orEmpty().toSet()
                         brevStore.put(
                             request.unikReferanse, brevbestilling(
                                 brevbestillingReferanse = brevbestillingReferanse,
