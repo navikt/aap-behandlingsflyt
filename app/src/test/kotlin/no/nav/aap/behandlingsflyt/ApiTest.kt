@@ -1,5 +1,14 @@
 package no.nav.aap.behandlingsflyt
 
+import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Repository
+import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Vurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
+import no.nav.aap.komponenter.verdityper.Bruker
+import java.time.Instant
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.ktor.server.engine.*
@@ -224,6 +233,87 @@ class ApiTest {
 
         assertThat(medlemskapGrunnlag).isNotNull
         assertThat(medlemskapGrunnlag?.kanVurderes).isNotEmpty
+    }
+
+    @Test
+    fun `krav-endepunktene viser avslag og krav som må avslås etter 11-27`() {
+        val (behandling, første, siste) = dataSource.transaction { connection ->
+            val sak = opprettSak(connection, LocalDate.now())
+            val behandling = BehandlingRepositoryImpl(connection).opprettBehandling(
+                sakId = sak.id,
+                vurderingsbehovOgÅrsak = VurderingsbehovOgÅrsak(
+                    vurderingsbehov = listOf(VurderingsbehovMedPeriode(type = Vurderingsbehov.MOTTATT_SØKNAD)),
+                    årsak = ÅrsakTilOpprettelse.SØKNAD,
+                ),
+                typeBehandling = TypeBehandling.Førstegangsbehandling,
+                forrigeBehandlingId = null
+            )
+            fun krav(dato: LocalDate) = RelevantSøknadKrav(
+                referanse = Kravreferanse.ny(),
+                journalpostId = JournalpostId("JP-$dato"),
+                vurdertAv = Bruker("Z123456"),
+                begrunnelse = "Krav",
+                vurdertIBehandling = behandling.id,
+                opprettet = Instant.now(),
+                søknadsdato = Søknadsdato(dato, SøknadsdatoÅrsak.SøknadMottatt, "Mottatt"),
+                overstyrMuligRettFra = null,
+                muligRettFra = dato,
+            )
+
+            val første = krav(LocalDate.of(2026, 1, 1))
+            val siste = krav(LocalDate.of(2026, 2, 1))
+            postgresRepositoryRegistry.provider(connection).provide<KravRepository>()
+                .lagre(behandling.id, setOf(første, siste))
+            Triple(behandling, første, siste)
+        }
+
+        fun hentKrav(): JsonNode = client.get<JsonNode>(
+            URI.create("http://localhost:$port/")
+                .resolve("api/behandling/${behandling.referanse}/grunnlag/krav"),
+            GetRequest(currentToken = getToken())
+        )!!
+
+        fun hentAvslag11_27(): JsonNode = client.get<JsonNode>(
+            URI.create("http://localhost:$port/")
+                .resolve("api/behandling/${behandling.referanse}/grunnlag/avslag-11-27"),
+            GetRequest(currentToken = getToken())
+        )!!
+
+        fun JsonNode.harAvslagPerKrav() = this["gjeldendeVurderinger"].associate {
+            it["referanse"].asText() to it["harAvslag11_27"].asBoolean()
+        }
+
+        fun JsonNode.kravSomMåAvslås() = this["kravSomMåAvslås"].map { it.asText() }
+
+        // To krav uten avslag: A1 er brutt, og det første kravet må avslås.
+        val kravFørAvslag = hentKrav()
+        assertThat(kravFørAvslag["harFlereIkkeAvslåtteKrav"].asBoolean()).isTrue()
+        assertThat(kravFørAvslag.harAvslagPerKrav().values).containsOnly(false)
+        assertThat(hentAvslag11_27().kravSomMåAvslås()).containsExactly(første.referanse.verdi.toString())
+
+        dataSource.transaction { connection ->
+            postgresRepositoryRegistry.provider(connection).provide<Avslag11_27Repository>().lagre(
+                behandling.id,
+                setOf(
+                    Avslag11_27Vurdering(
+                        referanse = første.referanse,
+                        vurdertIBehandling = behandling.id,
+                        opprettet = Instant.now(),
+                        vurdertAv = Bruker("Z123456"),
+                        begrunnelse = "Avslag",
+                        harAnnenFullYtelse = false,
+                        skalAvslås1127 = true,
+                    )
+                )
+            )
+        }
+
+        val kravEtterAvslag = hentKrav()
+        assertThat(kravEtterAvslag["harFlereIkkeAvslåtteKrav"].asBoolean()).isFalse()
+        assertThat(kravEtterAvslag.harAvslagPerKrav())
+            .containsEntry(første.referanse.verdi.toString(), true)
+            .containsEntry(siste.referanse.verdi.toString(), false)
+        assertThat(hentAvslag11_27().kravSomMåAvslås()).isEmpty()
     }
 
     @Suppress("DEPRECATION")

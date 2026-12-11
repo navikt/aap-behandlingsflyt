@@ -101,6 +101,19 @@ class KravOgAvslag11_27Test {
     }
 
     @Test
+    fun `harFlereIkkeAvslåtteKrav er sann bare når mer enn ett krav mangler avslag`() {
+        val første = krav(datoA)
+        val siste = krav(datoB)
+
+        assertThat(kravOgAvslag(emptySet()).harFlereIkkeAvslåtteKrav()).isFalse()
+        assertThat(kravOgAvslag(setOf(første)).harFlereIkkeAvslåtteKrav()).isFalse()
+        assertThat(kravOgAvslag(setOf(første, siste)).harFlereIkkeAvslåtteKrav()).isTrue()
+        assertThat(kravOgAvslag(setOf(første, siste), vurdering(første, true)).harFlereIkkeAvslåtteKrav()).isFalse()
+        // Avslag på det siste kravet løser ikke A1 når det første står uten avslag: brudd på A2, ikke A1.
+        assertThat(kravOgAvslag(setOf(første, siste), vurdering(siste, true)).harFlereIkkeAvslåtteKrav()).isFalse()
+    }
+
+    @Test
     fun `migrert krav er ikke med i kravene som vurderes etter paragraf 11-27`() {
         val søknadskrav = krav(datoA)
         val migrertKrav = RelevantMigrertKrav(

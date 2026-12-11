@@ -16,6 +16,7 @@ import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryRegistry
+import no.nav.aap.krav.KravOgAvslag11_27
 import no.nav.aap.tilgang.BehandlingPathParam
 import no.nav.aap.tilgang.getGrunnlag
 import java.time.ZoneId
@@ -46,7 +47,13 @@ fun NormalOpenAPIRoute.avslag11_27GrunnlagApi(
 
                 val kravListeDto = Avslag11_27KravDto.avslag11_27TilDto(kravMedDatoListe)
 
-                val alleVurderinger = avslag_11_27Repository.hentHvisEksisterer(behandling.id)?.vurderinger.orEmpty()
+                val avslag11_27Grunnlag = avslag_11_27Repository.hentHvisEksisterer(behandling.id)
+                val alleVurderinger = avslag11_27Grunnlag?.vurderinger.orEmpty()
+
+                val kravSomMåAvslås = kravGrunnlag
+                    ?.let { KravOgAvslag11_27(it, avslag11_27Grunnlag).kravSomMåAvslås() }
+                    .orEmpty()
+                    .map { it.referanse.verdi }
 
                 val nyVurderinger = alleVurderinger.filter { it.vurdertIBehandling == behandling.id }
 
@@ -56,7 +63,8 @@ fun NormalOpenAPIRoute.avslag11_27GrunnlagApi(
                     harTilgangTilÅSaksbehandle = kanSaksbehandle(),
                     krav = kravListeDto,
                     vurderinger = mapVurderingerTilDto(nyVurderinger, vurdertAvService),
-                    vedtatteVurdering = mapVurderingerTilDto(vedtatteVurderinger, vurdertAvService)
+                    vedtatteVurdering = mapVurderingerTilDto(vedtatteVurderinger, vurdertAvService),
+                    kravSomMåAvslås = kravSomMåAvslås,
                 )
             }
             respond(avslag11_27grunnlagDto)

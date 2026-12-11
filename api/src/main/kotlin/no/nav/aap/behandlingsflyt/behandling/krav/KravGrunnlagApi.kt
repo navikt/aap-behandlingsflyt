@@ -3,8 +3,10 @@ package no.nav.aap.behandlingsflyt.behandling.krav
 import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.route
+import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Repository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokumentRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
@@ -20,6 +22,7 @@ import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryRegistry
 import no.nav.aap.tilgang.BehandlingPathParam
+import no.nav.aap.krav.KravOgAvslag11_27
 import no.nav.aap.tilgang.getGrunnlag
 import javax.sql.DataSource
 
@@ -39,6 +42,7 @@ fun NormalOpenAPIRoute.kravGrunnlagApi(
                 val behandlingRepository = repositoryProvider.provide<BehandlingRepository>()
                 val kravRepository: KravRepository = repositoryProvider.provide()
                 val mottattDokumentRepository: MottattDokumentRepository = repositoryProvider.provide()
+                val avslag11_27Repository: Avslag11_27Repository = repositoryProvider.provide()
 
                 val behandling = BehandlingReferanseService(behandlingRepository).behandling(req)
 
@@ -46,15 +50,21 @@ fun NormalOpenAPIRoute.kravGrunnlagApi(
                 val vedtattKravGrunnlag =
                     behandling.forrigeBehandlingId?.let { kravRepository.hentHvisEksisterer(behandlingId = it) }
 
-                val gjeldendeVurderinger = kravGrunnlag?.gjeldendeVurderinger().orEmpty().map { it.somDto() }                
+                val kravOgAvslag = KravOgAvslag11_27(
+                    kravGrunnlag ?: KravGrunnlag(emptySet()),
+                    avslag11_27Repository.hentHvisEksisterer(behandling.id),
+                )
+
+                val gjeldendeVurderinger =
+                    kravGrunnlag?.gjeldendeVurderinger().orEmpty().map { it.somDto(kravOgAvslag) }
                 val nyeKrav = kravGrunnlag
                     ?.vurderinger?.filter { it.vurdertIBehandling == behandling.id }.orEmpty()
                     .sortedBy { it.journalpostId?.identifikator }
 
-                val nyeVurderinger = nyeKrav.map { it.somDto() }
+                val nyeVurderinger = nyeKrav.map { it.somDto(kravOgAvslag) }
 
                 val sisteVedtatte =
-                    vedtattKravGrunnlag?.gjeldendeVurderinger().orEmpty().map { it.somDto() }
+                    vedtattKravGrunnlag?.gjeldendeVurderinger().orEmpty().map { it.somDto(kravOgAvslag) }
 
                 val søknaderISak =   mottattDokumentRepository.hentDokumenterAvType(behandling.sakId, InnsendingType.SØKNAD)
 
@@ -75,7 +85,8 @@ fun NormalOpenAPIRoute.kravGrunnlagApi(
                     vedtatteVurderinger = sisteVedtatte,
                     gjeldendeVurderinger = gjeldendeVurderinger,
                     søknaderUtenKravvurdering = søknaderUtenKravvurdering,
-                    søknader = søknaderISak.map { it.tilSøknadUtenKravDto() }
+                    søknader = søknaderISak.map { it.tilSøknadUtenKravDto() },
+                    harFlereIkkeAvslåtteKrav = kravOgAvslag.harFlereIkkeAvslåtteKrav(),
                 )
 
             }
