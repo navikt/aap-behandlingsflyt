@@ -3,12 +3,11 @@ package no.nav.aap.behandlingsflyt.sakogbehandling.sak.flate
 import com.papsign.ktor.openapigen.route.TagModule
 import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
 import com.papsign.ktor.openapigen.route.path.normal.get
-import com.papsign.ktor.openapigen.route.path.normal.post
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.response.respondWithStatus
 import com.papsign.ktor.openapigen.route.route
 import com.papsign.ktor.openapigen.route.tag
-import io.ktor.http.*
+import io.ktor.http.HttpStatusCode
 import no.nav.aap.behandlingsflyt.Azp
 import no.nav.aap.behandlingsflyt.Tags
 import no.nav.aap.behandlingsflyt.arena.ArenaOppslagGateway
@@ -48,9 +47,16 @@ import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.tilgang.AuthorizationBodyPathConfig
 import no.nav.aap.tilgang.AuthorizationMachineToMachineConfig
 import no.nav.aap.tilgang.AuthorizationParamPathConfig
+import no.nav.aap.tilgang.Beslutter
+import no.nav.aap.tilgang.Kvalitetssikrer
+import no.nav.aap.tilgang.Les
 import no.nav.aap.tilgang.Operasjon
+import no.nav.aap.tilgang.Produksjonsstyring
 import no.nav.aap.tilgang.Rolle
+import no.nav.aap.tilgang.RollerConfig
 import no.nav.aap.tilgang.SakPathParam
+import no.nav.aap.tilgang.SaksbehandlerNasjonal
+import no.nav.aap.tilgang.SaksbehandlerOppfolging
 import no.nav.aap.tilgang.authorizedGet
 import no.nav.aap.tilgang.authorizedPost
 import org.slf4j.LoggerFactory
@@ -125,7 +131,7 @@ fun NormalOpenAPIRoute.saksApi(
                     val repositoryProvider = repositoryRegistry.provider(connection)
                     val sakId = repositoryProvider.provide<SakRepository>().hent(Saksnummer(req.saksnummer)).id
                     val låsRepository = repositoryProvider.provide<TaSkriveLåsRepository>()
-                    
+
                     val skrivelås = låsRepository.låsSak(sakId)
 
                     val behandling = BehandlingService(repositoryProvider, gatewayProvider)
@@ -330,7 +336,11 @@ fun NormalOpenAPIRoute.saksApi(
                 val saksnummer = req.saksnummer
                 val (sak, behandlinger, søknadErTrukket, virkningstidspunkt) = dataSource.transaction(readOnly = true) { connection ->
                     val repositoryProvider = repositoryRegistry.provider(connection)
-                    SakOgBehandlingService(repositoryProvider, gatewayProvider).finnSakOgBehandlinger(Saksnummer(saksnummer))
+                    SakOgBehandlingService(repositoryProvider, gatewayProvider).finnSakOgBehandlinger(
+                        Saksnummer(
+                            saksnummer
+                        )
+                    )
                 }
 
                 respond(
@@ -349,7 +359,18 @@ fun NormalOpenAPIRoute.saksApi(
         }
 
         @Suppress("UnauthorizedPost") // Søkeresultat skal vises uansett tilgang
-        route("/sok").post<Unit, List<SøkPåSakDTO>, SøkDto> { _, søkDto ->
+        route("/sok").authorizedPost<Unit, List<SøkPåSakDTO>, SøkDto>(
+            routeConfig = RollerConfig(
+                roller = listOf(
+                    SaksbehandlerNasjonal,
+                    SaksbehandlerOppfolging,
+                    Kvalitetssikrer,
+                    Beslutter,
+                    Produksjonsstyring,
+                    Les,
+                )
+            )
+        ) { _, søkDto ->
             val pdlGateway = gatewayProvider.provide<PersoninfoGateway>()
             val tilgangGateway = gatewayProvider.provide<TilgangGateway>()
 
@@ -473,7 +494,8 @@ fun NormalOpenAPIRoute.saksApi(
                 saksHistorikkService.utledSaksHistorikk(sak)
             }
             val navidenterIHistorikk = historikk.flatMap { it.hendelser.mapNotNull { it.utførtAv } }
-            val visningsnavn = ansattInfoService.hentAnsatteVisningsnavn(navidenterIHistorikk.map(::Bruker)).mapNotNull { it }
+            val visningsnavn =
+                ansattInfoService.hentAnsatteVisningsnavn(navidenterIHistorikk.map(::Bruker)).mapNotNull { it }
             val visningsnavnMap = visningsnavn.associateBy({ it.navident }, { it.visningsnavn })
             val historikkMedVisningsnavn = historikk.map {
                 val nyeHendelser = it.hendelser.map {
