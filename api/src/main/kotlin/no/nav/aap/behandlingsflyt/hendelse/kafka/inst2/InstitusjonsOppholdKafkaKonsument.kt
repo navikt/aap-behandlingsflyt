@@ -1,8 +1,11 @@
 package no.nav.aap.behandlingsflyt.hendelse.kafka.inst2
 
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.InstitusjonsoppholdGateway
 import no.nav.aap.behandlingsflyt.hendelse.kafka.KafkaConsumerConfig
 import no.nav.aap.behandlingsflyt.hendelse.kafka.KafkaKonsument
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.InstitusjonsOppholdHendelseKafkaMelding
+import no.nav.aap.behandlingsflyt.sakogbehandling.Ident
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.db.PersonRepository
 import no.nav.aap.komponenter.config.requiredConfigForKey
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
@@ -50,10 +53,28 @@ class InstitusjonsOppholdKafkaKonsument(
             )
             return
         }
+        val person = dataSource.transaction(readOnly = true) { connection ->
+            repositoryRegistry.provider(connection).provide<PersonRepository>().finn(Ident(melding.value().norskident))
+        } ?: return
+        val gateway = gatewayProvider.provide<InstitusjonsoppholdGateway>()
+        val endretOpphold = gateway.hentDataForHendelse(melding.value().oppholdId)
+        val registeropphold = if (endretOpphold.institusjonstype.erRelevantForAap()) {
+            gateway.innhent(person)
+                .filter { it.institusjonstype.erRelevantForAap() }
+                .filter {
+                    if (it.sluttdato?.isBefore(it.startdato) == true) {
+                        log.warn("Ignorerer institusjonsopphold med sluttdato før startdato")
+                        false
+                    } else {
+                        true
+                    }
+                }.map { it.tilInstitusjonSegment() }
+        } else emptyList()
+
         dataSource.transaction { connection ->
             val repositoryProvider = repositoryRegistry.provider(connection)
             val institusjonsoppholdService = InstitusjonsOppholdService(repositoryProvider, gatewayProvider)
-            institusjonsoppholdService.håndter(meldingKey, melding.value())
+            institusjonsoppholdService.håndter(meldingKey, melding.value(), person, endretOpphold, registeropphold)
         }
     }
 
