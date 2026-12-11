@@ -2,6 +2,7 @@ package no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav
 
 import no.nav.aap.behandlingsflyt.behandling.underveis.KvoteService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.krav.KravOgAvslag11_27
 import java.time.DayOfWeek
@@ -165,6 +166,29 @@ object KravValidering {
             throw UgyldigForespørselException(
                 "Saken kan bare ha ett krav uten avslag etter § 11-27, og det må være kravet med senest " +
                         "søknadsdato. Krav med søknadsdato $datoer må avslås etter § 11-27."
+            )
+        }
+    }
+
+    /**
+     * Har kravsteget erstattet et krav saksbehandler har vurdert etter § 11-27 i denne behandlingen, må saksbehandler
+     * vurdere § 11-27 for de nye kravene i behandlingen. Uten det forsvinner avslaget på det gamle kravet, og det nye
+     * kravet blir stående uvurdert.
+     *
+     * Dette kan ikke låse behandlingen: avslagene i behandlingen erstattes av løsningen, så kravet gjelder bare
+     * så lenge det foreldreløse avslaget ligger i grunnlaget, og alle krav i oversikten kan vurderes.
+     */
+    fun validerNyeKravVurdertEtterEndredeKrav(
+        før: KravOgAvslag11_27,
+        etter: KravOgAvslag11_27,
+        behandlingId: BehandlingId,
+    ) {
+        val kravSomMåVurderes = før.nyeKravSomMåVurderesFordiKravErByttetUt(behandlingId, etter)
+        if (kravSomMåVurderes.isNotEmpty()) {
+            val datoer = kravSomMåVurderes.joinToString(", ") { it.søknadsdato.dato.norsk() }
+            throw UgyldigForespørselException(
+                "Kravene er endret etter at § 11-27 ble vurdert. Krav med søknadsdato $datoer må vurderes etter " +
+                        "§ 11-27."
             )
         }
     }

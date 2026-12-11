@@ -1,8 +1,10 @@
 package no.nav.aap.krav
 
 import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Grunnlag
+import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Vurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 
 /**
  * Kobler relevante krav fra søknad med avslag etter § 11-27.
@@ -44,5 +46,40 @@ class KravOgAvslag11_27(
     fun kravSomMåAvslås(): List<RelevantSøknadKrav> {
         val sisteKrav = relevanteSøknadskravSortert().lastOrNull() ?: return emptyList()
         return ikkeAvslåtteKrav().filterNot { it.referanse == sisteKrav.referanse }
+    }
+
+    /**
+     * Avslag etter § 11-27 lagt inn i [behandlingId] som peker på et krav som ikke lenger er relevant. Det skjer når
+     * kravsteget regner ut kravene på nytt, for eksempel når en søknad mottatt før kravet med avslag blir nytt krav.
+     * Vedtatte avslag fra tidligere behandlinger teller ikke med: saksbehandler kan ikke fjerne dem.
+     */
+    private fun avslagPåKravSomIkkeLengerErRelevant(behandlingId: BehandlingId): List<Avslag11_27Vurdering> {
+        val relevanteReferanser = relevanteSøknadskravSortert().map { it.referanse }.toSet()
+        return avslag11_27Grunnlag?.gjeldendeVurderinger().orEmpty()
+            .filter { it.vurdertIBehandling == behandlingId && it.referanse !in relevanteReferanser }
+    }
+
+    /** Krav fra søknad som ble laget i [behandlingId], og som ikke har noen vurdering etter § 11-27. */
+    private fun nyeKravUtenAvslagsvurdering(behandlingId: BehandlingId): List<RelevantSøknadKrav> {
+        val vurderteReferanser = avslag11_27Grunnlag?.gjeldendeVurderinger().orEmpty().map { it.referanse }.toSet()
+        return relevanteSøknadskravSortert()
+            .filter { it.vurdertIBehandling == behandlingId && it.referanse !in vurderteReferanser }
+    }
+
+    /**
+     * Nye krav fra [behandlingId] som saksbehandler må vurdere etter § 11-27, fordi kravsteget har byttet ut et krav
+     * saksbehandler hadde vurdert i behandlingen. Uten vurdering av det nye kravet ville avslaget på det gamle
+     * kravet forsvunnet uten at noen har tatt stilling til det nye.
+     *
+     * Reglen leser *denne* tilstanden for å finne ut om et krav er byttet ut, og [etter] for å se om de nye kravene er
+     * vurdert. Steget bruker dagens tilstand for begge. Løseren bruker tilstanden før løsningen som «denne», og
+     * tilstanden som skal lagres som [etter], slik at en løsning som vurderer det nye kravet slipper videre.
+     */
+    fun nyeKravSomMåVurderesFordiKravErByttetUt(
+        behandlingId: BehandlingId,
+        etter: KravOgAvslag11_27 = this,
+    ): List<RelevantSøknadKrav> {
+        if (avslagPåKravSomIkkeLengerErRelevant(behandlingId).isEmpty()) return emptyList()
+        return etter.nyeKravUtenAvslagsvurdering(behandlingId)
     }
 }

@@ -106,6 +106,38 @@ class VurderAvslag11_27StegTest {
             .hentBehovForDefinisjon(Definisjon.VURDER_AVSLAG_11_27)).isNull()
     }
 
+    @Test
+    fun `avslag på krav som er erstattet stopper i steget til det nye kravet er vurdert`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
+        val erstattetKrav = lagreKrav(behandling.id, antall = 1).single()
+        val steg = steg(manuellVurdering = true, tidligereVurderinger = FakeTidligereVurderinger())
+        val kontekst = flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingsbehovRelevanteForSteg = setOf(Vurderingsbehov.VURDER_AVSLAG_11_27)
+        }
+        steg.utfør(kontekst)
+        val avklaringsbehov = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+        lagreAvslag(behandling.id, listOf(erstattetKrav))
+        avklaringsbehov.løsAvklaringsbehov(Definisjon.VURDER_AVSLAG_11_27, "Vurdert", Bruker("Z123456"))
+        steg.utfør(kontekst)
+        assertThat(avklaringsbehov.hentBehovForDefinisjon(Definisjon.VURDER_AVSLAG_11_27)!!.erÅpent()).isFalse()
+
+        // Kravsteget erstatter kravet med en tidligere søknad, men avslaget på det gamle kravet ligger igjen.
+        val nyttKrav = lagreKrav(behandling.id, antall = 1).single()
+        steg.utfør(kontekst)
+
+        assertThat(avklaringsbehov.hentBehovForDefinisjon(Definisjon.VURDER_AVSLAG_11_27)!!.erÅpent()).isTrue()
+
+        // Løseren erstatter avslagene i behandlingen, så det foreldreløse avslaget forsvinner. Steget slipper
+        // behandlingen videre og stopper ikke på nytt.
+        lagreAvslag(behandling.id, listOf(nyttKrav))
+        avklaringsbehov.løsAvklaringsbehov(Definisjon.VURDER_AVSLAG_11_27, "Vurdert", Bruker("Z123456"))
+        steg.utfør(kontekst)
+        steg.utfør(kontekst)
+
+        assertThat(avklaringsbehov.hentBehovForDefinisjon(Definisjon.VURDER_AVSLAG_11_27)!!.erÅpent()).isFalse()
+    }
+
     private fun steg(manuellVurdering: Boolean, tidligereVurderinger: FakeTidligereVurderinger) = VurderAvslag11_27Steg(
         avslag11_27repository = InMemoryAvslag11_27Repository,
         kravRepository = InMemoryKravRepository,

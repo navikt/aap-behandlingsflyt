@@ -38,6 +38,7 @@ class VurderAvslag11_27Steg(
             erTilstrekkeligVurdert = {
                 avslag11_27repository.hentHvisEksisterer(kontekst.behandlingId) != null
                         && kravSomMåAvslås(kontekst, kontekst.behandlingId).isEmpty()
+                        && !mangler11_27VurderingAvNyttKrav(kontekst)
             },
             tilbakestillGrunnlag = {
                 avslag11_27repository.tilbakestillGrunnlag(
@@ -82,6 +83,24 @@ class VurderAvslag11_27Steg(
      */
     private fun harFlereIkkeAvslåtteKravEtterVedtatteAvslag(kontekst: FlytKontekstMedPerioder): Boolean {
         return kravSomMåAvslås(kontekst, kontekst.forrigeBehandlingId).isNotEmpty()
+    }
+
+    /**
+     * Et avslag fra denne behandlingen peker på et krav som ikke lenger er relevant, og et nytt krav fra denne
+     * behandlingen er ikke vurdert. Da har kravsteget erstattet kravet saksbehandler vurderte, for eksempel fordi en
+     * tidligere søknad har blitt nytt krav. Saksbehandler må vurdere § 11-27 for det nye kravet.
+     *
+     * Saksbehandler kommer ikke ut av dette uten å vurdere det nye kravet:
+     * [no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.VurderAvslag11_27Løser] erstatter avslagene fra
+     * behandlingen, så det foreldreløse avslaget forsvinner når behovet løses.
+     */
+    private fun mangler11_27VurderingAvNyttKrav(kontekst: FlytKontekstMedPerioder): Boolean {
+        if (unleashGateway.isDisabled(BehandlingsflytFeature.KravManuellVurdering)) return false
+
+        val kravGrunnlag = kravRepository.hentHvisEksisterer(kontekst.behandlingId) ?: return false
+        val avslag11_27Grunnlag = avslag11_27repository.hentHvisEksisterer(kontekst.behandlingId)
+        val kravOgAvslag = KravOgAvslag11_27(kravGrunnlag, avslag11_27Grunnlag)
+        return kravOgAvslag.nyeKravSomMåVurderesFordiKravErByttetUt(kontekst.behandlingId).isNotEmpty()
     }
 
     private fun kravSomMåAvslås(

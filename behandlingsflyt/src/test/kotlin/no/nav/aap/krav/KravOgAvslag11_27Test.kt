@@ -122,6 +122,51 @@ class KravOgAvslag11_27Test {
         assertThat(kravOgAvslag.ikkeAvslåtteKrav()).containsExactly(søknadskrav)
     }
 
+    @Test
+    fun `avslag fra behandlingen på krav som ikke lenger er relevant er foreldreløst`() {
+        val erstattetKrav = krav(datoB)
+        val nyttKrav = krav(datoA)
+        val kravOgAvslag = kravOgAvslag(setOf(nyttKrav), vurdering(erstattetKrav, true))
+
+        assertThat(kravOgAvslag.nyeKravSomMåVurderesFordiKravErByttetUt(behandlingId)).containsExactly(nyttKrav)
+    }
+
+    @Test
+    fun `avslag på relevant krav er ikke foreldreløst`() {
+        val krav = krav(datoA)
+        val kravOgAvslag = kravOgAvslag(setOf(krav), vurdering(krav, true))
+
+        assertThat(kravOgAvslag.nyeKravSomMåVurderesFordiKravErByttetUt(behandlingId)).isEmpty()
+    }
+
+    @Test
+    fun `vedtatt avslag på krav som ikke lenger er relevant er ikke foreldreløst`() {
+        val erstattetKrav = krav(datoB)
+        val vedtattAvslag = vurdering(erstattetKrav, true).copy(vurdertIBehandling = BehandlingId(0L))
+
+        assertThat(
+            kravOgAvslag(setOf(krav(datoA)), vedtattAvslag).nyeKravSomMåVurderesFordiKravErByttetUt(behandlingId)
+        ).isEmpty()
+    }
+
+    @Test
+    fun `nytt krav er ikke lenger påkrevd å vurdere når det vurderes i tilstanden etter`() {
+        val erstattetKrav = krav(datoB)
+        val nyttKrav = krav(datoA)
+        val før = kravOgAvslag(setOf(nyttKrav), vurdering(erstattetKrav, true))
+        val etter = kravOgAvslag(setOf(nyttKrav), vurdering(nyttKrav, false))
+
+        assertThat(før.nyeKravSomMåVurderesFordiKravErByttetUt(behandlingId, etter)).isEmpty()
+    }
+
+    @Test
+    fun `krav fra tidligere behandling uten vurdering er ikke nytt krav`() {
+        val gammeltKrav = krav(datoA).copy(vurdertIBehandling = BehandlingId(0L))
+
+        assertThat(kravOgAvslag(setOf(gammeltKrav)).nyeKravSomMåVurderesFordiKravErByttetUt(behandlingId))
+            .isEmpty()
+    }
+
     private fun krav(dato: LocalDate) = RelevantSøknadKrav(
         referanse = Kravreferanse.ny(),
         journalpostId = JournalpostId("JP-${dato.dayOfMonth}"),
