@@ -28,6 +28,7 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryUnderveisRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.behandlingsflyt.test.inmemoryservice.InMemoryBehandlingService
+import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.behandlingsflyt.test.juni
 import no.nav.aap.behandlingsflyt.test.mai
@@ -136,6 +137,39 @@ class InstitusjonsOppholdKafkaTest {
         oppholdRepository.lagreOpphold(behandling.id, listOf(opphold(Institusjonstype.HS)))
 
         håndter(sak.person, opphold(Institusjonstype.HS, fom = 1 januar 2025, tom = 1 juni 2025))
+
+        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).hasSize(1)
+    }
+
+    @Test
+    fun `ugyldig korrigering av lagret helseopphold sendes videre når oppholdet kan ha påvirket ytelsen`() {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)
+        lagreUnderveis(behandling.id)
+        oppholdRepository.lagreOpphold(behandling.id, listOf(opphold(Institusjonstype.HS)))
+
+        håndter(sak.person, opphold(Institusjonstype.HS, tom = 31 desember 2025))
+
+        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).hasSize(1)
+    }
+
+    @Test
+    fun `ugyldig opphold uten lagret opphold sendes ikke videre`() {
+        val (sak, _) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
+
+        håndter(sak.person, opphold(Institusjonstype.HS, tom = 31 desember 2025))
+
+        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
+    }
+
+    @Test
+    fun `ugyldig korrigering av lagret soningsopphold sendes videre selv ved avslag under soningen`() {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)
+        lagreUnderveis(behandling.id)
+        oppholdRepository.lagreOpphold(behandling.id, listOf(opphold(Institusjonstype.FO, fom = 1 juni 2026)))
+
+        håndter(sak.person, opphold(Institusjonstype.FO, fom = 1 juni 2026, tom = 31 mai 2026))
 
         assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).hasSize(1)
     }
