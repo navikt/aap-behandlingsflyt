@@ -272,6 +272,45 @@ class VurderKravLøserTest {
     }
 
     @Test
+    fun `erstatter eksisterende migrert krav i behandlingen med nytt migrert krav`() {
+        val sak = opprettInMemorySak()
+        val behandlingId = BehandlingId(Random.nextLong())
+        val eksisterendeMigrertKrav = RelevantMigrertKrav(
+            referanse = Kravreferanse.ny(),
+            vurdertAv = SYSTEMBRUKER,
+            begrunnelse = "Eksisterende migrert krav",
+            vurdertIBehandling = behandlingId,
+            opprettet = Instant.parse("2026-01-01T00:00:00Z"),
+            virkningstidspunktArena = 1 januar 2024,
+            muligRettFra = 8 januar 2024,
+            arenaSaksnummer = "ARENA-1",
+            rettighetstype = MigrertRettighetstype.ORDINÆR,
+            resterendeKvoteOrdinær = 5,
+        )
+        InMemoryKravRepository.lagre(behandlingId, setOf(eksisterendeMigrertKrav))
+
+        løser.løs(
+            kontekst(sak.id, behandlingId),
+            VurderKravLøsning(
+                setOf(
+                    MigrertKravLøsningDto(
+                        begrunnelse = "Nytt migrert krav",
+                        virkningstidspunktArena = 1 januar 2024,
+                        muligRettFra = 15 januar 2024,
+                        arenaSaksnummer = "ARENA-2",
+                        rettighetstype = MigrertRettighetstype.ORDINÆR,
+                        resterendeKvoteOrdinær = 5,
+                    )
+                )
+            )
+        )
+
+        val lagretVurdering = InMemoryKravRepository.hent(behandlingId).vurderinger.single() as RelevantMigrertKrav
+        assertThat(lagretVurdering.referanse).isNotEqualTo(eksisterendeMigrertKrav.referanse)
+        assertThat(lagretVurdering.arenaSaksnummer).isEqualTo("ARENA-2")
+    }
+
+    @Test
     fun `skal feile hvis muligRettFra for migrert krav er i fremtiden`() {
         val sak = opprettInMemorySak()
         val behandlingId = BehandlingId(Random.nextLong())
