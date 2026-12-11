@@ -12,11 +12,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Re
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.periodisering.FlytKontekstMedPeriodeService
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingReferanseService
 import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.repository.RepositoryProvider
 import no.nav.aap.komponenter.repository.RepositoryRegistry
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.tilgang.AuthorizationParamPathConfig
@@ -46,33 +48,46 @@ fun NormalOpenAPIRoute.tidligereVurderingerApi(
                 val behandling =
                     BehandlingReferanseService(behandlingRepository).behandling(BehandlingReferanse(req.referanse))
 
-                val kontekst = FlytKontekstMedPeriodeService(repositoryProvider, gatewayProvider).utled(
-                    behandling.flytKontekst(),
-                    req.førSteg
+                utledForeløpigBehandlingsutfall(
+                    repositoryProvider, gatewayProvider, behandling, req.førSteg, req.etterSteg
                 )
-
-                val tidligereVurderinger = TidligereVurderingerImpl(repositoryProvider, gatewayProvider)
-                TidligereVurderingerDto(
-                    tidligereVurderinger.behandlingsutfall(kontekst, req.førSteg, req.etterSteg).segmenter().map {
-                        val verdi = it.verdi
-                        TidligereVurderingDto(
-                            periode = it.periode,
-                            utfall = BehandlingsutfallType.fraBehandlingsutfall(verdi),
-                            rettighetstype = when (verdi) {
-                                is TidligereVurderinger.PotensieltOppfylt -> verdi.rettighetstype
-                                else -> null
-                            },
-                            muligRettighetstypeFraNavkontor = when (verdi) {
-                                is TidligereVurderinger.PotensieltOppfylt -> verdi.muligRettFraNavKontor
-                                else -> null
-                            }
-                        )
-                    })
             }
 
             respond(response)
         }
     }
+}
+
+/** Foreløpig utfall for behandlingen mellom to steg. Brukes av både tidligere-vurderinger og vilkårsoppsummeringen. */
+fun utledForeløpigBehandlingsutfall(
+    repositoryProvider: RepositoryProvider,
+    gatewayProvider: GatewayProvider,
+    behandling: Behandling,
+    førSteg: StegType,
+    etterSteg: StegType
+): TidligereVurderingerDto {
+    val kontekst = FlytKontekstMedPeriodeService(repositoryProvider, gatewayProvider).utled(
+        behandling.flytKontekst(),
+        førSteg
+    )
+
+    val tidligereVurderinger = TidligereVurderingerImpl(repositoryProvider, gatewayProvider)
+    return TidligereVurderingerDto(
+        tidligereVurderinger.behandlingsutfall(kontekst, førSteg, etterSteg).segmenter().map {
+            val verdi = it.verdi
+            TidligereVurderingDto(
+                periode = it.periode,
+                utfall = BehandlingsutfallType.fraBehandlingsutfall(verdi),
+                rettighetstype = when (verdi) {
+                    is TidligereVurderinger.PotensieltOppfylt -> verdi.rettighetstype
+                    else -> null
+                },
+                muligRettighetstypeFraNavkontor = when (verdi) {
+                    is TidligereVurderinger.PotensieltOppfylt -> verdi.muligRettFraNavKontor
+                    else -> null
+                }
+            )
+        })
 }
 
 

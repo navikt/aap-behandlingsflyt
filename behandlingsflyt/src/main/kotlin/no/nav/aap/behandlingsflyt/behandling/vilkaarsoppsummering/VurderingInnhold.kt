@@ -202,8 +202,12 @@ data class ManuellInntektInnhold(
 data class BarnetilleggInnhold(
     val begrunnelse: String,
     val harForeldreAnsvar: Boolean,
-    /** Besvares bare når brukeren har oppgitt fosterforelder-relasjon til barnet. */
     val erFosterforelder: Boolean?,
+    val ident: String?,
+    val navn: String?,
+    val fødselsdato: LocalDate?,
+    /** Barnet finnes i folkeregisteret. Ellers er det oppgitt i søknaden eller lagt til av saksbehandler. */
+    val erFolkeregisterbarn: Boolean,
 ) : VurderingInnhold {
     override fun toString() = "BarnetilleggInnhold"
 }
@@ -215,11 +219,25 @@ data class SoningInnhold(
     override fun toString() = "SoningInnhold"
 }
 
+data class HelseinstitusjonDelperiodeInnhold(
+    val institusjonsnavn: String,
+    val fom: LocalDate,
+    val tom: LocalDate,
+)
+
+/** Sammenhengende opphold vurderingen gjelder for, slik det vises i institusjonsopphold-steget. */
+data class HelseinstitusjonOppholdInnhold(
+    val oppholdFra: LocalDate,
+    val avsluttetDato: LocalDate,
+    val delperioder: List<HelseinstitusjonDelperiodeInnhold>,
+)
+
 data class HelseinstitusjonInnhold(
     val begrunnelse: String,
     val faarFriKostOgLosji: Boolean,
     val forsoergerEktefelle: Boolean?,
     val harFasteUtgifter: Boolean?,
+    val opphold: HelseinstitusjonOppholdInnhold? = null,
 ) : VurderingInnhold {
     override fun toString() = "HelseinstitusjonInnhold"
 }

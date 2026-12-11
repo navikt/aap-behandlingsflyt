@@ -14,7 +14,11 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.MedlemskapDto
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Institusjonsopphold
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.InstitusjonsoppholdRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Institusjonstype
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Oppholdstype
+import no.nav.aap.behandlingsflyt.test.februar
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.institusjon.HelseinstitusjonVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.refusjonskrav.TjenestepensjonRefusjonsKravVurderingRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.refusjonskrav.TjenestepensjonRefusjonskravVurdering
@@ -28,7 +32,11 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.institusjon.Soningsvurdering
+import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.behandlingsflyt.test.november
+import no.nav.aap.behandlingsflyt.test.mars
 import no.nav.aap.behandlingsflyt.test.juli
 import no.nav.aap.behandlingsflyt.test.juni
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
@@ -43,6 +51,7 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVedtakslengdeReposit
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
+import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.komponenter.verdityper.Prosent
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -271,6 +280,8 @@ class VilkårsoppsummeringServiceTest {
                 erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = true
             ) to VurderingStatus.OPPFYLT_VED_ARSAKSSAMMENHENG,
             ordinær.copy(harSkadeSykdomEllerLyte = false) to VurderingStatus.IKKE_OPPFYLT,
+            ordinær.copy(harNedsattArbeidsevne = ArbeidsevneNedsattValg.JA_FORBIGÅENDE_PROBLEMER) to
+                    VurderingStatus.IKKE_OPPFYLT,
             ordinær.copy(harNedsattArbeidsevne = ArbeidsevneNedsattValg.NEI_MEN_STUDENT) to null
         )
         forventninger.forEach { (vurdering, status) ->
@@ -368,6 +379,41 @@ class VilkårsoppsummeringServiceTest {
         assertThat(periode.innhold.tekst()).isEqualTo("Vedtak til og med 30.06.2026.\n\nManuell vedtakslengde")
         assertThat(periode.fom).isNull()
         assertThat(periode.tom).isNull()
+    }
+
+    @Test
+    fun `helseinstitusjon viser institusjonene i oppholdet vurderingen gjelder for`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_HELSEINSTITUSJON)
+        val repo = inMemoryRepositoryProvider.provide<InstitusjonsoppholdRepository>()
+        repo.lagreOpphold(
+            behandling.id,
+            listOf(
+                Institusjonsopphold(Institusjonstype.HS, Oppholdstype.H, 1 januar 2026, 31 januar 2026, "1", "sykehus a"),
+                Institusjonsopphold(Institusjonstype.HS, Oppholdstype.H, 1 februar 2026, 28 februar 2026, "2", "sykehus b"),
+            )
+        )
+        repo.lagreHelseVurdering(
+            behandling.id,
+            listOf(
+                HelseinstitusjonVurdering(
+                    begrunnelse = "Institusjon",
+                    faarFriKostOgLosji = true,
+                    forsoergerEktefelle = false,
+                    harFasteUtgifter = false,
+                    periode = Periode(1 januar 2026, 28 februar 2026),
+                    vurdertIBehandling = behandling.id,
+                    vurdertAv = saksbehandler,
+                    vurdertTidspunkt = LocalDateTime.of(2026, 1, 2, 12, 0)
+                )
+            )
+        )
+
+        val innhold = service.utled(behandling).single().vurderinger.single().innhold as HelseinstitusjonInnhold
+        assertThat(innhold.opphold?.oppholdFra).isEqualTo(1 januar 2026)
+        assertThat(innhold.opphold?.avsluttetDato).isEqualTo(28 februar 2026)
+        assertThat(innhold.opphold?.delperioder?.map { it.institusjonsnavn })
+            .containsExactly("sykehus a", "sykehus b")
     }
 
     @Test
@@ -493,6 +539,114 @@ class VilkårsoppsummeringServiceTest {
         ).single().tidligereVurderinger
 
         assertThat(historikk.map { it.innhold.tekst() }).containsExactly("Andre vedtak", "Første vedtak")
+    }
+
+    @Test
+    fun `videreført vurdering forblir videreført selv om registerberiket innhold er endret`() {
+        val forrige = BehandlingId(1)
+        val gjeldende = BehandlingId(2)
+        val iForrige = Oppsummeringsvurdering(
+            null, null, "Yrkesskade", saksbehandler, tidspunkt, innhold = TekstInnhold("Gammelt register")
+        )
+        val iGjeldende = iForrige.copy(innhold = TekstInnhold("Nytt register"))
+
+        val periode = byggPeriodevurderinger(gjeldende, listOf(iGjeldende), forrige, listOf(iForrige)).single()
+
+        assertThat(periode.vurdertIDenneBehandlingen).isFalse()
+        assertThat(periode.tidligereVurderinger).isEmpty()
+        assertThat(periode.innhold.tekst()).isEqualTo("Nytt register")
+    }
+
+    @Test
+    fun `videreført vurdering fra forgjenger med høyere ID enn opphavet beholdes`() {
+        val b3 = BehandlingId(3)
+        val b4 = BehandlingId(4)
+        val b2 = BehandlingId(2)
+        val fraB3 = Oppsummeringsvurdering(
+            Periode(1 januar 2026, 30 juni 2026), VurderingStatus.OPPFYLT,
+            "Fra tredje", saksbehandler, tidspunkt, b3
+        )
+        val perioder = byggPeriodevurderinger(b2, listOf(fraB3), b4, listOf(fraB3))
+        assertThat(perioder.single().vurdertIDenneBehandlingen).isFalse()
+        assertThat(perioder.single().innhold.tekst()).isEqualTo("Fra tredje")
+    }
+
+    @Test
+    fun `uendret barnetillegg er ikke ny selv om signaturen fornyes for hele grunnlaget`() {
+        val forrige = BehandlingId(1)
+        val gjeldende = BehandlingId(2)
+        val nyttTidspunkt = tidspunkt.plusSeconds(3 * 86400)
+        fun barn(ident: String, begrunnelse: String, opprettet: Instant, navn: String?) = Oppsummeringsvurdering(
+            Periode(1 januar 2026, 30 juni 2026), VurderingStatus.OPPFYLT, begrunnelse, saksbehandler, opprettet,
+            gruppe = ident, felleSignatur = true,
+            innhold = BarnetilleggInnhold(begrunnelse, true, null, ident, navn, null, false)
+        )
+
+        val perioder = byggPeriodevurderinger(
+            gjeldende,
+            listOf(barn("1", "Endret", nyttTidspunkt, "Kari"), barn("2", "Uendret", nyttTidspunkt, "Ola")),
+            forrige,
+            listOf(barn("1", "Opprinnelig", tidspunkt, null), barn("2", "Uendret", tidspunkt, null))
+        )
+
+        assertThat(perioder.map { it.vurdertIDenneBehandlingen }).containsExactly(true, false)
+        val uendret = perioder.single { !it.vurdertIDenneBehandlingen }
+        assertThat(uendret.tidligereVurderinger).isEmpty()
+        assertThat(uendret.vurdertAv?.dato).isEqualTo(java.time.LocalDate.of(2026, 1, 2))
+    }
+
+    @Test
+    fun `uendret soning er ikke ny selv om signaturen fornyes for hele grunnlaget`() {
+        val forrige = nyBehandling()
+        val repo = inMemoryRepositoryProvider.provide<InstitusjonsoppholdRepository>()
+        repo.lagreSoningsVurdering(
+            forrige.id, saksbehandler,
+            listOf(
+                Soningsvurdering(true, "Stans", 1 januar 2026),
+                Soningsvurdering(false, "Opprinnelig", 1 mars 2026)
+            )
+        )
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(forrige.id, Status.AVSLUTTET)
+        val behandling = nyBehandling(forrige)
+        Thread.sleep(5)
+        repo.lagreSoningsVurdering(
+            behandling.id, saksbehandler,
+            listOf(
+                Soningsvurdering(true, "Stans", 1 januar 2026),
+                Soningsvurdering(false, "Endret", 1 mars 2026)
+            )
+        )
+        opprettBehov(behandling, Definisjon.AVKLAR_SONINGSFORRHOLD)
+
+        val perioder = service.utled(behandling).single().vurderinger
+        assertThat(perioder.map { it.vurdertIDenneBehandlingen }).containsExactly(false, true)
+        assertThat(perioder.first().tidligereVurderinger).isEmpty()
+    }
+
+    @Test
+    fun `uendret åpen vurdering forkortet av nye perioder er videreført og står igjen som tidligere vurdering på de nye`() {
+        val forrige = BehandlingId(1)
+        val gjeldende = BehandlingId(2)
+        val gammel = Oppsummeringsvurdering(
+            Periode(4 november 2026, Tid.MAKS), VurderingStatus.OPPFYLT, "Oppfylt", saksbehandler, tidspunkt,
+            vurdertIBehandling = forrige
+        )
+        val nyIkkeOppfylt = Oppsummeringsvurdering(
+            Periode(15 desember 2026, Tid.MAKS), VurderingStatus.IKKE_OPPFYLT, "Ikke oppfylt", saksbehandler,
+            tidspunkt.plusSeconds(86400), vurdertIBehandling = gjeldende
+        )
+        val nyOppfylt = Oppsummeringsvurdering(
+            Periode(22 desember 2026, Tid.MAKS), VurderingStatus.OPPFYLT, "Oppfylt igjen", saksbehandler,
+            tidspunkt.plusSeconds(2 * 86400), vurdertIBehandling = gjeldende
+        )
+
+        val perioder = byggPeriodevurderinger(gjeldende, listOf(gammel, nyIkkeOppfylt, nyOppfylt), forrige, listOf(gammel))
+
+        assertThat(perioder.map { it.vurdertIDenneBehandlingen }).containsExactly(false, true, true)
+        assertThat(perioder.first().tom).isEqualTo(14 desember 2026)
+        assertThat(perioder.first().tidligereVurderinger).isEmpty()
+        assertThat(perioder.drop(1).map { it.tidligereVurderinger.map { v -> v.fom } })
+            .containsExactly(listOf(4 november 2026), listOf(4 november 2026))
     }
 
     private fun nyBehandling(forrige: Behandling? = null): Behandling = InMemoryBehandlingRepository.opprettBehandling(

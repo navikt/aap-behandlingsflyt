@@ -9,6 +9,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingReferanseService
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersoninfoBulkGateway
 import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
@@ -34,18 +35,21 @@ fun NormalOpenAPIRoute.vilkaarsoppsummeringApi(
                 respond(VilkårsoppsummeringResponse(emptyList()))
                 return@getGrunnlag
             }
-            val utkast = dataSource.transaction(readOnly = true) { connection ->
+            val (utkast, kortGrunnlag) = dataSource.transaction(readOnly = true) { connection ->
                 val repositoryProvider = repositoryRegistry.provider(connection)
                 val behandling = BehandlingReferanseService(repositoryProvider.provide<BehandlingRepository>())
                     .behandling(behandlingReferanse)
-                VilkårsoppsummeringService(repositoryProvider).utled(behandling)
+                val kortene = VilkårsoppsummeringService(repositoryProvider).utled(behandling)
+                kortene to VilkårsoppsummeringKortGrunnlag.hent(kortene, behandling, repositoryProvider, gatewayProvider)
             }
 
             // Navneoppslag mot eksterne tjenester skjer etter at databasetransaksjonen er lukket
             respond(
-                utkast.tilResponse(
-                    gatewayProvider.provide<AnsattInfoGateway>(),
-                    gatewayProvider.provide<EnhetGateway>()
+                kortGrunnlag.leggPå(
+                    utkast.medBarnePersoninfo(gatewayProvider.provide<PersoninfoBulkGateway>()).tilResponse(
+                        gatewayProvider.provide<AnsattInfoGateway>(),
+                        gatewayProvider.provide<EnhetGateway>()
+                    )
                 )
             )
         }

@@ -11,6 +11,7 @@ import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.fatteVedtakGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
+import no.nav.aap.behandlingsflyt.integrasjon.ident.PdlPersoninfoBulkGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NomInfoGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NorgGateway
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
@@ -241,6 +242,7 @@ private fun gatewayProvider(påskrudd: Boolean = true) = createGatewayProvider {
     if (påskrudd) register<PåskruddVilkårsoppsummering>() else register<AlleAvskruddUnleash>()
     register<NomInfoGateway>()
     register<NorgGateway>()
+    register<PdlPersoninfoBulkGateway>()
 }
 
 private fun medLesetilgang(referanse: UUID, tilgang: Boolean, test: () -> Unit) {
