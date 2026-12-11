@@ -37,7 +37,7 @@ class AvklarOvergangArbeidLøsning(
         kontekst: AvklaringsbehovKontekst,
         gatewayProvider: GatewayProvider
     ): LøsningsResultat {
-        return AvklarOvergangArbeidLøser(repositoryProvider).løs(kontekst, this)
+        return AvklarOvergangArbeidLøser(repositoryProvider, gatewayProvider).løs(kontekst, this)
     }
 
     override fun hentLagredeLøstePerioder(

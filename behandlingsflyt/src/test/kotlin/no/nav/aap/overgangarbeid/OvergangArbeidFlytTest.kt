@@ -163,7 +163,7 @@ class OvergangArbeidFlytTest : AbstraktFlytOrkestratorSnapshotTest() {
             }
 
             // 1.
-            .løsOvergangArbeid(Utfall.OPPFYLT, fom = endringsdato)
+            .løsOvergangArbeid(Utfall.OPPFYLT, fom = endringsdato.plusDays(1))
             .medKontekst {
                 assertThat( avklaringsbehovSomMåLøses.map { it.definisjon } ).doesNotContain(Definisjon.AVKLAR_OVERGANG_ARBEID)
             }
