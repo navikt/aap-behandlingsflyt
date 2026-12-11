@@ -122,13 +122,13 @@ class VurderAvslag11_27StegTest {
         steg.utfør(kontekst)
         assertThat(avklaringsbehov.hentBehovForDefinisjon(Definisjon.VURDER_AVSLAG_11_27)!!.erÅpent()).isFalse()
 
-        // Kravsteget bytter ut kravet, og avslaget på det gamle kravet ligger igjen.
+        // Kravsteget bytter ut kravet, og avslaget på det gamle kravet er nå foreldreløst.
         val nyttKrav = lagreKrav(behandling.id, antall = 1).single()
         steg.utfør(kontekst)
 
         assertThat(avklaringsbehov.hentBehovForDefinisjon(Definisjon.VURDER_AVSLAG_11_27)!!.erÅpent()).isTrue()
 
-        // Løsningen erstatter avslagene i behandlingen, så steget stopper ikke på nytt.
+        // Løsningen erstatter avslagene i behandlingen, så det foreldreløse avslaget forsvinner.
         lagreAvslag(behandling.id, listOf(nyttKrav))
         avklaringsbehov.løsAvklaringsbehov(Definisjon.VURDER_AVSLAG_11_27, "Vurdert", Bruker("Z123456"))
         steg.utfør(kontekst)

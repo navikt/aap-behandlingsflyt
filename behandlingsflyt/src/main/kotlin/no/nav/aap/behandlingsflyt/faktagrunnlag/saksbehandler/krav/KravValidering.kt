@@ -171,8 +171,8 @@ object KravValidering {
     }
 
     /**
-     * Er et krav saksbehandler har vurdert etter § 11-27 byttet ut, må det nye kravet vurderes. Ellers forsvinner
-     * avslaget uten at noen har tatt stilling til det nye kravet.
+     * Har et avslag etter § 11-27 blitt foreldreløst fordi kravet er byttet ut, må det nye kravet vurderes. Ellers
+     * forsvinner avslaget uten at noen har tatt stilling til det nye kravet.
      */
     fun validerNyeKravVurdertEtterEndredeKrav(
         før: KravOgAvslag11_27,

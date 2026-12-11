@@ -86,8 +86,8 @@ class VurderAvslag11_27Steg(
     }
 
     /**
-     * Et krav saksbehandler har vurdert etter § 11-27 er byttet ut, og det nye kravet er ikke vurdert. Løseren
-     * erstatter avslagene i behandlingen, så steget stopper ikke på nytt etter at det nye kravet er vurdert.
+     * Et avslag etter § 11-27 er foreldreløst fordi kravet er byttet ut, og det nye kravet er ikke vurdert. Løseren
+     * erstatter avslagene i behandlingen, så det foreldreløse avslaget forsvinner, og steget stopper ikke på nytt.
      */
     private fun mangler11_27VurderingAvNyttKrav(kontekst: FlytKontekstMedPerioder): Boolean {
         if (unleashGateway.isDisabled(BehandlingsflytFeature.KravManuellVurdering)) return false

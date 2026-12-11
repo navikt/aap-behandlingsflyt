@@ -49,8 +49,8 @@ class KravOgAvslag11_27(
     }
 
     /**
-     * Avslag fra [behandlingId] som peker på et krav som er byttet ut av kravsteget. Vedtatte avslag fra tidligere
-     * behandlinger teller ikke med, siden saksbehandler ikke kan fjerne dem.
+     * Foreldreløse avslag fra [behandlingId]: avslag som peker på et krav kravsteget har byttet ut. Vedtatte avslag
+     * fra tidligere behandlinger teller ikke med, siden saksbehandler ikke kan fjerne dem.
      */
     private fun avslagPåKravSomIkkeLengerErRelevant(behandlingId: BehandlingId): List<Avslag11_27Vurdering> {
         val relevanteReferanser = relevanteSøknadskravSortert().map { it.referanse }.toSet()
@@ -66,9 +66,9 @@ class KravOgAvslag11_27(
     }
 
     /**
-     * Nye krav fra [behandlingId] som må vurderes etter § 11-27 fordi et krav saksbehandler har vurdert, er byttet
-     * ut. Bytte oppdages i denne tilstanden, mens [etter] avgjør om det nye kravet er vurdert. Løseren sender
-     * tilstanden som skal lagres som [etter].
+     * Nye krav fra [behandlingId] som må vurderes etter § 11-27 fordi et avslag er foreldreløst. Foreldreløse avslag
+     * finnes i denne tilstanden, mens [etter] avgjør om det nye kravet er vurdert. Løseren sender tilstanden som
+     * skal lagres som [etter].
      */
     fun nyeKravSomMåVurderesFordiKravErByttetUt(
         behandlingId: BehandlingId,
