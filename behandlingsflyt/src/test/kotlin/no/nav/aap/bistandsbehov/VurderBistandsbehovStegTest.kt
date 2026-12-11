@@ -1,30 +1,25 @@
 package no.nav.aap.bistandsbehov
 
-import io.mockk.every
-import io.mockk.mockk
+import no.nav.aap.behandlingsflyt.arena.ArenaMigreringService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehov
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
-import no.nav.aap.behandlingsflyt.help.opprettInMemorySak
+import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
-import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovMedPeriode
-import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
-import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekstMedPerioder
-import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.FakeArenaOppslagGateway
 import no.nav.aap.behandlingsflyt.test.FakeTidligereVurderinger
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
-import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBistandRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryOvergangUføreRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVilkårsresultatRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.behandlingsflyt.test.januar
@@ -34,70 +29,67 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 
 class VurderBistandsbehovStegTest {
-    private val behandlingRepository = InMemoryBehandlingRepository
     private val gatewayProvider = createGatewayProvider {
         register<AlleAvskruddUnleash>()
+        register<FakeArenaOppslagGateway>()
     }
 
     @Test
     fun `Gjeldende vurdering er ikke god nok dersom den ikke dekker hele rettighetsperioden`() {
         val søknadsdato = 1 januar 2020
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = søknadsdato)
+//        val sak = opprettInMemorySak(søknadsdato)
+//        val behandling = behandling(sak, typeBehandling = TypeBehandling.Førstegangsbehandling)
 
-        val bistandMock: BistandRepository = mockk(relaxed = true) {
-            every { hentHvisEksisterer(any()) } returns BistandGrunnlag(
-                vurderinger = listOf(
-                    Bistandsvurdering(
-                        vurdertIBehandling = BehandlingId(1),
-                        begrunnelse = "Begrunnelse",
-                        erBehovForAktivBehandling = true,
-                        erBehovForArbeidsrettetTiltak = true,
-                        erBehovForAnnenOppfølging = false,
-                        fom = søknadsdato.plusDays(10),
-                        vurdertAv = Bruker("Z00000"),
-                        skalVurdereAapIOvergangTilArbeid = null,
-                        overgangBegrunnelse = null,
-                        opprettet = Instant.now(),
-                        tom = null
-                    )
+        InMemoryBistandRepository.lagre(
+            behandling.id, listOf(
+                Bistandsvurdering(
+                    vurdertIBehandling = BehandlingId(1),
+                    begrunnelse = "Begrunnelse",
+                    erBehovForAktivBehandling = true,
+                    erBehovForArbeidsrettetTiltak = true,
+                    erBehovForAnnenOppfølging = false,
+                    fom = søknadsdato.plusDays(10),
+                    vurdertAv = Bruker("Z00000"),
+                    skalVurdereAapIOvergangTilArbeid = null,
+                    overgangBegrunnelse = null,
+                    opprettet = Instant.now(),
+                    tom = null
                 )
             )
-        }
+        )
 
-        val sak = opprettInMemorySak(søknadsdato)
-        val behandling = behandling(sak, typeBehandling = TypeBehandling.Førstegangsbehandling)
         val kontekstMedPerioder = flytKontekstMedPerioder(sak, behandling)
 
+        InMemorySykdomRepository.lagre(
+            behandling.id, listOf(
+                Sykdomsvurdering(
+                    begrunnelse = "",
+                    harSkadeSykdomEllerLyte = true,
+                    erSkadeSykdomEllerLyteVesentligdel = true,
+                    erNedsettelseIArbeidsevneMerEnnHalvparten = true,
+                    erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = null,
+                    harNedsattArbeidsevne = ArbeidsevneNedsattValg.JA,
+                    yrkesskadeBegrunnelse = null,
+                    vurderingenGjelderFra = søknadsdato,
+                    vurderingenGjelderTil = null,
+                    vurdertAv = Bruker("Z00000"),
+                    opprettet = Instant.now(),
+                    vurdertIBehandling = behandling.id,
+                    diagnose = null
+                )
+            )
+        )
 
         val steg = VurderBistandsbehovSteg(
             unleashGateway = AlleAvskruddUnleash,
-            bistandRepository = bistandMock,
-            sykdomsRepository = mockk {
-                every { hentHvisEksisterer(any()) } returns SykdomGrunnlag(
-                    yrkesskadevurdering = null,
-                    sykdomsvurderinger = listOf(
-                        Sykdomsvurdering(
-                            begrunnelse = "",
-                            harSkadeSykdomEllerLyte = true,
-                            erSkadeSykdomEllerLyteVesentligdel = true,
-                            erNedsettelseIArbeidsevneMerEnnHalvparten = true,
-                            erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = null,
-                            harNedsattArbeidsevne = ArbeidsevneNedsattValg.JA,
-                            yrkesskadeBegrunnelse = null,
-                            vurderingenGjelderFra = søknadsdato,
-                            vurderingenGjelderTil = null,
-                            vurdertAv = Bruker("Z00000"),
-                            opprettet = Instant.now(),
-                            vurdertIBehandling = behandling.id,
-                            diagnose = null
-                        )
-                    )
-                )
-            },
+            bistandRepository = InMemoryBistandRepository,
+            sykdomsRepository = InMemorySykdomRepository,
             vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
             overgangUføreRepository = InMemoryOvergangUføreRepository,
             tidligereVurderinger = FakeTidligereVurderinger(),
             avklaringsbehovService = AvklaringsbehovService(inMemoryRepositoryProvider, gatewayProvider),
-            arenaMigreringService = mockk(relaxed = true)
+            arenaMigreringService = ArenaMigreringService(inMemoryRepositoryProvider, gatewayProvider),
         )
 
         opprettOgLøsBistandsbehov(behandling)
@@ -133,14 +125,4 @@ class VurderBistandsbehovStegTest {
         this.rettighetsperiode = sak.rettighetsperiode
     }
 
-    private fun behandling(sak: Sak, typeBehandling: TypeBehandling): Behandling =
-        behandlingRepository.opprettBehandling(
-            sakId = sak.id,
-            typeBehandling = typeBehandling,
-            forrigeBehandlingId = null,
-            vurderingsbehovOgÅrsak = VurderingsbehovOgÅrsak(
-                vurderingsbehov = listOf(VurderingsbehovMedPeriode(Vurderingsbehov.MOTTATT_SØKNAD)),
-                årsak = ÅrsakTilOpprettelse.SØKNAD
-            )
-        )
 }
