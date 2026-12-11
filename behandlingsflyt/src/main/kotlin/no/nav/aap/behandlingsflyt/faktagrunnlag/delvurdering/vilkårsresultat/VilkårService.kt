@@ -61,9 +61,8 @@ class VilkårService(
     /**
      * Tilpasser de obligatoriske vilkårene til en ny rettighetsperiode: hele perioden blir lagt inn som
      * `IKKE_VURDERT`, og vurderinger utenfor perioden fjernes. Brukes når rettighetsperioden endres etter at
-     * vilkårene er opprettet. Flyttet uendret fra `RettighetsperiodeSteg`.
+     * vilkårene er opprettet.
      */
-    @Suppress("DEPRECATION")
     fun tilpassTilRettighetsperiode(behandlingId: BehandlingId, rettighetsperiode: Periode) {
         // TODO: Hva hvis man innskrenker perioden - må innskrenke vilkår og underveis?
         val vilkårsresultat = vilkårsresultatRepository.hent(behandlingId)
