@@ -1,7 +1,6 @@
 package no.nav.aap.behandlingsflyt.prosessering.statistikk
 
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.Kvote
-import no.nav.aap.meldeplikt.MeldepliktStatus
 import no.nav.aap.behandlingsflyt.behandling.vedtak.VedtakService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.Faktagrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.beregning.BeregningsgrunnlagRepositoryImpl
@@ -29,7 +28,6 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.Beregnin
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Diagnose
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
-import no.nav.aap.behandlingsflyt.help.FakePdlGateway
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.integrasjon.statistikk.StatistikkGatewayImpl
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
@@ -77,10 +75,9 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettels
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersonOgSakService
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
-import no.nav.aap.behandlingsflyt.test.FakeApiInternGateway
-import no.nav.aap.behandlingsflyt.test.FakeArenaOppslagGateway
 import no.nav.aap.behandlingsflyt.test.Fakes
 import no.nav.aap.behandlingsflyt.test.april
+import no.nav.aap.behandlingsflyt.test.inmemorygateway.inMemoryGatewayProvider
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryMeldekortRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryMottattDokumentRepository
@@ -100,14 +97,15 @@ import no.nav.aap.komponenter.verdityper.GUnit
 import no.nav.aap.komponenter.verdityper.Prosent
 import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.komponenter.verdityper.TimerArbeid
+import no.nav.aap.meldeplikt.MeldepliktStatus
 import no.nav.aap.motor.JobbInput
 import no.nav.aap.verdityper.dokument.JournalpostId
 import no.nav.aap.verdityper.dokument.Kanal
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -117,12 +115,6 @@ import java.time.temporal.ChronoUnit
 @Tag("db")
 @Fakes
 class StatistikkJobbUtførerTest {
-    private val gatewayProvider = minimalGatewayProvider {
-        register<FakePdlGateway>()
-        register<FakeApiInternGateway>()
-        register<FakeArenaOppslagGateway>()
-    }
-
     companion object {
         private lateinit var dataSource: TestDataSource
 
@@ -149,7 +141,7 @@ class StatistikkJobbUtførerTest {
             )
 
             val sak = PersonOgSakService(
-                gatewayProvider, postgresRepositoryRegistry.provider(connection)
+                inMemoryGatewayProvider(), postgresRepositoryRegistry.provider(connection)
             ).finnEllerOpprett(
                 ident, søknadsdato = LocalDate.now().minusDays(10)
             )
@@ -326,7 +318,7 @@ class StatistikkJobbUtførerTest {
             )
 
             val sak = PersonOgSakService(
-                gatewayProvider, postgresRepositoryRegistry.provider(connection)
+                inMemoryGatewayProvider(), postgresRepositoryRegistry.provider(connection)
             ).finnEllerOpprett(
                 ident, søknadsdato = LocalDate.now().minusDays(10).plusDays(1)
             )
@@ -344,7 +336,7 @@ class StatistikkJobbUtførerTest {
                     ),
                 ),
             )
-            VedtakService(postgresRepositoryRegistry.provider(connection), gatewayProvider).lagreVedtak(
+            VedtakService(postgresRepositoryRegistry.provider(connection), inMemoryGatewayProvider()).lagreVedtak(
                 opprettetBehandling.id, vedtakstidspunkt, LocalDate.now()
             )
             beregningsgrunnlagRepository.lagre(

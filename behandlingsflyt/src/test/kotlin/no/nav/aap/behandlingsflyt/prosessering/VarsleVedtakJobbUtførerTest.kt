@@ -22,10 +22,10 @@ import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.Ident
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
+import no.nav.aap.behandlingsflyt.test.inmemorygateway.inMemoryGatewayProvider
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryUnderveisRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVedtakRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
-import no.nav.aap.behandlingsflyt.test.minimalGatewayProvider
 import no.nav.aap.komponenter.tidslinje.Segment
 import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.type.Periode
@@ -87,6 +87,11 @@ class VarsleVedtakJobbUtførerTest {
         override fun hentTjenestePensjon(ident: String): List<TjenestePensjonForhold> = tpForIdent[ident] ?: emptyList()
     }
 
+    val gatewayProvider = inMemoryGatewayProvider {
+        register<SamGateWayFake>()
+        register<FakeTjenestePensjonGateway>()
+    }
+
     @Test
     fun `varsler vedtak ved innvilgelse`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling()
@@ -100,10 +105,8 @@ class VarsleVedtakJobbUtførerTest {
         val utfører =
             VarsleVedtakJobbUtfører(
                 inMemoryRepositoryProvider,
-                minimalGatewayProvider {
-                    register<SamGateWayFake>()
-                    register<FakeTjenestePensjonGateway>()
-                })
+                gatewayProvider
+            )
 
         val input = JobbInput(VarsleVedtakJobbUtfører.Companion).medPayload(behandling.id)
         utfører.utfør(input)

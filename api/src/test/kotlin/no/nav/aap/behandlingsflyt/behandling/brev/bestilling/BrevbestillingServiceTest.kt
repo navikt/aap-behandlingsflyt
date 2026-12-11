@@ -6,12 +6,11 @@ import no.nav.aap.behandlingsflyt.behandling.brev.VedtakEndring
 import no.nav.aap.behandlingsflyt.flyt.testutil.FakeBrevbestillingGateway
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import no.nav.aap.behandlingsflyt.test.FakeOppgavestyringGateway
+import no.nav.aap.behandlingsflyt.test.inmemorygateway.inMemoryGatewayProvider
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBrevbestillingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
-import no.nav.aap.behandlingsflyt.test.minimalGatewayProvider
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -381,7 +380,8 @@ class BrevbestillingServiceTest {
         return BrevbestillingService(
             signaturService = SignaturService(
                 inMemoryRepositoryProvider,
-                minimalGatewayProvider { register<FakeOppgavestyringGateway>() }),
+                inMemoryGatewayProvider()
+            ),
             brevbestillingGateway = brevbestillingGateway,
             brevbestillingRepository = InMemoryBrevbestillingRepository,
             behandlingRepository = InMemoryBehandlingRepository,

@@ -10,17 +10,14 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.formkrav.FormkravVurdering
 import no.nav.aap.behandlingsflyt.flyt.steg.FantVentebehov
 import no.nav.aap.behandlingsflyt.flyt.steg.Fullført
 import no.nav.aap.behandlingsflyt.flyt.steg.Ventebehov
-import no.nav.aap.behandlingsflyt.flyt.testutil.FakeBrevbestillingGateway
 import no.nav.aap.behandlingsflyt.help.flytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgKlage
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
-import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
-import no.nav.aap.behandlingsflyt.test.FakeOppgavestyringGateway
+import no.nav.aap.behandlingsflyt.test.inmemorygateway.inMemoryGatewayProvider
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBrevbestillingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryFormkravRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
-import no.nav.aap.behandlingsflyt.test.minimalGatewayProvider
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -28,17 +25,13 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import java.time.Instant
 import java.time.LocalDate
-import java.util.UUID
+import java.util.*
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status as AvklaringsbehovStatus
 
 @Execution(ExecutionMode.SAME_THREAD)
 class FormkravStegTest {
     private val klage = opprettInMemorySakOgKlage().third
-    private val gatewayProvider = minimalGatewayProvider {
-        register<AlleAvskruddUnleash>()
-        register<FakeOppgavestyringGateway>()
-        register<FakeBrevbestillingGateway>()
-    }
+    private val gatewayProvider = inMemoryGatewayProvider()
     private val brevbestillingService = BrevbestillingService(inMemoryRepositoryProvider, gatewayProvider)
     private val avklaringsbehovene = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(klage.id)
     private val formkravRepository = InMemoryFormkravRepository
@@ -56,8 +49,6 @@ class FormkravStegTest {
         vurdertAv = Bruker("saksbehandler"),
         opprettet = Instant.now()
     )
-
-//    }
 
     @Test
     fun `oppretter avklaringsbehov for formkrav når vurderingen mangler`() {
