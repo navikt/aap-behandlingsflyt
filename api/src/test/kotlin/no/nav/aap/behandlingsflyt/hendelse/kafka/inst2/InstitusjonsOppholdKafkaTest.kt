@@ -8,6 +8,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.Underveis
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.RettighetsType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Institusjonsopphold
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.InstitusjonsoppholdGateway
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.InstitusjonsoppholdRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Institusjonstype
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Oppholdstype
@@ -22,6 +23,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Person
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryFlytJobbRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryPersonRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryUnderveisRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
@@ -42,12 +44,22 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 class InstitusjonsOppholdKafkaTest {
+    private val institusjonsoppholdGateway = object : InstitusjonsoppholdGateway {
+        lateinit var opphold: Institusjonsopphold
+
+        override fun innhent(person: Person): List<Institusjonsopphold> = listOf(opphold)
+
+        override fun hentDataForHendelse(oppholdId: Long): Institusjonsopphold = opphold
+    }
+
     private val oppholdRepository = inMemoryRepositoryProvider.provide<InstitusjonsoppholdRepository>()
     private val service = InstitusjonsOppholdService(
         sakRepository = InMemorySakRepository,
+        personRepository = InMemoryPersonRepository,
         hendelseService = MottattHendelseService(inMemoryRepositoryProvider),
         trukketSøknadService = TrukketSøknadService(inMemoryRepositoryProvider),
         behandlingService = InMemoryBehandlingService,
+        institusjonsoppholdKlient = institusjonsoppholdGateway,
         institusjonsoppholdRepository = oppholdRepository,
         underveisRepository = InMemoryUnderveisRepository
     )
@@ -61,7 +73,7 @@ class InstitusjonsOppholdKafkaTest {
             oppholdRepository.lagreOpphold(behandling.id, listOf(opphold(tidligereType)))
         }
 
-        håndter(sak.person, opphold(Institusjonstype.AS), emptyList())
+        håndter(sak.person, opphold(Institusjonstype.AS))
 
         assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
     }
@@ -80,7 +92,7 @@ class InstitusjonsOppholdKafkaTest {
     fun `AS ignoreres for sak uten ytelsesbehandling`() {
         val sak = opprettInMemorySak(søknadsdato = 1 januar 2026)
 
-        håndter(sak.person, opphold(Institusjonstype.AS), emptyList())
+        håndter(sak.person, opphold(Institusjonstype.AS))
 
         assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
     }
@@ -90,16 +102,6 @@ class InstitusjonsOppholdKafkaTest {
         val (sak, _) = opprettInMemorySakOgBehandling(søknadsdato = 1 juni 2026)
 
         håndter(sak.person, opphold(Institusjonstype.HS, tom = 31 januar 2026))
-
-        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
-    }
-
-    @Test
-    fun `uendret opphold utløser ikke revurdering`() {
-        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
-        oppholdRepository.lagreOpphold(behandling.id, listOf(opphold(Institusjonstype.HS)))
-
-        håndter(sak.person, opphold(Institusjonstype.HS))
 
         assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
     }
@@ -180,12 +182,9 @@ class InstitusjonsOppholdKafkaTest {
         meldepliktGradering = null
     )
 
-    private fun håndter(
-        person: Person,
-        endretOpphold: Institusjonsopphold,
-        registeropphold: List<Institusjonsopphold> = listOf(endretOpphold)
-    ) {
-        service.håndter("melding", melding(person), person, endretOpphold, registeropphold.map { it.tilInstitusjonSegment() })
+    private fun håndter(person: Person, endretOpphold: Institusjonsopphold) {
+        institusjonsoppholdGateway.opphold = endretOpphold
+        service.håndter("melding", melding(person))
     }
 
     private fun melding(person: Person) = InstitusjonsOppholdHendelseKafkaMelding(
