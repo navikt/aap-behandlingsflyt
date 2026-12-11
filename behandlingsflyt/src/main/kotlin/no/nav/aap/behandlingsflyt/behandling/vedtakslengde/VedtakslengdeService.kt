@@ -449,6 +449,10 @@ class VedtakslengdeService(
     private fun gyldigeAvslagsårsakerForAutomatiskBehandlingProd() =
         setOf(
             Avslagsårsak.BRUKER_OVER_67,
+            Avslagsårsak.IKKE_MEDLEM,
+            Avslagsårsak.ORDINÆRKVOTE_BRUKT_OPP,
+            Avslagsårsak.IKKE_RETT_UNDER_STRAFFEGJENNOMFØRING,
+            Avslagsårsak.ANNEN_FULL_YTELSE
         )
 }
 
