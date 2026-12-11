@@ -13,12 +13,15 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 object InMemoryUnderveisRepository : UnderveisRepository {
-    private val grunnlag = ConcurrentHashMap<BehandlingId, UnderveisGrunnlag>()
-    private val id = AtomicLong(0)
-    private val ubesvartePerioder = ConcurrentHashMap<SakId, List<Periode>>()
+    private val lock = Any()
+    private val grunnlag = HashMap<BehandlingId, UnderveisGrunnlag>()
+    private var id = 0L
+    private val ubesvartePerioder = HashMap<SakId, List<Periode>>()
 
     fun settUbesvarte(sakId: SakId, perioder: List<Periode>) {
-        ubesvartePerioder[sakId] = perioder
+        synchronized(lock) {
+            ubesvartePerioder[sakId] = perioder
+        }
     }
 
     override fun hent(behandlingId: BehandlingId): UnderveisGrunnlag {
@@ -26,18 +29,20 @@ object InMemoryUnderveisRepository : UnderveisRepository {
     }
 
     override fun hentHvisEksisterer(behandlingId: BehandlingId): UnderveisGrunnlag? {
-        return grunnlag[behandlingId]
+        return synchronized(lock) { grunnlag[behandlingId] }
     }
 
     override fun hentBulk(behandlingIds: List<BehandlingId>): Map<BehandlingId, UnderveisGrunnlag> {
-        return grunnlag.filterKeys { it in behandlingIds }
+        return synchronized(lock) { grunnlag.filterKeys { it in behandlingIds } }
     }
 
     override fun lagre(behandlingId: BehandlingId, underveisperioder: List<Underveisperiode>, input: Faktagrunnlag) {
-        grunnlag[behandlingId] = UnderveisGrunnlag(
-            id = id.getAndIncrement(),
-            perioder = underveisperioder,
-        )
+        synchronized(lock) {
+            grunnlag[behandlingId] = UnderveisGrunnlag(
+                id = id++,
+                perioder = underveisperioder,
+            )
+        }
     }
 
     override fun hentSakerForGRegulering(datoForGJustering: LocalDate, nyttGrunnbeløp: Beløp): Set<SakId> {
@@ -49,14 +54,16 @@ object InMemoryUnderveisRepository : UnderveisRepository {
     }
 
     override fun hentUbesvarteMeldeperioderForDollyJobb(sakIds: List<SakId>, idag: LocalDate): Map<SakId, List<Periode>> {
-        return ubesvartePerioder.filterKeys { it in sakIds }
+        return synchronized(lock) { ubesvartePerioder.filterKeys { it in sakIds } }
     }
 
     override fun kopier(fraBehandling: BehandlingId, tilBehandling: BehandlingId) {
-        TODO("Not yet implemented")
+        synchronized(lock) {
+            grunnlag[fraBehandling]?.let { grunnlag[tilBehandling] = it }
+        }
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        grunnlag.remove(behandlingId)
+        synchronized(lock) { grunnlag.remove(behandlingId) }
     }
 }

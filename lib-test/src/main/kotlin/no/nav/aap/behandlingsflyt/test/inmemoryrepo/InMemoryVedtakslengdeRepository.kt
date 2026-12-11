@@ -36,7 +36,7 @@ object InMemoryVedtakslengdeRepository: VedtakslengdeRepository {
         tilBehandling: BehandlingId
     ) {
         synchronized(lock) {
-            grunnlag.put(tilBehandling, grunnlag.getValue(fraBehandling))
+            grunnlag[tilBehandling] = grunnlag[fraBehandling] ?: return@synchronized
         }
     }
 
