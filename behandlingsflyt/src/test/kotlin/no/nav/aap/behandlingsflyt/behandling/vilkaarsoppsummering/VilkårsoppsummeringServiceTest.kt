@@ -213,7 +213,7 @@ class VilkårsoppsummeringServiceTest {
     }
 
     @Test
-    fun `kortet viser hvem som kvalitetssikret og besluttet, og om vurderingen ble sendt tilbake`() {
+    fun `avklaringsbehovet viser hvem som kvalitetssikret og besluttet, og om vurderingen ble sendt tilbake`() {
         val behandling = nyBehandling()
         opprettBehov(behandling, Definisjon.AVKLAR_BISTANDSBEHOV)
         InMemoryBistandRepository.lagre(behandling.id, listOf(bistand(behandling)))
@@ -621,6 +621,30 @@ class VilkårsoppsummeringServiceTest {
         val perioder = service.utled(behandling).single().vurderinger
         assertThat(perioder.map { it.vurdertIDenneBehandlingen }).containsExactly(false, true)
         assertThat(perioder.first().tidligereVurderinger).isEmpty()
+    }
+
+    @Test
+    fun `uendret soning med forkortet periode er videreført uten opphavsbehandling`() {
+        val forrige = BehandlingId(1)
+        val gjeldende = BehandlingId(2)
+        val nyttTidspunkt = tidspunkt.plusSeconds(86400)
+        fun soning(periode: Periode, begrunnelse: String, opprettet: Instant) = Oppsummeringsvurdering(
+            periode, VurderingStatus.OPPFYLT, begrunnelse, saksbehandler, opprettet,
+            gruppe = Unit, felleSignatur = true
+        )
+
+        val perioder = byggPeriodevurderinger(
+            gjeldende,
+            listOf(
+                soning(Periode(1 januar 2026, 28 februar 2026), "Stans", nyttTidspunkt),
+                soning(Periode(1 mars 2026, Tid.MAKS), "Opphold", nyttTidspunkt)
+            ),
+            forrige,
+            listOf(soning(Periode(1 januar 2026, Tid.MAKS), "Stans", tidspunkt))
+        )
+
+        assertThat(perioder.map { it.vurdertIDenneBehandlingen }).containsExactly(false, true)
+        assertThat(perioder.first().vurdertAv?.dato).isEqualTo(java.time.LocalDate.of(2026, 1, 2))
     }
 
     @Test

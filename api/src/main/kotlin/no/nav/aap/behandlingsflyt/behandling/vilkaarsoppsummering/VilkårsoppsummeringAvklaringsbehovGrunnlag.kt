@@ -13,20 +13,20 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryProvider
 
-/** Grunnlag som bare enkelte kort trenger i tillegg til vurderingene, hentet i samme kall som oppsummeringen. */
-internal class VilkårsoppsummeringKortGrunnlag(
+/** Grunnlag som bare enkelte behov trenger i tillegg til vurderingene, hentet i samme kall som oppsummeringen. */
+internal class VilkårsoppsummeringAvklaringsbehovGrunnlag(
     val foreløpigBehandlingsutfall: TidligereVurderingerDto?,
     val samordningGrunnlag: SamordningGraderingOppsummeringGrunnlagDto?,
 ) {
-    override fun toString() = "VilkårsoppsummeringKortGrunnlag"
+    override fun toString() = "VilkårsoppsummeringAvklaringsbehovGrunnlag"
 
-    /** Legger grunnlaget på kortene som viser det. */
+    /** Legger grunnlaget på avklaringsbehovene som viser det. */
     fun leggPå(response: VilkårsoppsummeringResponse) = response.copy(
-        avklaringsbehov = response.avklaringsbehov.map { kort ->
-            when (kort.avklaringsbehovKode) {
-                SKRIV_SYKDOMSVURDERING_BREV_KODE -> kort.copy(foreløpigBehandlingsutfall = foreløpigBehandlingsutfall)
-                AVKLAR_SAMORDNING_GRADERING_KODE -> kort.copy(samordningGrunnlag = samordningGrunnlag)
-                else -> kort
+        avklaringsbehov = response.avklaringsbehov.map { behov ->
+            when (behov.avklaringsbehovKode) {
+                SKRIV_SYKDOMSVURDERING_BREV_KODE -> behov.copy(foreløpigBehandlingsutfall = foreløpigBehandlingsutfall)
+                AVKLAR_SAMORDNING_GRADERING_KODE -> behov.copy(samordningGrunnlag = samordningGrunnlag)
+                else -> behov
             }
         }
     )
@@ -35,14 +35,14 @@ internal class VilkårsoppsummeringKortGrunnlag(
         private val SKRIV_SYKDOMSVURDERING_BREV_KODE = Definisjon.SKRIV_SYKDOMSVURDERING_BREV.kode
         private val AVKLAR_SAMORDNING_GRADERING_KODE = Definisjon.AVKLAR_SAMORDNING_GRADERING.kode
 
-        /** Henter bare grunnlaget for kortene som finnes i oppsummeringen. */
+        /** Henter bare grunnlaget for avklaringsbehovene som finnes i oppsummeringen. */
         fun hent(
-            kortene: List<AvklaringsbehovVurderinger>,
+            avklaringsbehovene: List<AvklaringsbehovVurderinger>,
             behandling: Behandling,
             repositoryProvider: RepositoryProvider,
             gatewayProvider: GatewayProvider,
-        ): VilkårsoppsummeringKortGrunnlag {
-            val koder: Set<AvklaringsbehovKode> = kortene.map { it.avklaringsbehovKode }.toSet()
+        ): VilkårsoppsummeringAvklaringsbehovGrunnlag {
+            val koder: Set<AvklaringsbehovKode> = avklaringsbehovene.map { it.avklaringsbehovKode }.toSet()
 
             val foreløpigBehandlingsutfall = if (SKRIV_SYKDOMSVURDERING_BREV_KODE in koder) {
                 utledForeløpigBehandlingsutfall(
@@ -63,7 +63,7 @@ internal class VilkårsoppsummeringKortGrunnlag(
                 )
             } else null
 
-            return VilkårsoppsummeringKortGrunnlag(foreløpigBehandlingsutfall, samordningGrunnlag)
+            return VilkårsoppsummeringAvklaringsbehovGrunnlag(foreløpigBehandlingsutfall, samordningGrunnlag)
         }
     }
 }

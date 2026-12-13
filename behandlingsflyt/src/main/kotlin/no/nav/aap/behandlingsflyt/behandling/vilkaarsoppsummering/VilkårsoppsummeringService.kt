@@ -61,7 +61,7 @@ internal data class Oppsummeringsvurdering(
     val vurdertIBehandling: BehandlingId? = null,
     // Flere barn, ytelser og krav kan vurderes uavhengig i samme avklaringsbehov.
     val gruppe: Any = Unit,
-    // Kort med flere spørsmål og svar har egen innholdstype. Uten den vises bare begrunnelsen.
+    // Avklaringsbehov med flere spørsmål og svar har egen innholdstype. Uten den vises bare begrunnelsen.
     val innhold: VurderingInnhold? = null,
     // Bruker og tidspunkt gjelder hele grunnlaget og fornyes også for vurderinger som ikke er endret (barnetillegg).
     val felleSignatur: Boolean = false
@@ -196,7 +196,10 @@ private class Behandlingskjede(
         val forrige = forrigeUtenInnhold[vurdering.videreføringsnøkkel()]
             ?.takeIf { forrigeBehandlingId != null && posisjonForrige <= requireNotNull(posisjon(lestFraBehandling)) }
             ?: return vurdering.copy(vurdertIBehandling = lestFraBehandling)
-        // Den uendrede vurderingen beholder den opprinnelige signaturen når den ikke er unik for vurderingen.
+        // TODO: Felles signatur fornyes for hele grunnlaget ved hver lagring. Hvis bare barn 2 endres i B, får barn 1
+        //  B-signaturen, og C viser den i stedet for signaturen fra siste reelle endring. Å gå bakover i kjeden gir mange
+        //  oppslag ved lange kjeder. Bedre løsning: løserne for barnetillegg og soning beholder vurdertAv/opprettet
+        //  per uendret vurdering, så signaturen ikke fornyes.
         val signatur = if (vurdering.felleSignatur) forrige else vurdering
         return vurdering.copy(
             vurdertIBehandling = forrigeBehandlingId,
@@ -260,9 +263,10 @@ private fun Oppsummeringsvurdering.tilPeriodevurdering(
     historiske
 )
 
+// Sluttdatoen er avledet av neste vurdering, så en forkortet periode er fortsatt samme vurdering.
 private fun Oppsummeringsvurdering.videreføringsnøkkel() =
     if (felleSignatur) {
-        copy(bruker = null, opprettet = null, innhold = (innhold as? BarnetilleggInnhold)?.copy(ident = null, navn = null, fødselsdato = null, erFolkeregisterbarn = false))
+        copy(bruker = null, opprettet = null, periode = periode?.let { Periode(it.fom, Tid.MAKS) }, innhold = (innhold as? BarnetilleggInnhold)?.copy(ident = null, navn = null, fødselsdato = null, erFolkeregisterbarn = false))
     } else {
         copy(innhold = null)
     }

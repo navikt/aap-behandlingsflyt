@@ -35,17 +35,17 @@ fun NormalOpenAPIRoute.vilkaarsoppsummeringApi(
                 respond(VilkårsoppsummeringResponse(emptyList()))
                 return@getGrunnlag
             }
-            val (utkast, kortGrunnlag) = dataSource.transaction(readOnly = true) { connection ->
+            val (utkast, avklaringsbehovGrunnlag) = dataSource.transaction(readOnly = true) { connection ->
                 val repositoryProvider = repositoryRegistry.provider(connection)
                 val behandling = BehandlingReferanseService(repositoryProvider.provide<BehandlingRepository>())
                     .behandling(behandlingReferanse)
-                val kortene = VilkårsoppsummeringService(repositoryProvider).utled(behandling)
-                kortene to VilkårsoppsummeringKortGrunnlag.hent(kortene, behandling, repositoryProvider, gatewayProvider)
+                val avklaringsbehovene = VilkårsoppsummeringService(repositoryProvider).utled(behandling)
+                avklaringsbehovene to VilkårsoppsummeringAvklaringsbehovGrunnlag.hent(avklaringsbehovene, behandling, repositoryProvider, gatewayProvider)
             }
 
             // Navneoppslag mot eksterne tjenester skjer etter at databasetransaksjonen er lukket
             respond(
-                kortGrunnlag.leggPå(
+                avklaringsbehovGrunnlag.leggPå(
                     utkast.medBarnePersoninfo(gatewayProvider.provide<PersoninfoBulkGateway>()).tilResponse(
                         gatewayProvider.provide<AnsattInfoGateway>(),
                         gatewayProvider.provide<EnhetGateway>()

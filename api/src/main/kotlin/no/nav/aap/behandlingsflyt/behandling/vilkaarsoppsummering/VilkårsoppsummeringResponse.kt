@@ -18,9 +18,9 @@ data class AvklaringsbehovVurderingerDto(
     val vurderinger: List<PeriodevurderingDto>,
     val kvalitetssikretAv: VurdertAvResponse? = null,
     val besluttetAv: VurdertAvResponse? = null,
-    /** Foreløpig utfall. Kun satt for kortet «Individuell begrunnelse». */
+    /** Foreløpig utfall. Kun satt for avklaringsbehovet «Individuell begrunnelse». */
     val foreløpigBehandlingsutfall: TidligereVurderingerDto? = null,
-    /** Grunnlag fra søknad og register. Kun satt for kortet «Samordning gradering». */
+    /** Grunnlag fra søknad og register. Kun satt for avklaringsbehovet «Samordning gradering». */
     val samordningGrunnlag: SamordningGraderingOppsummeringGrunnlagDto? = null,
 ) {
     override fun toString() = "AvklaringsbehovVurderingerDto"

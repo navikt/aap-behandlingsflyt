@@ -5,22 +5,22 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-class VilkårsoppsummeringKortGrunnlagTest {
+class VilkårsoppsummeringAvklaringsbehovGrunnlagTest {
     private val utfall = TidligereVurderingerDto(emptyList())
     private val samordning = SamordningGraderingOppsummeringGrunnlagDto(ytelser = emptyList(), mottarSykepenger = true)
-    private val grunnlag = VilkårsoppsummeringKortGrunnlag(utfall, samordning)
+    private val grunnlag = VilkårsoppsummeringAvklaringsbehovGrunnlag(utfall, samordning)
 
-    private fun kort(definisjon: Definisjon) =
+    private fun behov(definisjon: Definisjon) =
         AvklaringsbehovVurderingerDto(avklaringsbehovKode = definisjon.kode, vurderinger = emptyList())
 
     @Test
-    fun `legger grunnlaget bare på kortene som viser det`() {
+    fun `legger grunnlaget bare på avklaringsbehovene som viser det`() {
         val resultat = grunnlag.leggPå(
             VilkårsoppsummeringResponse(
                 listOf(
-                    kort(Definisjon.SKRIV_SYKDOMSVURDERING_BREV),
-                    kort(Definisjon.AVKLAR_SAMORDNING_GRADERING),
-                    kort(Definisjon.AVKLAR_SYKDOM),
+                    behov(Definisjon.SKRIV_SYKDOMSVURDERING_BREV),
+                    behov(Definisjon.AVKLAR_SAMORDNING_GRADERING),
+                    behov(Definisjon.AVKLAR_SYKDOM),
                 )
             )
         ).avklaringsbehov

@@ -21,7 +21,7 @@ class BarnePersoninfoMapperTest {
 
     @Test
     fun `fyller inn navn og fødselsdato for alle barn i ett oppslag`() {
-        val resultat = listOf(kort(barn("111"), barn("222"))).medBarnePersoninfo(gateway)
+        val resultat = listOf(behov(barn("111"), barn("222"))).medBarnePersoninfo(gateway)
 
         val innhold = resultat.single().vurderinger.map { it.innhold as BarnetilleggInnhold }
         assertThat(oppslag).isEqualTo(1)
@@ -34,7 +34,7 @@ class BarnePersoninfoMapperTest {
     fun `slår ikke opp barn som allerede har navn og fødselsdato`() {
         val kjent = barn("111", navn = "Ola Nordmann", fødselsdato = LocalDate.of(2019, 1, 1))
 
-        val resultat = listOf(kort(kjent)).medBarnePersoninfo(gateway)
+        val resultat = listOf(behov(kjent)).medBarnePersoninfo(gateway)
 
         assertThat(oppslag).isZero()
         assertThat((resultat.single().vurderinger.single().innhold as BarnetilleggInnhold).navn).isEqualTo("Ola Nordmann")
@@ -44,7 +44,7 @@ class BarnePersoninfoMapperTest {
     fun `beholder barnet med ident når oppslaget feiler`() {
         feiler = true
 
-        val resultat = listOf(kort(barn("111"))).medBarnePersoninfo(gateway)
+        val resultat = listOf(behov(barn("111"))).medBarnePersoninfo(gateway)
 
         val innhold = resultat.single().vurderinger.single().innhold as BarnetilleggInnhold
         assertThat(innhold.ident).isEqualTo("111")
@@ -54,7 +54,7 @@ class BarnePersoninfoMapperTest {
     private fun barn(ident: String, navn: String? = null, fødselsdato: LocalDate? = null) =
         BarnetilleggInnhold("Begrunnelse", true, null, ident, navn, fødselsdato, false)
 
-    private fun kort(vararg barn: BarnetilleggInnhold) = AvklaringsbehovVurderinger(
+    private fun behov(vararg barn: BarnetilleggInnhold) = AvklaringsbehovVurderinger(
         Definisjon.AVKLAR_BARNETILLEGG.kode,
         barn.map { Periodevurdering(LocalDate.of(2025, 1, 1), null, null, it, true, null, emptyList()) }
     )

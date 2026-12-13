@@ -8,7 +8,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersoninfoBulkGateway
  * Alle barna slås opp i ett kall. Feiler oppslaget, vises barnet med ident alene.
  */
 internal fun List<AvklaringsbehovVurderinger>.medBarnePersoninfo(gateway: PersoninfoBulkGateway): List<AvklaringsbehovVurderinger> {
-    val manglerNavn = flatMap { kort -> kort.vurderinger }
+    val manglerNavn = flatMap { behov -> behov.vurderinger }
         .flatMap { periode -> listOf(periode.innhold) + periode.tidligereVurderinger.map { it.innhold } }
         .filterIsInstance<BarnetilleggInnhold>()
         .filter { it.ident != null && (it.navn == null || it.fødselsdato == null) }
@@ -31,8 +31,8 @@ internal fun List<AvklaringsbehovVurderinger>.medBarnePersoninfo(gateway: Person
         )
     }
 
-    return map { kort ->
-        kort.copy(vurderinger = kort.vurderinger.map { periode ->
+    return map { behov ->
+        behov.copy(vurderinger = behov.vurderinger.map { periode ->
             periode.copy(
                 innhold = periode.innhold.beriket(),
                 tidligereVurderinger = periode.tidligereVurderinger.map { it.copy(innhold = it.innhold.beriket()) }
