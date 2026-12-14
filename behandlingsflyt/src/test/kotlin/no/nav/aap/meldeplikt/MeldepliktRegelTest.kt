@@ -1726,6 +1726,66 @@ Mo Tu We Th Fr Sa Su      Mo Tu We Th Fr Sa Su      Mo Tu We Th Fr Sa Su
     }
 
     @Test
+    fun `brudd på meldeplikten består når stans tilbake i tid senere oppheves av ny innvilgelse`() {
+        // Bruker kunne melde seg fra 28. desember, men gjorde det ikke. 20. januar stanses AAP fra 28. desember.
+        // 20. april innvilges det igjen med virkning fra 28. desember, og neste meldekort kommer 3. mai.
+        val rettighetsperiode = Periode(30 november 2026, 30 mai 2027)
+        val input = tomUnderveisInput(
+            rettighetsperiode = rettighetsperiode,
+            vedtaksdatoFørstegangsbehandling = 1 september 2026,
+            innsendingsTidspunkt = mapOf(
+                14 desember 2026 to JournalpostId("1"),
+                3 mai 2027 to JournalpostId("2"),
+            ),
+        ).copy(
+            vedtakshistorikk = listOf(
+                vedtak(1 september 2026, Periode(30 november 2026, 30 mai 2027)),
+                vedtak(20 januar 2027, Periode(30 november 2026, 27 desember 2026)),
+                vedtak(20 april 2027, Periode(30 november 2026, 30 mai 2027)),
+            )
+        )
+
+        assertVurdering(
+            vurder(input), rettighetsperiode,
+            Forventer(30 november 2026, 13 desember 2026, MeldepliktVurdering.FørsteMeldeperiodeMedRett),
+            Forventer(14 desember 2026, 27 desember 2026, MeldepliktVurdering.MeldtSeg(JournalpostId("1"), 14 desember 2026)),
+            // Vedtaket som gjaldt da periodene startet, ga rett: bruker kunne melde seg.
+            Forventer(28 desember 2026, 24 januar 2027, MeldepliktVurdering.IkkeMeldtSeg),
+            // Stansen var gjeldende vedtak da disse periodene startet.
+            Forventer(25 januar 2027, 2 mai 2027, MeldepliktVurdering.FørVedtak),
+            Forventer(3 mai 2027, 16 mai 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("2"), 3 mai 2027)),
+            Forventer(17 mai 2027, 30 mai 2027, MeldepliktVurdering.IkkeMeldtSeg),
+        )
+    }
+
+    @Test
+    fun `stans etter meldefristen og gjeninnvilgelse etter meldeperioden gir ikke meldt seg`() {
+        // Meldeperioden starter 30. november med frist 7. desember. Bruker melder seg ikke.
+        // 9. desember stanses AAP fra 30. november. 14. desember (i dag) innvilges det igjen fra 30. november.
+        val rettighetsperiode = Periode(16 november 2026, 10 januar 2027)
+        val input = tomUnderveisInput(
+            rettighetsperiode = rettighetsperiode,
+            vedtaksdatoFørstegangsbehandling = 1 september 2026,
+        ).copy(
+            vedtakshistorikk = listOf(
+                vedtak(1 september 2026, rettighetsperiode),
+                vedtak(13 desember 2026, Periode(16 november 2026, 29 november 2026)),
+            ),
+            antattVedtaksdato = 14 desember 2026,
+        )
+
+        assertVurdering(
+            vurder(input), rettighetsperiode,
+            Forventer(16 november 2026, 29 november 2026, MeldepliktVurdering.FørsteMeldeperiodeMedRett),
+            // Vedtaket som gjaldt da perioden startet, ga rett, og fristen gikk ut før stansen.
+            Forventer(30 november 2026, 13 desember 2026, MeldepliktVurdering.IkkeMeldtSeg),
+            // Stansen gjaldt da perioden startet. Vedtak fattet samme dag som perioden starter, regnes ikke med.
+            Forventer(14 desember 2026, 27 desember 2026, MeldepliktVurdering.FørVedtak),
+            Forventer(28 desember 2026, 10 januar 2027, MeldepliktVurdering.IkkeMeldtSeg),
+        )
+    }
+
+    @Test
     fun `gjeninnvilgelse uten tilbakevirkning gir fritak i første meldeperiode med rett`() {
         // Stans fra 21. januar. 20. april innvilges det igjen fra 3. mai.
         val rettighetsperiode = Periode(28 desember 2026, 30 mai 2027)
