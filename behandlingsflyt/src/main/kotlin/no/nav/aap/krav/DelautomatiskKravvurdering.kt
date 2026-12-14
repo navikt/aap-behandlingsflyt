@@ -111,7 +111,10 @@ class DelautomatiskKravvurdering(
         val alleVurderinger = KravGrunnlag(vedtatteVurderinger + vurderingerIBehandling)
         val (alleredeVurderteSøknader, søknaderUtenVurdering) =
             søknaderIBehandling.partition { alleVurderinger.harVurderingFor(it) }
-        if (søknaderUtenVurdering.isEmpty()) return Resultat(automatiskeVurderingerFraForrigeKjøring, emptyList())
+        if (søknaderUtenVurdering.isEmpty()) return Resultat(
+            automatiskeVurderinger = automatiskeVurderingerFraForrigeKjøring,
+            søknaderTilManuellVurdering = emptyList()
+        )
 
         val senesteMottattDatoBlantVurderte = alleredeVurderteSøknader.maxOfOrNull { it.mottattDato }
         val harSøknadPåEllerFørVurdert = senesteMottattDatoBlantVurderte != null &&
@@ -141,12 +144,14 @@ class DelautomatiskKravvurdering(
         kravOgAvslag: KravOgAvslag11_27
     ): Resultat {
         val søknader = søknaderUtenVurdering.sortedBy { it.mottattDato }
-        if (søknader.isEmpty()) return Resultat(emptySet(), emptyList())
+        if (søknader.isEmpty()) return Resultat(
+            automatiskeVurderinger = emptySet(), søknaderTilManuellVurdering = emptyList()
+        )
 
         val eksisterendeKrav = kravOgAvslag.relevanteSøknadskravSortert()
         val ikkeAvslåtteKrav = kravOgAvslag.ikkeAvslåtteKrav()
         val avslåtteKrav = eksisterendeKrav.filter { kravOgAvslag.harAvslag11_27(it) }
-        
+
         // Hver gren er en rad i tabellen i klassens KDoc. Siste gren er «Bare krav med avslag».
         return when {
             ikkeAvslåtteKrav.size > 1 ->
@@ -179,12 +184,15 @@ class DelautomatiskKravvurdering(
         val tilleggsopplysningerEtterKrav = søknaderEtterKrav.map(::tilleggsopplysning)
 
         if (søknaderFørKrav.isEmpty()) {
-            return Resultat(tilleggsopplysningerEtterKrav.toSet(), emptyList())
+            return Resultat(
+                automatiskeVurderinger = tilleggsopplysningerEtterKrav.toSet(),
+                søknaderTilManuellVurdering = emptyList()
+            )
         }
         if (ikkeAvslåttKrav.vurdertIBehandling == behandlingId && !ikkeAvslåttKrav.erAutomatiskVurdert()) {
             return Resultat(
-                tilleggsopplysningerEtterKrav.toSet(),
-                søknaderFørKrav.map {
+                automatiskeVurderinger = tilleggsopplysningerEtterKrav.toSet(),
+                søknaderTilManuellVurdering = søknaderFørKrav.map {
                     SøknadTilManuellVurdering(it.journalpostId, "søknad før krav saksbehandler har vurdert")
                 }
             )
@@ -227,8 +235,8 @@ class DelautomatiskKravvurdering(
         val (søknaderEtterKrav, søknaderPåEllerFørKrav) =
             søknader.partition { it.mottattDato.isAfter(ikkeAvslåttKrav.søknadsdato.dato) }
         return Resultat(
-            søknaderEtterKrav.map(::tilleggsopplysning).toSet(),
-            søknaderPåEllerFørKrav.map {
+            automatiskeVurderinger = søknaderEtterKrav.map(::tilleggsopplysning).toSet(),
+            søknaderTilManuellVurdering = søknaderPåEllerFørKrav.map {
                 SøknadTilManuellVurdering(
                     it.journalpostId,
                     "søknad på eller før ikke-avslått krav, og saken har avslag etter § 11-27"
@@ -259,7 +267,9 @@ class DelautomatiskKravvurdering(
     }
 
     private fun alleTilManuellVurdering(søknader: List<Søknad>, årsak: String) =
-        Resultat(emptySet(), søknader.map { SøknadTilManuellVurdering(it.journalpostId, årsak) })
+        Resultat(
+            automatiskeVurderinger = emptySet(),
+            søknaderTilManuellVurdering = søknader.map { SøknadTilManuellVurdering(it.journalpostId, årsak) })
 
     /**
      * Saksbehandler kan ha satt en tidligere dato for når retten starter (§ 22-13 sjuende ledd) på kravet som blir
