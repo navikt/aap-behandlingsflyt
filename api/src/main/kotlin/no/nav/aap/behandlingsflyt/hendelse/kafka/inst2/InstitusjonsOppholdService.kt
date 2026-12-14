@@ -104,8 +104,16 @@ class InstitusjonsOppholdService(
         val lagredeOpphold = behandling?.let { institusjonsoppholdRepository.hentHvisEksisterer(it.id) }
             ?.oppholdene?.opphold.orEmpty()
             .filter { it.verdi.type == Institusjonstype.HS || it.verdi.type == Institusjonstype.FO }
-        val relevantePerioder = (lagredeOpphold.map { it.periode } + listOfNotNull(nyPeriode))
-            .filter { it.overlapper(rettighetsperiode) }
+        val relevantePerioder = if (
+            opphold.institusjonstype == Institusjonstype.HS &&
+            nyPeriode != null && !nyPeriode.overlapper(rettighetsperiode)
+        ) {
+            // Oppholdet kan inngå i en kjede som overlapper rettighetsperioden, selv om resten ikke er lagret.
+            listOf(rettighetsperiode)
+        } else {
+            (lagredeOpphold.map { it.periode } + listOfNotNull(nyPeriode))
+                .filter { it.overlapper(rettighetsperiode) }
+        }
         if (relevantePerioder.isEmpty()) return false
 
         if (behandling == null || !behandling.status().erVedtatt()) return true

@@ -28,6 +28,7 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryUnderveisRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.behandlingsflyt.test.inmemoryservice.InMemoryBehandlingService
+import no.nav.aap.behandlingsflyt.test.april
 import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.behandlingsflyt.test.juni
@@ -41,6 +42,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -99,12 +101,23 @@ class InstitusjonsOppholdKafkaTest {
     }
 
     @Test
-    fun `opphold helt utenfor rettighetsperioden utløser ikke revurdering`() {
+    fun `soningsopphold helt utenfor rettighetsperioden utløser ikke revurdering`() {
         val (sak, _) = opprettInMemorySakOgBehandling(søknadsdato = 1 juni 2026)
 
-        håndter(sak.person, opphold(Institusjonstype.HS, tom = 31 januar 2026))
+        håndter(sak.person, opphold(Institusjonstype.FO, tom = 31 januar 2026))
 
         assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
+    }
+
+    @Test
+    fun `helseopphold før rettighetsperioden sendes videre når en mulig kjede kan påvirke ytelsen`() {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mai 2026)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)
+        lagreUnderveis(behandling.id)
+
+        håndter(sak.person, opphold(Institusjonstype.HS, tom = 30 april 2026))
+
+        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).hasSize(1)
     }
 
     @Test
@@ -118,13 +131,15 @@ class InstitusjonsOppholdKafkaTest {
         assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
     }
 
-    @Test
-    fun `opphold innenfor rettighetsperioden utløser ikke revurdering når hele saken har avslag`() {
-        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `helseopphold utløser ikke revurdering når hele saken har avslag`(avsluttetFørRettighetsperioden: Boolean) {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mai 2026)
         InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)
         lagreUnderveis(behandling.id, medTidligereRett = false)
 
-        håndter(sak.person, opphold(Institusjonstype.HS))
+        val sluttdato = if (avsluttetFørRettighetsperioden) 30 april 2026 else null
+        håndter(sak.person, opphold(Institusjonstype.HS, tom = sluttdato))
 
         assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).isEmpty()
     }

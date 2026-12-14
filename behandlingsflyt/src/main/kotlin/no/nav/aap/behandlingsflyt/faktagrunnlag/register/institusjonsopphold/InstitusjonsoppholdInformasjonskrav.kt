@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold
 
 import no.nav.aap.behandlingsflyt.behandling.institusjonsopphold.finnRelevanteInnenforPeriode
+import no.nav.aap.behandlingsflyt.behandling.institusjonsopphold.oppholdErSammenhengende
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderingerImpl
 import no.nav.aap.behandlingsflyt.faktagrunnlag.Informasjonskrav
@@ -153,8 +154,9 @@ class InstitusjonsoppholdInformasjonskrav private constructor(
                 alleOpphold,
                 rettighetsperiode,
                 { it.startdato },
-                { it.sluttdato ?: Tid.MAKS }
-            ) { periode, nesteFom -> !nesteFom.isAfter(periode.tom) }
+                { it.sluttdato ?: Tid.MAKS },
+                ::oppholdErSammenhengende
+            )
         }
     }
 }
