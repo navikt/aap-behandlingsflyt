@@ -42,7 +42,8 @@ data class VurderesForUføretrygd(
     val grunnlagBeregning: GrunnlagBeregning?,
     val tilkjentYtelse: TilkjentYtelse?,
     val harPeriodeMed11_6: Boolean,
-    val harPeriodeMed11_18: Boolean
+    val harPeriodeMed11_18: Boolean,
+    val erFørstegangsbehandling: Boolean
 ) : BrevBehov(TypeBrev.VEDTAK_11_18)
 
 data class UføreVurdering(
@@ -54,7 +55,8 @@ data class VurderesForUføretrygdV2(
     val uføreVurdering: UføreVurdering,
     val ordinærAAP: OrdinærInnvilgelse?,
     val harPeriodeMed11_6: Boolean,
-    val harPeriodeMed11_18: Boolean
+    val harPeriodeMed11_18: Boolean,
+    val erFørstegangsbehandling: Boolean
 ) : BrevBehov(TypeBrev.VEDTAK_11_18) {
     val harBådeOrdinærAapOgUføretrygd: Boolean
         get() = harPeriodeMed11_6 && harPeriodeMed11_18

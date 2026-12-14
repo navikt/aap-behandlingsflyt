@@ -634,7 +634,8 @@ class BrevUtlederService(
             grunnlagBeregning = grunnlagBeregning,
             tilkjentYtelse = tilkjentYtelse,
             harPeriodeMed11_6 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.BISTANDSBEHOV },
-            harPeriodeMed11_18 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
+            harPeriodeMed11_18 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD },
+            erFørstegangsbehandling = behandling.typeBehandling() == TypeBehandling.Førstegangsbehandling
         )
     }
 
@@ -686,7 +687,8 @@ class BrevUtlederService(
             harPeriodeMed11_6 = innvilgedePerioder.any {
                 it.rettighetsType == RettighetsType.BISTANDSBEHOV
             },
-            harPeriodeMed11_18 = perioderMed11_18.isNotEmpty()
+            harPeriodeMed11_18 = perioderMed11_18.isNotEmpty(),
+            erFørstegangsbehandling = !erRevurdering
         )
     }
 
