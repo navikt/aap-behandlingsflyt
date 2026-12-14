@@ -640,7 +640,7 @@ class BrevUtlederService(
 
     private fun brevBehovVurderesForUføretrygdV2(
         behandling: Behandling,
-        erRevurdering: Boolean = false
+        erRevurdering: Boolean
     ): VurderesForUføretrygdV2 {
         val overgangUføreGrunnlag = overgangUføreRepository.hentHvisEksisterer(behandling.id)
         checkNotNull(overgangUføreGrunnlag) {
@@ -686,7 +686,8 @@ class BrevUtlederService(
             harPeriodeMed11_6 = innvilgedePerioder.any {
                 it.rettighetsType == RettighetsType.BISTANDSBEHOV
             },
-            harPeriodeMed11_18 = perioderMed11_18.isNotEmpty()
+            harPeriodeMed11_18 = perioderMed11_18.isNotEmpty(),
+            erFørstegangsbehandling = !erRevurdering
         )
     }
 
