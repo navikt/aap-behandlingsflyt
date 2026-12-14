@@ -101,6 +101,8 @@ object FakeServers : AutoCloseable {
 
     fun hentOversendteKabalHjemler(kildeReferanse: String): List<String>? = kabal.oversendteHjemler[kildeReferanse]
 
+    fun hentFaktagrunnlagForBrev(referanse: UUID) = brev.hentFaktagrunnlag(referanse)
+
     fun start(testPersonService: TestPersonService = FakePersoner) {
         if (!started.compareAndSet(false, true)) {
             return

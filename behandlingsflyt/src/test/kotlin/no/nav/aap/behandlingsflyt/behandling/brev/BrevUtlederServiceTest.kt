@@ -590,7 +590,8 @@ class BrevUtlederServiceTest {
                     ),
                     ordinærAAP = null,
                     harPeriodeMed11_6 = true,
-                    harPeriodeMed11_18 = true
+                    harPeriodeMed11_18 = true,
+                    erFørstegangsbehandling = false
                 )
             )
         }
@@ -688,7 +689,8 @@ class BrevUtlederServiceTest {
                             yrkesSkadeISøknadIkkeIRegister = false
                         ),
                         harPeriodeMed11_6 = true,
-                        harPeriodeMed11_18 = true
+                        harPeriodeMed11_18 = true,
+                        erFørstegangsbehandling = true
                     )
                 )
         }
@@ -735,7 +737,8 @@ class BrevUtlederServiceTest {
                         ),
                         ordinærAAP = null,
                         harPeriodeMed11_6 = false,
-                        harPeriodeMed11_18 = true
+                        harPeriodeMed11_18 = true,
+                        erFørstegangsbehandling = false
                     )
                 )
         }
