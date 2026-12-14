@@ -92,9 +92,7 @@ object BeregnTilkjentYtelse : Sporbar<TilkjentYtelseGrunnlag, Tidslinje<Tilkjent
             gradering(grunnlag),
             Grunnbeløp.tilTidslinje(),
             grunnlag.barnepensjonGrunnlag?.tilTidslinje().orEmpty(),
-            // Midlertidig vern: sats for 2027 testes i dev før den åpnes i prod. Fjernes før 1. januar 2027.
-            // Miljø ligger utenfor [grunnlag], så dette er en bevisst, kortvarig avvik fra sporingskravet.
-            aktivBarnetilleggsatsTidslinje(inkluder2027Justering = !Miljø.erProd()),
+            BARNETILLEGGSATS_TIDSLINJE,
             grunnlag.barnetilleggGrunnlag.perioder.tilTidslinje(),
         ) { underveisperiode, dagsats, graderingGrunnlag, grunnbeløp, barnepensjon, barnetilleggsats, rettTilBarnetillegg ->
             if (underveisperiode == null || dagsats == null || graderingGrunnlag == null || grunnbeløp == null) {
