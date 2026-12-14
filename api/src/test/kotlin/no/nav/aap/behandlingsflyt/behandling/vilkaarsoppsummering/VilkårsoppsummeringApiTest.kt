@@ -7,6 +7,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import no.nav.aap.behandlingsflyt.BaseApiTest
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.fatteVedtakGrunnlagApi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
@@ -70,6 +71,60 @@ class VilkårsoppsummeringApiAutentiseringTest : BaseApiTest() {
 @Fakes
 @Tag("db")
 class VilkårsoppsummeringApiTest : BaseApiTest() {
+    @Test
+    fun `fatte vedtak viser samme avklaringsbehov som vilkårsoppsummeringen`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling()
+        val saksbehandler = Bruker("Z123456")
+        val behovene = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+        listOf(
+            Definisjon.FORESLÅ_VEDTAK,
+            Definisjon.FORESLÅ_VEDTAK_VEDTAKSLENGDE,
+            Definisjon.KVALITETSSIKRING,
+            Definisjon.AVKLAR_BISTANDSBEHOV,
+            Definisjon.SKRIV_SYKDOMSVURDERING_BREV
+        ).forEach { definisjon ->
+            behovene.opprett(definisjon, definisjon.løsesISteg, null, null, null, gradBehov = null)
+            behovene.løsAvklaringsbehov(definisjon, "", saksbehandler)
+        }
+        InMemorySykdomsvurderingForBrevRepository.lagre(
+            behandling.id,
+            SykdomsvurderingForBrev(
+                behandling.id, "Individuell begrunnelse", saksbehandler, LocalDateTime.of(2026, 11, 18, 12, 0)
+            )
+        )
+
+        TestDataSource().use { dataSource ->
+            testApplication {
+                installApplication {
+                    val gatewayProvider = gatewayProvider()
+                    vilkaarsoppsummeringApi(dataSource, inMemoryRepositoryRegistry, gatewayProvider)
+                    fatteVedtakGrunnlagApi(dataSource, inMemoryRepositoryRegistry, gatewayProvider)
+                }
+                val klient = createClient()
+                val token = getToken().token()
+                val sti = "/api/behandling/${behandling.referanse.referanse}"
+                val oppsummering = klient.get("$sti/vilkaarsoppsummering") {
+                    header("Authorization", "Bearer $token")
+                }
+                val fatteVedtak = klient.get("$sti/grunnlag/fatte-vedtak") {
+                    header("Authorization", "Bearer $token")
+                }
+
+                assertThat(oppsummering.status).isEqualTo(HttpStatusCode.OK)
+                assertThat(fatteVedtak.status).isEqualTo(HttpStatusCode.OK)
+                val oppsummeringJson = DefaultJsonMapper.fromJson<JsonNode>(oppsummering.bodyAsText())
+                val fatteVedtakJson = DefaultJsonMapper.fromJson<JsonNode>(fatteVedtak.bodyAsText())
+                val koder = oppsummeringJson["avklaringsbehov"].map { it["avklaringsbehovKode"].asText() }
+                assertThat(koder).containsExactly(Definisjon.SKRIV_SYKDOMSVURDERING_BREV.kode.name)
+                assertThat(fatteVedtakJson["vurderteAvklaringsbehov"].map { it.asText() })
+                    .containsExactlyElementsOf(koder)
+                assertThat(fatteVedtakJson["vurderinger"].map { it["definisjon"].asText() })
+                    .containsExactly(Definisjon.AVKLAR_BISTANDSBEHOV.kode.name)
+                assertThat(fatteVedtakJson.at("/historikk/0/aksjon").asText()).isEqualTo("SENDT_TIL_BESLUTTER")
+            }
+        }
+    }
+
     @Test
     fun `tom oppsummering returnerer 200 og tom kortliste med lesetilgang uten saksbehandlingsrett`() {
         val (_, behandling) = opprettInMemorySakOgBehandling()

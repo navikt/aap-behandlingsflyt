@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.flyt
 
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
+import no.nav.aap.behandlingsflyt.test.fixedClock
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehov
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.AvklarPeriodisertLovvalgMedlemskapLøsning
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.ForeslåVedtakLøsning
@@ -37,11 +38,14 @@ import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.verdityper.dokument.JournalpostId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedClass
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -51,6 +55,19 @@ import kotlin.reflect.KClass
 @MethodSource("unleashTestDataSource")
 class RettighetsperiodeFlytTest(val unleashGateway: KClass<UnleashGateway>) :
     AbstraktFlytOrkestratorTest(unleashGateway) {
+
+    @BeforeEach
+    fun hoppOverNårKravErstatterManuellOverstyring() {
+        // Med manuell kravvurdering settes rettighetsperioden av KravSteg, og saksbehandler endrer startdatoen ved å
+        // vurdere § 22-13 syvende ledd på kravet. Da finnes ikke VURDER_RETTIGHETSPERIODE lenger.
+        assumeFalse(
+            unleashGateway.objectInstance!!.isEnabled(BehandlingsflytFeature.KravManuellVurdering),
+            "Manuell overstyring av rettighetsperioden er erstattet av vurdering av kravet"
+        )
+    }
+
+
+    override fun klokke(): Clock = fixedClock(LocalDate.of(2026, 1, 8))
 
     @Test
     fun `Skal kunne overstyre rettighetsperioden på en revurdering - innskrenke perioden`() {
@@ -437,7 +454,7 @@ class RettighetsperiodeFlytTest(val unleashGateway: KClass<UnleashGateway>) :
             .løsBistand(justertDato)
             .løsSykdomsvurderingBrev()
             .bekreftVurderinger()
-            .løsBeregningstidspunkt(LocalDate.now())
+            .løsBeregningstidspunkt(søknadsdato)
             .løsOppholdskrav(justertDato)
             .løsUtenSamordning()
             .løsAndreStatligeYtelser()

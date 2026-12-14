@@ -80,8 +80,6 @@ class KravSteg(
             return Fullført
         }
 
-        // KravManuellVurdering skal ikke skrus av igjen etter at den har vært på: saker kan da ha flere krav, som
-        // vurderHelautomatisk ikke håndterer.
         val manuellVurderingErAvskrudd = unleashGateway.isDisabled(BehandlingsflytFeature.KravManuellVurdering)
 
         if (manuellVurderingErAvskrudd && harIkkeMigrertKrav(kontekst)) {
@@ -166,7 +164,7 @@ class KravSteg(
     }
 
     /**
-     * Vurderer åpenbare søknader automatisk og lar de uklare stå til saksbehandler (se [DelautomatiskKravvurdering]).
+     * Vurderer søknader med åpenbart svar automatisk og lar søknader som må vurderes manuelt stå til saksbehandler (se [DelautomatiskKravvurdering]).
      * Migrerte saker beholder egen regel: søknader er tilleggsopplysninger til det migrerte kravet.
      */
     private fun vurderDelautomatisk(kontekst: FlytKontekstMedPerioder) {
@@ -191,16 +189,16 @@ class KravSteg(
             tidspunkt = Instant.now(),
         ).vurder(søknader)
 
-        if (resultat.uklareSøknader.isNotEmpty()) {
+        if (resultat.søknaderTilManuellVurdering.isNotEmpty()) {
             val saksnummer = sakRepository.hent(kontekst.sakId).saksnummer
             log.info(
                 "Krav må vurderes manuelt i sak $saksnummer: " +
-                        resultat.uklareSøknader.map { it.årsak }.distinct().joinToString()
+                        resultat.søknaderTilManuellVurdering.map { it.årsak }.distinct().joinToString()
             )
         }
 
         val saksbehandlersVurderinger = vurderingerIBehandling.filterNot { it.erAutomatiskVurdert() }
-        val nyeVurderinger = vedtatteVurderinger + saksbehandlersVurderinger + resultat.systemvurderinger
+        val nyeVurderinger = vedtatteVurderinger + saksbehandlersVurderinger + resultat.automatiskeVurderinger
         if (nyeVurderinger != eksisterendeVurderinger) {
             kravRepository.lagre(kontekst.behandlingId, nyeVurderinger)
         }

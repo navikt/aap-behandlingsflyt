@@ -50,7 +50,8 @@ data class UføreVurdering(
 
 data class VurderesForUføretrygdV2(
     val uføreVurdering: UføreVurdering,
-    val ordinærAAP: OrdinærInnvilgelse?
+    val ordinærAAP: OrdinærInnvilgelse?,
+    val harBådeOrdinærAapOgUføretrygd: Boolean
 ): BrevBehov(TypeBrev.VEDTAK_11_18)
 
 data class Arbeidssøker(

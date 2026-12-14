@@ -234,6 +234,36 @@ class VurderAvslag11_27LøserTest {
         assertThat(vurderinger.single { it.referanse == ref2 }.skalAvslås1127).isFalse()
     }
 
+    @Test
+    fun `kaster når krav er erstattet og det nye kravet ikke er vurdert`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav(ref1, 10 januar 2026, behandling.id)))
+        løser().løs(avklaringsbehovKontekst { this.behandling = behandling }, løsning(vurderingDto(ref1)))
+        // Kravsteget har erstattet ref1 med ref2 mottatt tidligere, og avslaget på ref1 ligger igjen.
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav(ref2, 5 januar 2026, behandling.id)))
+
+        assertThatThrownBy {
+            løser().løs(avklaringsbehovKontekst { this.behandling = behandling }, løsning())
+        }.isInstanceOf(UgyldigForespørselException::class.java)
+            .hasMessageContaining("05.01.2026")
+    }
+
+    @Test
+    fun `vurdering av nytt krav etter erstattet krav fjerner det foreldreløse avslaget uten å låse behandlingen`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav(ref1, 10 januar 2026, behandling.id)))
+        løser().løs(avklaringsbehovKontekst { this.behandling = behandling }, løsning(vurderingDto(ref1)))
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav(ref2, 5 januar 2026, behandling.id)))
+
+        løser().løs(
+            avklaringsbehovKontekst { this.behandling = behandling },
+            løsning(vurderingDto(ref2, skalAvslås = false)),
+        )
+
+        val vurderinger = InMemoryAvslag11_27Repository.hentHvisEksisterer(behandling.id)!!.vurderinger
+        assertThat(vurderinger.map { it.referanse }).containsExactly(ref2)
+    }
+
     private fun lagreKrav(behandlingId: BehandlingId) {
         InMemoryKravRepository.lagre(
             behandlingId,
@@ -244,12 +274,16 @@ class VurderAvslag11_27LøserTest {
         )
     }
 
-    private fun krav(referanse: Kravreferanse, søknadsdato: LocalDate) = RelevantSøknadKrav(
+    private fun krav(
+        referanse: Kravreferanse,
+        søknadsdato: LocalDate,
+        vurdertIBehandling: BehandlingId = BehandlingId(1L),
+    ) = RelevantSøknadKrav(
         referanse = referanse,
         journalpostId = JournalpostId(referanse.verdi.toString()),
         vurdertAv = Bruker("Z123456"),
         begrunnelse = "Krav",
-        vurdertIBehandling = BehandlingId(1L),
+        vurdertIBehandling = vurdertIBehandling,
         opprettet = Instant.parse("2026-01-01T00:00:00Z"),
         søknadsdato = Søknadsdato(søknadsdato, SøknadsdatoÅrsak.SøknadMottatt, "Test"),
         overstyrMuligRettFra = null,

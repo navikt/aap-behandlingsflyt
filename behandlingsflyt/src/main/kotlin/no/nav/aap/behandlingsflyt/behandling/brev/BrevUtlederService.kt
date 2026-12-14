@@ -645,12 +645,11 @@ class BrevUtlederService(
         }
 
         val kravdatoUføretrygd = overgangUføreGrunnlag.kravdatoUføretrygd()
-        val maksDatoOvergangUføre = underveisRepository.hent(behandling.id)
+        val innvilgedePerioder = underveisRepository.hent(behandling.id)
             .perioder
-            .filter {
-                it.utfall == Utfall.OPPFYLT &&
-                        it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD
-            }
+            .filter { it.utfall == Utfall.OPPFYLT }
+        val maksDatoOvergangUføre = innvilgedePerioder
+            .filter { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
             .maxOfOrNull { it.periode.tom }
         checkNotNull(kravdatoUføretrygd) {
             "Vedtak godkjent etter 11-18 mangler kravdato"
@@ -680,6 +679,9 @@ class BrevUtlederService(
                     meldepliktGrunnlag = innvilgelse.meldepliktGrunnlag,
                     yrkesSkadeISøknadIkkeIRegister = innvilgelse.yrkesSkadeISøknadIkkeIRegister
                 )
+            },
+            harBådeOrdinærAapOgUføretrygd = innvilgedePerioder.any {
+                it.rettighetsType == RettighetsType.BISTANDSBEHOV
             }
         )
     }

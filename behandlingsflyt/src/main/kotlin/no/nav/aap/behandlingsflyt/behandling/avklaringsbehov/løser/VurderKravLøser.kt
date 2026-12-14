@@ -49,7 +49,7 @@ class VurderKravLøser(
         }?.vurderinger.orEmpty()
 
         val alleVurderinger =
-            nyeVurderinger + beholdteVurderingerIBehandling(kontekst.behandlingId(), nyeVurderinger) +
+            nyeVurderinger + vurderingerIBehandlingSomBeholdes(kontekst.behandlingId(), nyeVurderinger) +
                     iverksatteVurderinger
 
         val søknaderIBehandling = søknaderISak.filter { it.behandlingId == kontekst.behandlingId() }.toSet()
@@ -76,27 +76,26 @@ class VurderKravLøser(
         return LøsningsResultat("Fullført")
     }
 
-    /**
-     * Løsningen inneholder bare vurderinger saksbehandler har endret eller lagt til. Vurderinger som allerede er
-     * gjort i denne behandlingen (for eksempel systemforslag fra kravsteget), beholdes, med mindre løsningen har en
-     * ny vurdering av samme krav: samme referanse, samme journalpost når søknaden ikke hadde referanse, eller et
-     * nytt migrert krav (saken kan bare ha ett). Vi tar ikke vare på tidligere vurderinger av samme krav fra samme
-     * behandling.
-     */
-    private fun beholdteVurderingerIBehandling(
+    private fun vurderingerIBehandlingSomBeholdes(
         behandlingId: BehandlingId,
         nyeVurderinger: Set<KravVurdering>,
     ): Set<KravVurdering> {
-        val vurderingerIBehandling = kravRepository.hentHvisEksisterer(behandlingId)?.vurderinger.orEmpty()
+        return kravRepository.hentHvisEksisterer(behandlingId)?.vurderinger.orEmpty()
             .filter { it.vurdertIBehandling == behandlingId }
+            .filterNot { it.erstattesAvEnNyVurdering(nyeVurderinger) }
+            .toSet()
+    }
 
-        return vurderingerIBehandling.filterNot { eksisterende ->
-            nyeVurderinger.any { ny ->
-                ny.referanse == eksisterende.referanse
-                        || (ny.journalpostId != null && ny.journalpostId == eksisterende.journalpostId)
-                        || (ny is RelevantMigrertKrav && eksisterende is RelevantMigrertKrav)
-            }
-        }.toSet()
+    private fun KravVurdering.erstattesAvEnNyVurdering(nyeVurderinger: Set<KravVurdering>): Boolean {
+        return nyeVurderinger.any { ny -> erVurderingAvSammeKrav(ny, this) }
+    }
+
+    private fun erVurderingAvSammeKrav(ny: KravVurdering, eksisterende: KravVurdering): Boolean {
+        val harSammeReferanse = ny.referanse == eksisterende.referanse
+        val harSammeJournalpost = ny.journalpostId != null && ny.journalpostId == eksisterende.journalpostId
+        val erBeggeMigrertKrav = ny is RelevantMigrertKrav && eksisterende is RelevantMigrertKrav // saken kan bare ha ett
+
+        return harSammeReferanse || harSammeJournalpost || erBeggeMigrertKrav
     }
 
     private fun validerGyldighet(
