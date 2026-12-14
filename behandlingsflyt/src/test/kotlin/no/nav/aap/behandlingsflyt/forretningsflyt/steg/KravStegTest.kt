@@ -1,5 +1,26 @@
 package no.nav.aap.behandlingsflyt.forretningsflyt.steg
 
+import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Vurdering
+import no.nav.aap.behandlingsflyt.behandling.søknad.AarsakTilTrekkSoknad
+import no.nav.aap.behandlingsflyt.behandling.søknad.TrukketSøknadVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.KantIKantMedArena
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.KantIKantUtfall
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeVurdering
+import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash as TestAlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
+import no.nav.aap.komponenter.type.Periode as Rettighetsperiode
+import no.nav.aap.komponenter.verdityper.Bruker
+import no.nav.aap.komponenter.verdityper.Tid
+
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårService
+import no.nav.aap.behandlingsflyt.behandling.søknad.TrukketSøknadService
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVilkårsresultatRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryTrukketSøknadRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryStønadsperiodeRepository
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -51,6 +72,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
 import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvslag11_27Repository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryKravRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryMottattDokumentRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
@@ -94,6 +116,10 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslag11_27Repository = InMemoryAvslag11_27Repository,
+            stønadsperiodeRepository = InMemoryStønadsperiodeRepository,
+            trukketSøknadService = TrukketSøknadService(InMemoryTrukketSøknadRepository),
+            vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
         )
 
         every { sakService.overstyrRettighetsperioden(any(), any(), any()) } just Runs
@@ -109,6 +135,10 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslag11_27Repository = InMemoryAvslag11_27Repository,
+            stønadsperiodeRepository = InMemoryStønadsperiodeRepository,
+            trukketSøknadService = TrukketSøknadService(InMemoryTrukketSøknadRepository),
+            vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
         )
         val sak = opprettInMemorySak()
         every { sakService.hent(sak.id) } returns sak
@@ -130,6 +160,10 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslag11_27Repository = InMemoryAvslag11_27Repository,
+            stønadsperiodeRepository = InMemoryStønadsperiodeRepository,
+            trukketSøknadService = TrukketSøknadService(InMemoryTrukketSøknadRepository),
+            vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
         )
         val sak = opprettInMemorySak()
         every { sakService.hent(sak.id) } returns sak
@@ -332,6 +366,10 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslag11_27Repository = InMemoryAvslag11_27Repository,
+            stønadsperiodeRepository = InMemoryStønadsperiodeRepository,
+            trukketSøknadService = TrukketSøknadService(InMemoryTrukketSøknadRepository),
+            vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
         )
 
         val resultat = stegUtenManuellVurdering.utfør(flytKontekstMedPerioder {
@@ -407,6 +445,10 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslag11_27Repository = InMemoryAvslag11_27Repository,
+            stønadsperiodeRepository = InMemoryStønadsperiodeRepository,
+            trukketSøknadService = TrukketSøknadService(InMemoryTrukketSøknadRepository),
+            vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
         )
 
         steg.utfør(flytKontekstMedPerioder {
@@ -460,6 +502,10 @@ class KravStegTest {
             sakRepository = InMemorySakRepository,
             sakService = sakService,
             arenaMigreringService = arenaMigreringService,
+            avslag11_27Repository = InMemoryAvslag11_27Repository,
+            stønadsperiodeRepository = InMemoryStønadsperiodeRepository,
+            trukketSøknadService = TrukketSøknadService(InMemoryTrukketSøknadRepository),
+            vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
         )
         val kontekst = flytKontekstMedPerioder {
             this.behandling = revurdering
@@ -521,6 +567,10 @@ class KravStegTest {
                 kravRepository = kravRepository,
             )
         } ?: arenaMigreringService,
+        avslag11_27Repository = InMemoryAvslag11_27Repository,
+        stønadsperiodeRepository = InMemoryStønadsperiodeRepository,
+        trukketSøknadService = TrukketSøknadService(InMemoryTrukketSøknadRepository),
+        vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
     )
 
     private fun migreringKontekst(behandling: Behandling) = flytKontekstMedPerioder {
@@ -792,6 +842,410 @@ class KravStegTest {
         assertThat(nyttKrav.muligRettFra).isEqualTo(overstyrtDato) // min(15 jan 2024, 1 jun 2023)
     }
 
+    @Test
+    fun `delautomatisk førstegangsbehandling vurderer tidligste søknad som krav og oppdaterer rettighetsperioden`() {
+        val opprinneligStart = LocalDate.of(2025, 1, 1)
+        val eldsteSøknadsdato = LocalDate.of(2024, 1, 10)
+        val sak = opprettInMemorySak(opprinneligStart)
+        val behandling = opprettFørstegangsbehandling(sak.id)
+        leggTilSøknad(behandling.id, sak.id, eldsteSøknadsdato.atStartOfDay())
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 2, 1).atStartOfDay())
+
+        kravSteg(
+            avklaringsbehovService = avklaringsbehovServiceInMemory(),
+            sakService = sakServiceInMemory(),
+        ).utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.FØRSTEGANGSBEHANDLING
+        })
+
+        val vurderinger = InMemoryKravRepository.hent(behandling.id).gjeldendeVurderinger()
+        assertThat(vurderinger.filterIsInstance<RelevantSøknadKrav>().single().muligRettFra)
+            .isEqualTo(eldsteSøknadsdato)
+        assertThat(vurderinger.filterIsInstance<Tilleggsopplysning>()).hasSize(1)
+        assertThat(InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+            .hentBehovForDefinisjon(Definisjon.VURDER_KRAV)).isNull()
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(eldsteSøknadsdato)
+    }
+
+    @Test
+    fun `delautomatisk revurdering etter avslag oppretter nytt krav og beholder tidligste rettighetsdato`() {
+        val opprinneligStart = LocalDate.of(2025, 1, 1)
+        val datoA = LocalDate.of(2023, 1, 10)
+        val datoNySøknad = LocalDate.of(2024, 1, 10)
+        val sak = opprettInMemorySak(opprinneligStart)
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val journalpostA = leggTilSøknad(forrigeBehandling.id, sak.id, datoA.atStartOfDay())
+        val kravA = lagNyttKrav(forrigeBehandling.id, journalpostA, datoA)
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(kravA))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        InMemoryAvslag11_27Repository.lagre(behandling.id, setOf(avslagFor(behandling.id, kravA)))
+        val journalpostNy = leggTilSøknad(behandling.id, sak.id, datoNySøknad.atStartOfDay())
+
+        kravSteg(
+            avklaringsbehovService = avklaringsbehovServiceInMemory(),
+            sakService = sakServiceInMemory(),
+        ).utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.REVURDERING
+        })
+
+        val vurderinger = InMemoryKravRepository.hent(behandling.id).gjeldendeVurderinger()
+        assertThat(vurderinger.filterIsInstance<RelevantSøknadKrav>().map { it.journalpostId })
+            .contains(journalpostA, journalpostNy)
+        assertThat(vurderinger.filterIsInstance<RelevantSøknadKrav>()
+            .single { it.journalpostId == journalpostNy }.muligRettFra).isEqualTo(datoNySøknad)
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(kravA.muligRettFra)
+    }
+
+    @Test
+    fun `delautomatisk revurdering med søknad før avslått krav venter på saksbehandler`() {
+        val opprinneligStart = LocalDate.of(2025, 1, 1)
+        val datoA = LocalDate.of(2023, 1, 10)
+        val datoNySøknad = LocalDate.of(2022, 12, 10)
+        val sak = opprettInMemorySak(opprinneligStart)
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val journalpostA = leggTilSøknad(forrigeBehandling.id, sak.id, datoA.atStartOfDay())
+        val kravA = lagNyttKrav(forrigeBehandling.id, journalpostA, datoA)
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(kravA))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        InMemoryAvslag11_27Repository.lagre(behandling.id, setOf(avslagFor(behandling.id, kravA)))
+        val journalpostNy = leggTilSøknad(behandling.id, sak.id, datoNySøknad.atStartOfDay())
+
+        kravSteg(
+            avklaringsbehovService = avklaringsbehovServiceInMemory(),
+            sakService = sakServiceInMemory(),
+        ).utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.REVURDERING
+        })
+
+        assertThat(InMemoryKravRepository.hent(behandling.id).gjeldendeVurderinger()
+            .none { it.forJournalpostId(journalpostNy) }).isTrue()
+        assertThat(InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+            .hentBehovForDefinisjon(Definisjon.VURDER_KRAV)!!.erÅpent()).isTrue()
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(opprinneligStart)
+    }
+
+    @Test
+    fun `delautomatisk kravvurdering er idempotent med samme referanser`() {
+        val sak = opprettInMemorySak()
+        val behandling = opprettFørstegangsbehandling(sak.id)
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 1, 1).atStartOfDay())
+        val kontekst = flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.FØRSTEGANGSBEHANDLING
+        }
+        val stegMedManuellVurdering = kravSteg(sakService = sakServiceInMemory())
+
+        stegMedManuellVurdering.utfør(kontekst)
+        val førsteVurderinger = InMemoryKravRepository.hent(behandling.id).gjeldendeVurderinger()
+        stegMedManuellVurdering.utfør(kontekst)
+        val andreVurderinger = InMemoryKravRepository.hent(behandling.id).gjeldendeVurderinger()
+
+        assertThat(andreVurderinger).isEqualTo(førsteVurderinger)
+        assertThat(andreVurderinger.map { it.referanse }).containsExactlyInAnyOrderElementsOf(
+            førsteVurderinger.map { it.referanse }
+        )
+    }
+
+    @Test
+    fun `delautomatisk kravvurdering bevarer saksbehandlers vurdering`() {
+        val sak = opprettInMemorySak()
+        val behandling = opprettFørstegangsbehandling(sak.id)
+        val datoKrav = LocalDate.of(2024, 1, 1)
+        val journalpostKrav = leggTilSøknad(behandling.id, sak.id, datoKrav.atStartOfDay())
+        val manuellVurdering = manueltKrav(behandling.id, journalpostKrav, datoKrav)
+        InMemoryKravRepository.lagre(behandling.id, setOf(manuellVurdering))
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 2, 1).atStartOfDay())
+        val kontekst = flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.FØRSTEGANGSBEHANDLING
+        }
+        val stegMedManuellVurdering = kravSteg(sakService = sakServiceInMemory())
+
+        stegMedManuellVurdering.utfør(kontekst)
+        val vurderingerEtterFørsteKjøring = InMemoryKravRepository.hent(behandling.id).gjeldendeVurderinger()
+        stegMedManuellVurdering.utfør(kontekst)
+        val vurderingerEtterAndreKjøring = InMemoryKravRepository.hent(behandling.id).gjeldendeVurderinger()
+
+        assertThat(vurderingerEtterFørsteKjøring).contains(manuellVurdering)
+        assertThat(vurderingerEtterAndreKjøring).contains(manuellVurdering)
+        assertThat(vurderingerEtterAndreKjøring).isEqualTo(vurderingerEtterFørsteKjøring)
+    }
+
+    @Test
+    fun `rettighetsperioden følger sjuende ledd og vilkårene tilpasses når overstyringen endres`() {
+        val sak = opprettInMemorySak(LocalDate.of(2025, 1, 1))
+        val behandling = opprettFørstegangsbehandling(sak.id)
+        val søknadsdato = LocalDate.of(2024, 1, 10)
+        val overstyrtDato = LocalDate.of(2023, 1, 10)
+        val journalpost = leggTilSøknad(behandling.id, sak.id, søknadsdato.atStartOfDay())
+        val kravMedOverstyring = manueltKrav(
+            behandling.id,
+            journalpost,
+            søknadsdato,
+            OverstyrMuligRettFra(
+                dato = overstyrtDato,
+                årsak = OverstyrMuligRettFraÅrsak.IkkeIStandTilÅSøkeTidligere,
+                begrunnelse = "Sjuende ledd",
+            ),
+        )
+        InMemoryKravRepository.lagre(behandling.id, setOf(kravMedOverstyring))
+        val stegMedManuellVurdering = kravSteg(sakService = sakServiceInMemory())
+        val kontekst = flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.FØRSTEGANGSBEHANDLING
+        }
+
+        stegMedManuellVurdering.utfør(kontekst)
+
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(overstyrtDato)
+        assertObligatoriskeVilkårDekker(behandling.id, Rettighetsperiode(overstyrtDato, Tid.MAKS))
+
+        val kravUtenOverstyring = kravMedOverstyring.copy(
+            opprettet = kravMedOverstyring.opprettet.plusSeconds(1),
+            overstyrMuligRettFra = null,
+            muligRettFra = søknadsdato,
+        )
+        InMemoryKravRepository.lagre(behandling.id, setOf(kravUtenOverstyring))
+        stegMedManuellVurdering.utfør(kontekst)
+
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(søknadsdato)
+        assertObligatoriskeVilkårDekker(behandling.id, Rettighetsperiode(søknadsdato, Tid.MAKS))
+    }
+
+    @Test
+    fun `rettighetsperioden endres ikke når stønadsperiodevurderingen er kant i kant med Arena`() {
+        val opprinneligStart = LocalDate.of(2025, 1, 1)
+        val søknadsdato = LocalDate.of(2024, 1, 10)
+        val sak = opprettInMemorySak(opprinneligStart)
+        val behandling = opprettFørstegangsbehandling(sak.id)
+        val journalpost = leggTilSøknad(behandling.id, sak.id, søknadsdato.atStartOfDay())
+        val krav = manueltKrav(behandling.id, journalpost, søknadsdato)
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav))
+        InMemoryStønadsperiodeRepository.lagre(
+            behandling.id,
+            setOf(
+                StønadsperiodeVurdering(
+                    referanse = krav.referanse,
+                    opprettet = Instant.now(),
+                    vurdertIBehandling = behandling.id,
+                    vurdertAv = Bruker("Z123456"),
+                    begrunnelse = "Kant i kant",
+                    harHattOrdinærSiste52Uker = false,
+                    harGjenværendeKvote = false,
+                    relevantKravType = RelevantKravType.NY_STØNADSPERIODE,
+                    startDato = søknadsdato,
+                    kantIKant = KantIKantMedArena(KantIKantUtfall.KANT_I_KANT, arenaMaksdatoId = 1L),
+                )
+            ),
+        )
+
+        kravSteg(sakService = sakServiceInMemory()).utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.FØRSTEGANGSBEHANDLING
+        })
+
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(opprinneligStart)
+    }
+
+    @Test
+    fun `rettighetsperioden endres ikke når søknaden er trukket`() {
+        val opprinneligStart = LocalDate.of(2025, 1, 1)
+        val søknadsdato = LocalDate.of(2024, 1, 10)
+        val sak = opprettInMemorySak(opprinneligStart)
+        val behandling = opprettFørstegangsbehandling(sak.id)
+        val journalpost = leggTilSøknad(behandling.id, sak.id, søknadsdato.atStartOfDay())
+        InMemoryTrukketSøknadRepository.lagreTrukketSøknadVurdering(
+            behandling.id,
+            TrukketSøknadVurdering(
+                journalpostId = journalpost,
+                begrunnelse = "Søknaden er trukket",
+                skalTrekkes = true,
+                vurdertAv = Bruker("Z123456"),
+                vurdert = Instant.now(),
+                aarsak = AarsakTilTrekkSoknad.ANNET,
+            ),
+        )
+
+        kravSteg(sakService = sakServiceInMemory()).utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.FØRSTEGANGSBEHANDLING
+        })
+
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(opprinneligStart)
+    }
+
+    @Test
+    fun `rettighetsperioden endres ikke når saken har et migrert krav`() {
+        val opprinneligStart = LocalDate.of(2025, 1, 1)
+        val migreringsdato = LocalDate.of(2024, 1, 8)
+        val sak = opprettInMemorySak(opprinneligStart)
+        val behandling = opprettFørstegangsbehandling(sak.id)
+        val migrertKrav = RelevantMigrertKrav(
+            referanse = Kravreferanse.ny(),
+            vurdertAv = ARENA_MIGRERING_BRUKER,
+            begrunnelse = "Migrert fra Arena",
+            vurdertIBehandling = behandling.id,
+            opprettet = Instant.now(),
+            virkningstidspunktArena = LocalDate.of(2023, 1, 1),
+            muligRettFra = migreringsdato,
+            arenaSaksnummer = "2016-123456",
+            rettighetstype = MigrertRettighetstype.ORDINÆR,
+            resterendeKvoteOrdinær = 100,
+        )
+        InMemoryKravRepository.lagre(behandling.id, setOf(migrertKrav))
+        leggTilSøknad(behandling.id, sak.id, LocalDate.of(2024, 2, 1).atStartOfDay())
+
+        kravSteg(sakService = sakServiceInMemory()).utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.FØRSTEGANGSBEHANDLING
+        })
+
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(opprinneligStart)
+    }
+
+    @Test
+    fun `VURDER_KRAV forblir åpent når saksbehandlers vurderinger bryter K-reglene`() {
+        val sak = opprettInMemorySak()
+        val behandling = opprettFørstegangsbehandling(sak.id)
+        val tidligsteDato = LocalDate.of(2024, 1, 10)
+        val senereDato = LocalDate.of(2024, 2, 10)
+        val tidligsteJournalpost = leggTilSøknad(behandling.id, sak.id, tidligsteDato.atStartOfDay())
+        val senereJournalpost = leggTilSøknad(behandling.id, sak.id, senereDato.atStartOfDay())
+        val tilleggsopplysning = Tilleggsopplysning(
+            referanse = Kravreferanse.ny(),
+            journalpostId = tidligsteJournalpost,
+            vurdertAv = Bruker("Z123456"),
+            begrunnelse = "Feilvurdert som tilleggsopplysning",
+            vurdertIBehandling = behandling.id,
+            opprettet = Instant.now(),
+        )
+        val senereKrav = manueltKrav(behandling.id, senereJournalpost, senereDato)
+        InMemoryKravRepository.lagre(behandling.id, setOf(tilleggsopplysning, senereKrav))
+        val avklaringsbehovService = avklaringsbehovServiceInMemory()
+        val kravSteg = kravSteg(avklaringsbehovService = avklaringsbehovService)
+        val kontekst = flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.FØRSTEGANGSBEHANDLING
+            this.vurderingsbehovRelevanteForSteg = setOf(Vurderingsbehov.VURDER_KRAV)
+        }
+
+        kravSteg.utfør(kontekst)
+        val behov = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+            .hentBehovForDefinisjon(Definisjon.VURDER_KRAV)!!
+        assertThat(behov.erÅpent()).isTrue()
+        InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+            .løsAvklaringsbehov(Definisjon.VURDER_KRAV, "Vurdert", Bruker("Z123456"))
+
+        kravSteg.utfør(kontekst)
+
+        assertThat(InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+            .hentBehovForDefinisjon(Definisjon.VURDER_KRAV)!!.erÅpent()).isTrue()
+    }
+
+    @Test
+    fun `toggle av bruker helautomatisk vurdering og lar rettighetsperioden være uendret`() {
+        val opprinneligStart = LocalDate.of(2024, 1, 1)
+        val søknadsdatoA = LocalDate.of(2022, 1, 10)
+        val sak = opprettInMemorySak(opprinneligStart)
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val journalpostA = leggTilSøknad(forrigeBehandling.id, sak.id, søknadsdatoA.atStartOfDay())
+        val kravA = lagNyttKrav(
+            forrigeBehandling.id,
+            journalpostA,
+            søknadsdatoA,
+            OverstyrMuligRettFra(
+                dato = LocalDate.of(2021, 1, 10),
+                årsak = OverstyrMuligRettFraÅrsak.IkkeIStandTilÅSøkeTidligere,
+                begrunnelse = "Overstyrt i forrige behandling",
+            ),
+        )
+        InMemoryKravRepository.lagre(forrigeBehandling.id, setOf(kravA))
+        InMemoryKravRepository.kopier(forrigeBehandling.id, behandling.id)
+        val journalpostNy = leggTilSøknad(behandling.id, sak.id, LocalDate.of(2023, 1, 10).atStartOfDay())
+
+        kravSteg(
+            unleash = AlleAvskruddUnleash,
+            sakService = sakServiceInMemory(),
+        ).utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.REVURDERING
+        })
+
+        assertThat(InMemoryKravRepository.hent(behandling.id).gjeldendeVurderinger()
+            .filterIsInstance<Tilleggsopplysning>().map { it.journalpostId }).contains(journalpostNy)
+        assertThat(sak.rettighetsperiode.fom).isEqualTo(opprinneligStart)
+    }
+
+    private fun kravSteg(
+        unleash: FakeUnleashBaseWithDefaultDisabled = KravManuellVurderingUnleash,
+        avklaringsbehovService: AvklaringsbehovService = mockk(relaxed = true),
+        sakService: SakService = this.sakService,
+    ) = KravSteg(
+        unleashGateway = unleash,
+        kravRepository = InMemoryKravRepository,
+        mottattDokumentRepository = InMemoryMottattDokumentRepository,
+        avklaringsbehovService = avklaringsbehovService,
+        sakRepository = InMemorySakRepository,
+        sakService = sakService,
+        arenaMigreringService = arenaMigreringService,
+        avslag11_27Repository = InMemoryAvslag11_27Repository,
+        stønadsperiodeRepository = InMemoryStønadsperiodeRepository,
+        trukketSøknadService = TrukketSøknadService(InMemoryTrukketSøknadRepository),
+        vilkårService = VilkårService(InMemoryVilkårsresultatRepository),
+    )
+
+    private fun sakServiceInMemory() = SakService(InMemorySakRepository, InMemoryBehandlingRepository)
+
+    private fun avklaringsbehovServiceInMemory() = AvklaringsbehovService(
+        inMemoryRepositoryProvider,
+        createGatewayProvider { register<TestAlleAvskruddUnleash>() },
+    )
+
+    private fun avslagFor(behandlingId: BehandlingId, krav: RelevantSøknadKrav) = Avslag11_27Vurdering(
+        referanse = krav.referanse,
+        vurdertIBehandling = behandlingId,
+        opprettet = Instant.now(),
+        vurdertAv = Bruker("Z123456"),
+        begrunnelse = "Avslag etter § 11-27",
+        harAnnenFullYtelse = false,
+        skalAvslås1127 = true,
+    )
+
+    private fun manueltKrav(
+        behandlingId: BehandlingId,
+        journalpostId: JournalpostId,
+        søknadsdato: LocalDate,
+        overstyrMuligRettFra: OverstyrMuligRettFra? = null,
+    ) = RelevantSøknadKrav(
+        referanse = Kravreferanse.ny(),
+        journalpostId = journalpostId,
+        vurdertAv = Bruker("Z123456"),
+        begrunnelse = "Vurdert av saksbehandler",
+        vurdertIBehandling = behandlingId,
+        opprettet = Instant.now(),
+        søknadsdato = Søknadsdato(søknadsdato, SøknadsdatoÅrsak.SøknadMottatt, "Søknad mottatt"),
+        overstyrMuligRettFra = overstyrMuligRettFra,
+        muligRettFra = overstyrMuligRettFra?.dato ?: søknadsdato,
+    )
+
+    private fun assertObligatoriskeVilkårDekker(behandlingId: BehandlingId, periode: Rettighetsperiode) {
+        val obligatoriskeVilkår = InMemoryVilkårsresultatRepository.hent(behandlingId)
+            .alle()
+            .filter { it.type.obligatorisk }
+
+        assertThat(obligatoriskeVilkår.map { it.type })
+            .containsExactlyInAnyOrderElementsOf(Vilkårtype.entries.filter { it.obligatorisk })
+        assertThat(obligatoriskeVilkår).allSatisfy { vilkår ->
+            assertThat(vilkår.vilkårsperioder().map { it.periode }).containsExactly(periode)
+        }
+    }
+
     private fun opprettFørstegangsbehandling(sakId: SakId) =
         InMemoryBehandlingRepository.opprettBehandling(
             sakId = sakId,
@@ -814,10 +1268,15 @@ class KravStegTest {
             ),
         )
 
-    private fun leggTilSøknad(behandlingId: BehandlingId, sakId: SakId, mottattTidspunkt: LocalDateTime) {
+    private fun leggTilSøknad(
+        behandlingId: BehandlingId,
+        sakId: SakId,
+        mottattTidspunkt: LocalDateTime,
+    ): JournalpostId {
+        val referanse = InnsendingReferanse(InnsendingReferanse.Type.JOURNALPOST, UUID.randomUUID().toString())
         InMemoryMottattDokumentRepository.lagre(
             MottattDokument(
-                referanse = InnsendingReferanse(InnsendingReferanse.Type.JOURNALPOST, UUID.randomUUID().toString()),
+                referanse = referanse,
                 sakId = sakId,
                 behandlingId = behandlingId,
                 mottattTidspunkt = mottattTidspunkt,
@@ -826,6 +1285,7 @@ class KravStegTest {
                 strukturertDokument = null,
             )
         )
+        return referanse.asJournalpostId
     }
 
     private fun leggTilLegeerklæring(behandlingId: BehandlingId, sakId: SakId, mottattTidspunkt: LocalDateTime) {

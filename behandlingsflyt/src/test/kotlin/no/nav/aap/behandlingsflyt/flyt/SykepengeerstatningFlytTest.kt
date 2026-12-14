@@ -28,11 +28,13 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.test.april
 import no.nav.aap.behandlingsflyt.test.minimalGatewayProvider
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.verdityper.dokument.JournalpostId
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedClass
 import org.junit.jupiter.params.provider.MethodSource
@@ -345,6 +347,11 @@ class SykepengeerstatningFlytTest(val unleashGateway: KClass<UnleashGateway>) :
 
     @Test
     fun `ikke sykdom viss varighet, endrer rettighetsperiode etter 11-5 - skal ikke få spørsmål om 11-6`() {
+        // Med manuell kravvurdering settes rettighetsperioden av KravSteg, så VURDER_RETTIGHETSPERIODE finnes ikke.
+        assumeFalse(
+            unleashGateway.objectInstance!!.isEnabled(BehandlingsflytFeature.KravManuellVurdering),
+            "Manuell overstyring av rettighetsperioden er erstattet av vurdering av kravet"
+        )
         val søknadsdato = LocalDate.now()
 
         // Sender inn en søknad

@@ -1,11 +1,12 @@
 package no.nav.aap.behandlingsflyt.forretningsflyt.steg
 
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovService
 import no.nav.aap.behandlingsflyt.behandling.rettighetsperiode.VurderRettighetsperiodeRepository
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderingerImpl
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårsresultatRepository
-import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
 import no.nav.aap.behandlingsflyt.flyt.steg.BehandlingSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.FlytSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.Fullført
@@ -16,6 +17,8 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.VurderingType
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.lookup.repository.RepositoryProvider
 import org.slf4j.LoggerFactory
@@ -23,6 +26,8 @@ import org.slf4j.LoggerFactory
 class RettighetsperiodeSteg(
     private val vilkårsresultatRepository: VilkårsresultatRepository,
     private val sakService: SakService,
+    private val unleashGateway: UnleashGateway,
+    private val avklaringsbehovRepository: AvklaringsbehovRepository,
     private val avklaringsbehovService: AvklaringsbehovService,
     private val tidligereVurderinger: TidligereVurderinger,
     private val rettighetsperiodeRepository: VurderRettighetsperiodeRepository,
@@ -34,12 +39,21 @@ class RettighetsperiodeSteg(
         logger.info("Utfører rettighetsperiodesteg for behandling=${kontekst.behandlingId}")
 
         val rettighetsperiodeVurdering = rettighetsperiodeRepository.hentVurdering(kontekst.behandlingId)
+        val manuellKravvurderingErPå = unleashGateway.isEnabled(BehandlingsflytFeature.KravManuellVurdering)
+        val harIkkeAvbruttBehov = avklaringsbehovRepository.hentAvklaringsbehovene(kontekst.behandlingId)
+            .hentBehovForDefinisjon(Definisjon.VURDER_RETTIGHETSPERIODE)
+            ?.erIkkeAvbrutt() == true
+        // KravSteg setter rettighetsperioden når manuell kravvurdering er på.
+        // Togglen skal ikke skrus av igjen. Steget fjernes i en egen plan.
+        val erErstattetAvKrav = manuellKravvurderingErPå && !harIkkeAvbruttBehov
 
         avklaringsbehovService.oppdaterAvklaringsbehov(
             kontekst = kontekst,
             definisjon = Definisjon.VURDER_RETTIGHETSPERIODE,
             vedtakBehøverVurdering = {
-                when (kontekst.vurderingType) {
+                if (erErstattetAvKrav) {
+                    false
+                } else when (kontekst.vurderingType) {
                     VurderingType.FØRSTEGANGSBEHANDLING,
                     VurderingType.REVURDERING ->
                         tidligereVurderinger.muligMedRettTilAAP(kontekst, type())
@@ -72,7 +86,7 @@ class RettighetsperiodeSteg(
             VurderingType.FØRSTEGANGSBEHANDLING,
             VurderingType.REVURDERING,
             VurderingType.MIGERING_FRA_ARENA, -> {
-                if (tidligereVurderinger.muligMedRettTilAAP(
+                if (!erErstattetAvKrav && tidligereVurderinger.muligMedRettTilAAP(
                         kontekst,
                         type()
                     ) && manueltTriggetVurderingsbehov(kontekst)
@@ -111,22 +125,8 @@ class RettighetsperiodeSteg(
     }
 
     private fun oppdaterVilkårsresultatForNyPeriode(kontekst: FlytKontekstMedPerioder) {
-        // TODO: Hva hvis man innskrenker perioden - må innskrenke vilkår og underveis?
-        val vilkårsresultat = vilkårsresultatRepository.hent(kontekst.behandlingId)
         val rettighetsperiode = sakService.hent(kontekst.sakId).rettighetsperiode
-
-        Vilkårtype
-            .entries
-            .filter { it.obligatorisk }
-            .forEach { vilkårstype ->
-                vilkårsresultat
-                    .leggTilHvisIkkeEksisterer(vilkårstype)
-                    .leggTilIkkeVurdertPeriode(rettighetsperiode)
-                    .fjernHvisUtenforRettighetsperiode(rettighetsperiode)
-
-            }
-
-        vilkårsresultatRepository.lagre(kontekst.behandlingId, vilkårsresultat)
+        VilkårService(vilkårsresultatRepository).tilpassTilRettighetsperiode(kontekst.behandlingId, rettighetsperiode)
     }
 
     companion object : FlytSteg {
@@ -137,6 +137,8 @@ class RettighetsperiodeSteg(
             return RettighetsperiodeSteg(
                 vilkårsresultatRepository = repositoryProvider.provide(),
                 sakService = SakService(repositoryProvider, gatewayProvider),
+                unleashGateway = gatewayProvider.provide(),
+                avklaringsbehovRepository = repositoryProvider.provide(),
                 tidligereVurderinger = TidligereVurderingerImpl(repositoryProvider, gatewayProvider),
                 rettighetsperiodeRepository = repositoryProvider.provide(),
                 avklaringsbehovService = AvklaringsbehovService(repositoryProvider, gatewayProvider),
