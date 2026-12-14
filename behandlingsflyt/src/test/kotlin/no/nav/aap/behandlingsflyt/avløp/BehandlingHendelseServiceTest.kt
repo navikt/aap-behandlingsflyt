@@ -449,7 +449,6 @@ class BehandlingHendelseServiceTest {
                     brukerAvKvoter = setOf(),
                     meldepliktStatus = MeldepliktStatus.FØR_VEDTAK,
                     meldepliktGradering = null,
-                    backFillStansOpphorEnabled = false,
                     meldedato = null
                 )
             ), object : Faktagrunnlag {})

@@ -31,4 +31,9 @@ data class UnderveisInput(
     val rettighetstypeGrunnlag: RettighetstypeGrunnlag?,
     /** `null` når meldeplikt ikke skal vurderes ut fra vedtakshistorikken (toggle av). */
     val vedtakshistorikk: List<VedtakMedRett>? = null,
+    /**
+     * Datoen behandlingen som vurderes, regnes som vedtatt. Den er ikke med i [vedtakshistorikk] før vedtaket er
+     * fattet, men styrer meldeplikten for meldeperioder som starter etter denne datoen.
+     */
+    val antattVedtaksdato: LocalDate? = null,
 ) : Faktagrunnlag

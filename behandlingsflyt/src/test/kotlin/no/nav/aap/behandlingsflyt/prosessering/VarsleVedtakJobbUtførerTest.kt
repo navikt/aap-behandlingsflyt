@@ -174,7 +174,6 @@ class VarsleVedtakJobbUtførerTest {
                     brukerAvKvoter = emptySet(),
                     meldepliktStatus = null,
                     meldepliktGradering = null,
-                    backFillStansOpphorEnabled = false,
                 )
             ), object : Faktagrunnlag {})
     }

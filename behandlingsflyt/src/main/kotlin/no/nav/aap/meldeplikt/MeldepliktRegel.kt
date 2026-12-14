@@ -15,6 +15,7 @@ import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.verdityper.dokument.JournalpostId
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Vurder meldeplikt, § 11-10. Basert på meldekort, fritak fra meldeplikt og at at det ikke er
  * meldeplikt før vedtak er fattet.
@@ -100,7 +101,7 @@ class MeldepliktRegel: UnderveisRegel {
         val kunneIkkeMeldeSeg = input.vedtakshistorikk
             ?.let { historikk ->
                 MeldepliktVedtakshistorikk.meldeperioderBrukerIkkeKunneMeldeSegFor(
-                    vedtakshistorikk = historikk,
+                    vedtakshistorikk = historikk + listOfNotNull(denneBehandlingensVedtak(input, resultat)),
                     meldeperioder = resultat.segmenter().map { it.verdi.meldeperiode() },
                 )
             }
@@ -122,6 +123,21 @@ class MeldepliktRegel: UnderveisRegel {
             }.begrensetTil(input.periodeForVurdering)
 
         return resultat.leggTilVurderinger(meldepliktVurderinger, Vurdering::leggTilMeldepliktVurdering)
+    }
+
+    /** Behandlingen som vurderes, som om den ble vedtatt [UnderveisInput.antattVedtaksdato] med retten beregnet her. */
+    private fun denneBehandlingensVedtak(input: UnderveisInput, resultat: Tidslinje<Vurdering>): VedtakMedRett? {
+        val vedtaksdato = input.antattVedtaksdato ?: return null
+        return VedtakMedRett(
+            // Senere enn alle andre vedtak samme dag.
+            vedtakstidspunkt = vedtaksdato.atTime(LocalTime.MAX),
+            perioderMedRett = resultat
+                .mapValue { it.fårAapEtter != null }
+                .filter { it.verdi }
+                .komprimer()
+                .segmenter()
+                .map { it.periode },
+        )
     }
 
     private fun utenRettTidslinje(vurderinger: Tidslinje<Vurdering>): Tidslinje<MeldepliktData> {

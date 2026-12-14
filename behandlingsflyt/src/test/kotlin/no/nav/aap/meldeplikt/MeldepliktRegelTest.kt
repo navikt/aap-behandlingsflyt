@@ -1672,6 +1672,174 @@ Mo Tu We Th Fr Sa Su      Mo Tu We Th Fr Sa Su      Mo Tu We Th Fr Sa Su
         assertThat(antallMedEndring).`as`("testen skal treffe tilfeller der historikken gjør en forskjell").isPositive()
     }
 
+    @Test
+    fun `stans over flere meldeperioder krever ikke meldeplikt før perioden etter gjeninnvilgelsen`() {
+        // Stans fra 21. januar. 20. april innvilges det igjen med virkning fra 1. mars.
+        val rettighetsperiode = Periode(16 november 2026, 30 mai 2027)
+        val input = tomUnderveisInput(
+            rettighetsperiode = rettighetsperiode,
+            vedtaksdatoFørstegangsbehandling = 1 september 2026,
+            innsendingsTidspunkt = mapOf(
+                14 desember 2026 to JournalpostId("1"),
+                28 desember 2026 to JournalpostId("2"),
+                11 januar 2027 to JournalpostId("3"),
+                3 mai 2027 to JournalpostId("4"),
+            ),
+        ).copy(
+            vedtakshistorikk = listOf(
+                vedtak(1 september 2026, Periode(30 november 2026, 30 mai 2027)),
+                vedtak(20 januar 2027, Periode(30 november 2026, 20 januar 2027)),
+                // Automatisk behandling (f.eks. G-regulering) uten endring i rett.
+                vedtak(1 februar 2027, Periode(30 november 2026, 20 januar 2027)),
+                vedtak(
+                    20 april 2027,
+                    Periode(30 november 2026, 20 januar 2027),
+                    Periode(1 mars 2027, 30 mai 2027)
+                ),
+            )
+        )
+
+        val vurdertTidslinje = vurder(
+            input,
+            tidslinjeOf(
+                Periode(16 november 2026, 29 november 2026) to Vurdering(fårAapEtter = null),
+                Periode(30 november 2026, 20 januar 2027) to Vurdering(fårAapEtter = BISTANDSBEHOV),
+                Periode(21 januar 2027, 28 februar 2027) to Vurdering(fårAapEtter = null),
+                Periode(1 mars 2027, 30 mai 2027) to Vurdering(fårAapEtter = BISTANDSBEHOV),
+            )
+        )
+
+        assertVurdering(
+            vurdertTidslinje, rettighetsperiode,
+            Forventer(16 november 2026, 29 november 2026, MeldepliktVurdering.UtenRett),
+            Forventer(30 november 2026, 13 desember 2026, MeldepliktVurdering.FørsteMeldeperiodeMedRett),
+            Forventer(14 desember 2026, 27 desember 2026, MeldepliktVurdering.MeldtSeg(JournalpostId("1"), 14 desember 2026)),
+            Forventer(28 desember 2026, 10 januar 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("2"), 28 desember 2026)),
+            Forventer(11 januar 2027, 24 januar 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("3"), 11 januar 2027)),
+            // Meldeperioden 22. februar starter uten rett og regnes som uten rett i sin helhet.
+            Forventer(25 januar 2027, 7 mars 2027, MeldepliktVurdering.UtenRett),
+            // Rett fra 1. mars, men vedtaket ble fattet 20. april: ingen meldeplikt før 3. mai.
+            Forventer(8 mars 2027, 2 mai 2027, MeldepliktVurdering.FørVedtak),
+            Forventer(3 mai 2027, 16 mai 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("4"), 3 mai 2027)),
+            Forventer(17 mai 2027, 30 mai 2027, MeldepliktVurdering.IkkeMeldtSeg),
+        )
+    }
+
+    @Test
+    fun `gjeninnvilgelse uten tilbakevirkning gir fritak i første meldeperiode med rett`() {
+        // Stans fra 21. januar. 20. april innvilges det igjen fra 3. mai.
+        val rettighetsperiode = Periode(28 desember 2026, 30 mai 2027)
+        val input = tomUnderveisInput(
+            rettighetsperiode = rettighetsperiode,
+            vedtaksdatoFørstegangsbehandling = 1 september 2026,
+            innsendingsTidspunkt = mapOf(11 januar 2027 to JournalpostId("1")),
+        ).copy(
+            vedtakshistorikk = listOf(
+                vedtak(1 september 2026, Periode(28 desember 2026, 30 mai 2027)),
+                vedtak(20 januar 2027, Periode(28 desember 2026, 20 januar 2027)),
+                vedtak(20 april 2027, Periode(28 desember 2026, 20 januar 2027), Periode(3 mai 2027, 30 mai 2027)),
+            )
+        )
+
+        val vurdertTidslinje = vurder(
+            input,
+            tidslinjeOf(
+                Periode(28 desember 2026, 20 januar 2027) to Vurdering(fårAapEtter = BISTANDSBEHOV),
+                Periode(21 januar 2027, 2 mai 2027) to Vurdering(fårAapEtter = null),
+                Periode(3 mai 2027, 30 mai 2027) to Vurdering(fårAapEtter = BISTANDSBEHOV),
+            )
+        )
+
+        assertVurdering(
+            vurdertTidslinje, rettighetsperiode,
+            Forventer(28 desember 2026, 10 januar 2027, MeldepliktVurdering.FørsteMeldeperiodeMedRett),
+            Forventer(11 januar 2027, 24 januar 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("1"), 11 januar 2027)),
+            Forventer(25 januar 2027, 2 mai 2027, MeldepliktVurdering.UtenRett),
+            Forventer(3 mai 2027, 16 mai 2027, MeldepliktVurdering.FørsteMeldeperiodeMedRett),
+            Forventer(17 mai 2027, 30 mai 2027, MeldepliktVurdering.IkkeMeldtSeg),
+        )
+    }
+
+    @Test
+    fun `gjeninnvilgelse under behandling styrer meldeplikten for meldeperioder som starter etter i dag`() {
+        // Stans vedtatt 20. januar. Gjeninnvilgelsen med virkning fra 21. januar behandles 20. april, før vedtak.
+        val rettighetsperiode = Periode(28 desember 2026, 30 mai 2027)
+        val input = tomUnderveisInput(
+            rettighetsperiode = rettighetsperiode,
+            vedtaksdatoFørstegangsbehandling = 1 september 2026,
+            innsendingsTidspunkt = mapOf(11 januar 2027 to JournalpostId("1")),
+        ).copy(
+            vedtakshistorikk = listOf(
+                vedtak(1 september 2026, Periode(28 desember 2026, 30 mai 2027)),
+                vedtak(20 januar 2027, Periode(28 desember 2026, 20 januar 2027)),
+            ),
+            antattVedtaksdato = 20 april 2027,
+        )
+
+        assertVurdering(
+            vurder(input), rettighetsperiode,
+            Forventer(28 desember 2026, 10 januar 2027, MeldepliktVurdering.FørsteMeldeperiodeMedRett),
+            Forventer(11 januar 2027, 24 januar 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("1"), 11 januar 2027)),
+            Forventer(25 januar 2027, 2 mai 2027, MeldepliktVurdering.FørVedtak),
+            Forventer(3 mai 2027, 30 mai 2027, MeldepliktVurdering.IkkeMeldtSeg),
+        )
+    }
+
+    @Test
+    fun `uten antatt vedtaksdato blir meldeperioder etter i dag stående som før vedtak`() {
+        // Karakteriserer feilen som antattVedtaksdato retter.
+        val rettighetsperiode = Periode(28 desember 2026, 30 mai 2027)
+        val input = tomUnderveisInput(
+            rettighetsperiode = rettighetsperiode,
+            vedtaksdatoFørstegangsbehandling = 1 september 2026,
+            innsendingsTidspunkt = mapOf(11 januar 2027 to JournalpostId("1")),
+        ).copy(
+            vedtakshistorikk = listOf(
+                vedtak(1 september 2026, Periode(28 desember 2026, 30 mai 2027)),
+                vedtak(20 januar 2027, Periode(28 desember 2026, 20 januar 2027)),
+            ),
+        )
+
+        assertVurdering(
+            vurder(input), rettighetsperiode,
+            Forventer(28 desember 2026, 10 januar 2027, MeldepliktVurdering.FørsteMeldeperiodeMedRett),
+            Forventer(11 januar 2027, 24 januar 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("1"), 11 januar 2027)),
+            Forventer(25 januar 2027, 30 mai 2027, MeldepliktVurdering.FørVedtak),
+        )
+    }
+
+    @Test
+    fun `stans under behandling gir uten rett etter stansdato og påvirker ikke perioder som er startet`() {
+        val rettighetsperiode = Periode(28 desember 2026, 30 mai 2027)
+        val input = tomUnderveisInput(
+            rettighetsperiode = rettighetsperiode,
+            vedtaksdatoFørstegangsbehandling = 1 september 2026,
+            innsendingsTidspunkt = mapOf(
+                11 januar 2027 to JournalpostId("1"),
+                25 januar 2027 to JournalpostId("2"),
+            ),
+        ).copy(
+            vedtakshistorikk = listOf(vedtak(1 september 2026, Periode(28 desember 2026, 30 mai 2027))),
+            antattVedtaksdato = 3 februar 2027,
+        )
+
+        val vurdertTidslinje = vurder(
+            input,
+            tidslinjeOf(
+                Periode(28 desember 2026, 7 februar 2027) to Vurdering(fårAapEtter = BISTANDSBEHOV),
+                Periode(8 februar 2027, 30 mai 2027) to Vurdering(fårAapEtter = null),
+            )
+        )
+
+        assertVurdering(
+            vurdertTidslinje, rettighetsperiode,
+            Forventer(28 desember 2026, 10 januar 2027, MeldepliktVurdering.FørsteMeldeperiodeMedRett),
+            Forventer(11 januar 2027, 24 januar 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("1"), 11 januar 2027)),
+            Forventer(25 januar 2027, 7 februar 2027, MeldepliktVurdering.MeldtSeg(JournalpostId("2"), 25 januar 2027)),
+            Forventer(8 februar 2027, 30 mai 2027, MeldepliktVurdering.UtenRett),
+        )
+    }
+
     private fun historikkMedOpphørOgGjeninnvilgelse() = listOf(
         vedtak(1 september 2026, Periode(30 november 2026, 16 mai 2027)),
         vedtak(15 desember 2026, Periode(16 november 2026, 16 mai 2027)),

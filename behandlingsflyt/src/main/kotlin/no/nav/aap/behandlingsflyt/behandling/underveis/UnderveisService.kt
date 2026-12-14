@@ -1,5 +1,6 @@
 package no.nav.aap.behandlingsflyt.behandling.underveis
 
+import no.nav.aap.behandlingsflyt.Klokke
 import no.nav.aap.behandlingsflyt.behandling.institusjonsopphold.InstitusjonsoppholdUtlederService
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.VirkningstidspunktService
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.AapEtterRegel
@@ -191,6 +192,8 @@ class UnderveisService(
 
     private fun genererInput(behandlingId: BehandlingId): UnderveisInput {
         val sak = sakService.hentSakFor(behandlingId)
+        val meldepliktFraVedtakshistorikk =
+            unleashGateway.isEnabled(BehandlingsflytFeature.MeldepliktFraVedtakshistorikk)
         val vilkårsresultat = vilkårsresultatRepository.hent(behandlingId)
 
         val meldekortGrunnlag = meldekortRepository.hentHvisEksisterer(behandlingId)
@@ -233,11 +236,12 @@ class UnderveisService(
             meldeperioder = meldeperioder,
             vedtaksdatoFørstegangsbehandling = vedtakService.vedtakstidspunktFørsteInnvilgelse(sak)?.toLocalDate(),
             rettighetstypeGrunnlag = rettighetstypeGrunnlag,
-            vedtakshistorikk = if (unleashGateway.isEnabled(BehandlingsflytFeature.MeldepliktFraVedtakshistorikk)) {
+            vedtakshistorikk = if (meldepliktFraVedtakshistorikk) {
                 vedtakService.vedtakshistorikkForMeldeplikt(sak)
             } else {
                 null
             },
+            antattVedtaksdato = if (meldepliktFraVedtakshistorikk) LocalDate.now(Klokke.gjeldende) else null,
         )
     }
 

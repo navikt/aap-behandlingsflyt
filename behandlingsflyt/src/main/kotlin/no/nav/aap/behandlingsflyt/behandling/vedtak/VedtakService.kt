@@ -7,7 +7,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
-import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.lookup.repository.RepositoryProvider
@@ -40,16 +39,16 @@ class VedtakService(
 
     /**
      * Fattede vedtak i saken med periodene brukeren fikk rett i, brukt til å avgjøre hvilke meldeperioder
-     * brukeren kunne melde seg for. Behandlinger som bare gjelder mottatt meldekort, er ikke reelle vedtak om rett
-     * og tas ikke med.
+     * brukeren kunne melde seg for.
+     *
+     * Bare behandlinger som endret periodene med rett, regnes som vedtak om rett. Mange behandlinger fattes uten
+     * å være reelle vedtak om rett (meldekort, G-regulering m.m.), og hvilke det er, kan ikke leses sikkert ut av
+     * vurderingsbehov eller avklaringsbehov. Automatisk utvidet vedtakslengde endrer rett uten manuell behandling
+     * og må telles. En behandling som ikke endrer rett, kan uansett ikke endre meldeplikten.
      */
     fun vedtakshistorikkForMeldeplikt(sak: Sak): List<VedtakMedRett> {
         return behandlingRepository.hentAlleMedVedtakFor(sak.id, TypeBehandling.ytelseBehandlingstyper())
-            .filterNot { behandling ->
-                // Meldekort-behandlinger filtreres bort for å unngå å loope igjennom unødig mange behandlinger
-                behandling.vurderingsbehov.isNotEmpty() &&
-                        behandling.vurderingsbehov.all { it == Vurderingsbehov.MOTTATT_MELDEKORT }
-            }
+            .sortedBy { it.vedtakstidspunkt }
             .map { behandling ->
                 VedtakMedRett(
                     vedtakstidspunkt = behandling.vedtakstidspunkt,
@@ -63,7 +62,10 @@ class VedtakService(
                         .orEmpty(),
                 )
             }
-            .sortedBy { it.vedtakstidspunkt }
+            .fold(emptyList()) { vedtakSomEndretRett, vedtak ->
+                val gjeldendeRett = vedtakSomEndretRett.lastOrNull()?.perioderMedRett.orEmpty()
+                if (vedtak.perioderMedRett == gjeldendeRett) vedtakSomEndretRett else vedtakSomEndretRett + vedtak
+            }
     }
 
     fun hentVedtak(behandlingId: BehandlingId): Vedtak? {
