@@ -25,7 +25,7 @@ import no.nav.aap.behandlingsflyt.behandling.aktivitetsplikt.brudd_11_9.aktivite
 import no.nav.aap.behandlingsflyt.behandling.arbeidsevne.arbeidsevneGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.arbeidsopptrapping.arbeidsopptrappingGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.avklaringsbehovApi
-import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.fatteVedtakGrunnlagApi
+import no.nav.aap.behandlingsflyt.behandling.fattevedtak.fatteVedtakGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.utledSubtypesTilAvklaringsbehovLøsning
 import no.nav.aap.behandlingsflyt.behandling.barnepensjon.barnepensjonGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.bekreftvurderingeroppfølging.bekreftVurderingerOppfølgingApi
@@ -37,6 +37,7 @@ import no.nav.aap.behandlingsflyt.behandling.beregning.grunnlag.sykdom.sykdom.sy
 import no.nav.aap.behandlingsflyt.behandling.beregning.grunnlag.sykdom.sykepengergrunnlag.sykepengerGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.beregning.manuellinntekt.manglendeGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.beregning.tidspunkt.beregningVurderingApi
+import no.nav.aap.behandlingsflyt.behandling.brev.brevGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.brev.sykdomsvurderingForBrevApi
 import no.nav.aap.behandlingsflyt.behandling.etableringegenvirksomhet.etableringEgenVirksomhetApi
 import no.nav.aap.behandlingsflyt.behandling.foreslåvedtak.foreslaaVedtakApi
@@ -285,6 +286,7 @@ internal fun Application.server(
                 saksApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 behandlingApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 flytApi(fellesDataSource, repositoryRegistry, gatewayProvider)
+                brevGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 fatteVedtakGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 kvalitetssikringApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 kvalitetssikringTilgangApi(fellesDataSource, repositoryRegistry)
