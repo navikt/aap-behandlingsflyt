@@ -3,8 +3,8 @@ package no.nav.aap.behandlingsflyt.behandling.grunnlag.samordning
 import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.route
-import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.behandling.samordning.SamordningPeriodeSammenligner
+import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andrestatligeytelservurdering.SamordningAndreStatligeYtelserRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.arbeidsgiver.SamordningArbeidsgiverRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.tjenestepensjon.TjenestePensjonRepository
@@ -29,7 +29,6 @@ import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryRegistry
-import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.tilgang.BehandlingPathParam
 import no.nav.aap.tilgang.getGrunnlag
 import javax.sql.DataSource
@@ -168,17 +167,7 @@ fun NormalOpenAPIRoute.samordningGrunnlag(
 
                     SamordningYtelseVurderingGrunnlagDTO(
                         harTilgangTilÅSaksbehandle = kanSaksbehandle(),
-                        ytelser =
-                            perioderMedEndringer.map { ytelse ->
-                                SamordningYtelseDTO(
-                                    ytelseType = ytelse.ytelseType,
-                                    periode = Periode(fom = ytelse.periode.fom, tom = ytelse.periode.tom),
-                                    gradering = ytelse.gradering?.prosentverdi(),
-                                    kilde = ytelse.kilde,
-                                    saksRef = ytelse.saksRef,
-                                    endringStatus = ytelse.endringStatus
-                                )
-                            },
+                        ytelser = perioderMedEndringer.map { it.tilDto() },
                         vurdering = samordning?.let {
                             mapSamordningVurdering(it, behandling.id, vurdertAvService)
                         },

@@ -2,7 +2,7 @@
 komponenter = "3.0.7"
 tilgang = "1.0.247"
 utbetaling = "0.0.143"
-brev = "0.0.302"
+brev = "0.0.305"
 meldekort = "0.0.239"
 apiIntern = "0.0.115"
 dokumentinnhenting = "0.0.14"
