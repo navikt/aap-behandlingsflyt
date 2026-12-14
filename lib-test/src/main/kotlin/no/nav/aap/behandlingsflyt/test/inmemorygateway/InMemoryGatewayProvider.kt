@@ -37,6 +37,7 @@ fun inMemoryGatewayProvider(
     register<FakePersoninfoGateway>()
     register<FakeTilgangGateway>()
     register<FakeUtbetalingGateway>()
+    register<FakeEregGateway>()
     register<DummyBehandlingHendelseServiceFactory>()
     utvidelser()
 }
