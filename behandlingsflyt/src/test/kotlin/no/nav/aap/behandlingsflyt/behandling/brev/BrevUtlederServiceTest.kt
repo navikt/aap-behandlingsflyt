@@ -738,7 +738,7 @@ class BrevUtlederServiceTest {
                         ordinærAAP = null,
                         harPeriodeMed11_6 = false,
                         harPeriodeMed11_18 = true,
-                        erFørstegangsbehandling = true
+                        erFørstegangsbehandling = false
                     )
                 )
         }
