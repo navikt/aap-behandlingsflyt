@@ -15,6 +15,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Re
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.RettighetsType.BISTANDSBEHOV
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
 import no.nav.aap.meldeplikt.MeldepliktGrunnlag
+import no.nav.aap.meldeplikt.VedtakMedRett
 import no.nav.aap.behandlingsflyt.help.person
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
 import no.nav.aap.behandlingsflyt.sakogbehandling.Ident
@@ -151,6 +152,46 @@ class MeldeperiodeTilMeldekortBackendJobbUtførerTest {
             LocalDate.parse("2026-03-16").let { Periode(it, it.plusDays(7))},
             LocalDate.parse("2026-03-30").let { Periode(it, it.plusDays(7))},
         ))
+    }
+
+    @Test
+    fun `sender ikke meldeplikt for perioder bruker ikke kunne melde seg for etter vedtakshistorikken`() {
+        val opplysninger = MeldeperiodeTilMeldekortBackendJobbUtfører.opplysningerVedVedtak(
+            sak = sak(),
+            meldeperioder = underveisperioder.map { it.meldePeriode }.toSet().sorted(),
+            vedtaksdatoFørsteInnvilgelse = LocalDate.parse("2025-05-13"),
+            meldepliktGrunnlag = MeldepliktGrunnlag(emptyList()),
+            underveisGrunnlag = UnderveisGrunnlag(id = 0, perioder = underveisperioder),
+            vedtakshistorikk = listOf(
+                VedtakMedRett(
+                    LocalDateTime.parse("2025-05-13T12:00"),
+                    listOf(Periode(LocalDate.parse("2025-05-13"), LocalDate.parse("2026-03-30")))
+                ),
+                // Opphør fra 11. september
+                VedtakMedRett(
+                    LocalDateTime.parse("2025-09-01T12:00"),
+                    listOf(Periode(LocalDate.parse("2025-05-13"), LocalDate.parse("2025-09-10")))
+                ),
+                // Gjeninnvilget tilbake i tid
+                VedtakMedRett(
+                    LocalDateTime.parse("2025-12-01T12:00"),
+                    listOf(Periode(LocalDate.parse("2025-05-13"), LocalDate.parse("2026-03-30")))
+                ),
+            ),
+        )
+
+        val meldepliktFom = opplysninger.meldeplikt.map { it.fom }
+        assertThat(meldepliktFom).contains(LocalDate.parse("2025-05-26"), LocalDate.parse("2025-09-01"))
+        assertThat(meldepliktFom).doesNotContain(
+            LocalDate.parse("2025-09-15"),
+            LocalDate.parse("2025-09-29"),
+            LocalDate.parse("2025-10-13"),
+            LocalDate.parse("2025-10-27"),
+            LocalDate.parse("2025-11-10"),
+            LocalDate.parse("2025-11-24"),
+        )
+        assertThat(meldepliktFom).contains(LocalDate.parse("2025-12-08"), LocalDate.parse("2026-03-30"))
+        assertThat(meldepliktFom).hasSize(17)
     }
 
     @Test

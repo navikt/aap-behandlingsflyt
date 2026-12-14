@@ -7,9 +7,11 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
+import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.lookup.repository.RepositoryProvider
+import no.nav.aap.meldeplikt.VedtakMedRett
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -34,6 +36,34 @@ class VedtakService(
             .sortedBy { it.vedtakstidspunkt }
             .firstOrNull { underveisRepository.hentHvisEksisterer(it.id)?.harRett() == true }
             ?.vedtakstidspunkt
+    }
+
+    /**
+     * Fattede vedtak i saken med periodene brukeren fikk rett i, brukt til å avgjøre hvilke meldeperioder
+     * brukeren kunne melde seg for. Behandlinger som bare gjelder mottatt meldekort, er ikke reelle vedtak om rett
+     * og tas ikke med.
+     */
+    fun vedtakshistorikkForMeldeplikt(sak: Sak): List<VedtakMedRett> {
+        return behandlingRepository.hentAlleMedVedtakFor(sak.id, TypeBehandling.ytelseBehandlingstyper())
+            .filterNot { behandling ->
+                // Meldekort-behandlinger filtreres bort for å unngå å loope igjennom unødig mange behandlinger
+                behandling.vurderingsbehov.isNotEmpty() &&
+                        behandling.vurderingsbehov.all { it == Vurderingsbehov.MOTTATT_MELDEKORT }
+            }
+            .map { behandling ->
+                VedtakMedRett(
+                    vedtakstidspunkt = behandling.vedtakstidspunkt,
+                    perioderMedRett = underveisRepository.hentHvisEksisterer(behandling.id)
+                        ?.somTidslinje()
+                        ?.mapValue { it.rettighetsType != null }
+                        ?.filter { it.verdi }
+                        ?.komprimer()
+                        ?.segmenter()
+                        ?.map { it.periode }
+                        .orEmpty(),
+                )
+            }
+            .sortedBy { it.vedtakstidspunkt }
     }
 
     fun hentVedtak(behandlingId: BehandlingId): Vedtak? {

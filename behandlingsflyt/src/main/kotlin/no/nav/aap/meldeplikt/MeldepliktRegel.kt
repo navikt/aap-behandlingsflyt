@@ -5,6 +5,7 @@ import no.nav.aap.behandlingsflyt.behandling.underveis.regler.UnderveisInput
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.UnderveisRegel
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.Vurdering
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.leggTilVurderinger
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
 import no.nav.aap.komponenter.tidslinje.Segment
 import no.nav.aap.komponenter.tidslinje.StandardSammenslåere
 import no.nav.aap.komponenter.tidslinje.Tidslinje
@@ -49,6 +50,7 @@ class MeldepliktRegel: UnderveisRegel {
             fritak: Tidslinje<Fritaksvurdering.FritaksvurderingData>,
             meldeperioder: List<Periode>,
             underveis: Tidslinje<Underveisperiode>,
+            vedtakshistorikk: List<VedtakMedRett>? = null,
         ): List<Periode> {
             /* TODO: uheldig at periodene vi sender til meldekort-backend ikke deler implementasjon
             * med vilkårsprøvingen.
@@ -60,8 +62,13 @@ class MeldepliktRegel: UnderveisRegel {
                 it.rettighetsType != null
             }
 
+            val kunneIkkeMeldeSeg = vedtakshistorikk
+                ?.let { MeldepliktVedtakshistorikk.meldeperioderBrukerIkkeKunneMeldeSegFor(it, meldeperioder) }
+                .orEmpty()
+
             return meldeperioder
                 .asSequence()
+                .filter { meldeperiode -> kunneIkkeMeldeSeg.segment(meldeperiode.fom) == null }
                 .map { Periode(it.fom, it.fom.plusDays(7)) }
                 .filter { fastsatteDager -> meldepliktFraOgMed <= fastsatteDager.fom }
                 .filter { fastsatteDager ->
@@ -90,6 +97,15 @@ class MeldepliktRegel: UnderveisRegel {
                 .outerJoin(utenRettTidslinje(resultat), MeldepliktData.Companion::merge)
                 .splittOppIPerioder(resultat.segmenter().map { vurdering -> vurdering.verdi.meldeperiode() })
 
+        val kunneIkkeMeldeSeg = input.vedtakshistorikk
+            ?.let { historikk ->
+                MeldepliktVedtakshistorikk.meldeperioderBrukerIkkeKunneMeldeSegFor(
+                    vedtakshistorikk = historikk,
+                    meldeperioder = resultat.segmenter().map { it.verdi.meldeperiode() },
+                )
+            }
+            .orEmpty()
+
         // Kjør meldeplikt-regel-logikk
         var forrigePeriode: Segment<Tidslinje<MeldepliktData>>? = null
         val meldepliktVurderinger = meldepliktDataTidslinje
@@ -99,6 +115,7 @@ class MeldepliktRegel: UnderveisRegel {
                     meldeperiode = nåværendeMeldeperiodeSegment.periode,
                     dataForMeldeperiode = nåværendeMeldeperiodeSegment.verdi,
                     dataForForrigeMeldeperiode = forrigePeriode?.verdi,
+                    kunneIkkeMeldeSeg = kunneIkkeMeldeSeg.segment(nåværendeMeldeperiodeSegment.periode.fom)?.verdi,
                 )
                 forrigePeriode = nåværendeMeldeperiodeSegment
                 meldeperioderVurdert.kombiner(neste, StandardSammenslåere.xor())
@@ -173,6 +190,7 @@ class MeldepliktRegel: UnderveisRegel {
         meldeperiode: Periode,
         dataForMeldeperiode: Tidslinje<MeldepliktData>,
         dataForForrigeMeldeperiode: Tidslinje<MeldepliktData>?,
+        kunneIkkeMeldeSeg: MeldepliktVurdering?,
     ): Tidslinje<MeldepliktVurdering> {
         val potensieltTidligDokument = aktiveHelligdagsunntakForFastsatteMeldedager[meldeperiode.fom]?.let { nyTidligereFrist ->
             val begrensetForrigePeriode =
@@ -191,7 +209,15 @@ class MeldepliktRegel: UnderveisRegel {
 
         val prioritertDokument = potensieltTidligDokument ?: førsteDokument
 
-        return vurderMeldeperiodeIsolert(meldeperiode, prioritertDokument)
+        val vurdering = vurderMeldeperiodeIsolert(meldeperiode, prioritertDokument)
+
+        // Vedtakshistorikken kan bare gjøre en periode oppfylt, aldri gi strengere resultat enn før.
+        val harPeriodeUtenOppfyltMeldeplikt = vurdering.segmenter().any { it.verdi.utfall != Utfall.OPPFYLT }
+        return if (kunneIkkeMeldeSeg != null && harPeriodeUtenOppfyltMeldeplikt) {
+            Tidslinje(meldeperiode, kunneIkkeMeldeSeg)
+        } else {
+            vurdering
+        }
     }
 
     private fun førsteDokumentForMeldepliktdataTidslinje(dataForMeldeperiode: Tidslinje<MeldepliktData>): Segment<out MeldepliktVurdering>? =

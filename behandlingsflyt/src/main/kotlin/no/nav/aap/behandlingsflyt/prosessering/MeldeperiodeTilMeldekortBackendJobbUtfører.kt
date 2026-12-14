@@ -22,6 +22,9 @@ import no.nav.aap.meldeplikt.MeldeperiodeRepository
 import no.nav.aap.meldeplikt.MeldepliktGrunnlag
 import no.nav.aap.meldeplikt.MeldepliktRegel
 import no.nav.aap.meldeplikt.MeldepliktRepository
+import no.nav.aap.meldeplikt.VedtakMedRett
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.motor.JobbInput
 import no.nav.aap.motor.JobbUtfører
 import no.nav.aap.motor.ProvidersJobbSpesifikasjon
@@ -38,6 +41,7 @@ class MeldeperiodeTilMeldekortBackendJobbUtfører(
     private val meldepliktRepository: MeldepliktRepository,
     private val trukketSøknadService: TrukketSøknadService,
     private val vedtakService: VedtakService,
+    private val unleashGateway: UnleashGateway,
 ) : JobbUtfører {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -72,7 +76,12 @@ class MeldeperiodeTilMeldekortBackendJobbUtfører(
                     meldeperioder = meldeperioder,
                     vedtaksdatoFørsteInnvilgelse = vedtakService.vedtakstidspunktFørsteInnvilgelse(sak)?.toLocalDate(),
                     meldepliktGrunnlag = meldepliktRepository.hentHvisEksisterer(gjeldendeYtelsesbehandling.id),
-                    underveisGrunnlag = underveisGrunnlag
+                    underveisGrunnlag = underveisGrunnlag,
+                    vedtakshistorikk = if (unleashGateway.isEnabled(BehandlingsflytFeature.MeldepliktFraVedtakshistorikk)) {
+                        vedtakService.vedtakshistorikkForMeldeplikt(sak)
+                    } else {
+                        null
+                    },
                 )
             }
 
@@ -112,6 +121,7 @@ class MeldeperiodeTilMeldekortBackendJobbUtfører(
                 meldepliktRepository = repositoryProvider.provide(),
                 trukketSøknadService = TrukketSøknadService(repositoryProvider),
                 vedtakService = VedtakService(repositoryProvider, gatewayProvider),
+                unleashGateway = gatewayProvider.provide(),
             )
         }
 
@@ -139,7 +149,8 @@ class MeldeperiodeTilMeldekortBackendJobbUtfører(
             meldeperioder: List<no.nav.aap.komponenter.type.Periode>,
             vedtaksdatoFørsteInnvilgelse: LocalDate?,
             meldepliktGrunnlag: MeldepliktGrunnlag?,
-            underveisGrunnlag: UnderveisGrunnlag?
+            underveisGrunnlag: UnderveisGrunnlag?,
+            vedtakshistorikk: List<VedtakMedRett>? = null,
         ): MeldeperioderV0 {
             val underveisperioder = underveisGrunnlag?.somTidslinje().orEmpty()
 
@@ -169,7 +180,8 @@ class MeldeperiodeTilMeldekortBackendJobbUtfører(
                     vedtaksdatoFørsteInnvilgelse = vedtaksdatoFørsteInnvilgelse,
                     fritak = fritaksvurderinger,
                     meldeperioder = meldeperioder,
-                    underveis = underveisperioder
+                    underveis = underveisperioder,
+                    vedtakshistorikk = vedtakshistorikk,
                 )
                     .somKontraktperioder
             )
