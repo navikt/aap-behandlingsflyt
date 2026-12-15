@@ -26,10 +26,6 @@ data class FlytKontekstMedPerioder(
             return vurderingsbehovRelevanteForStegMedPerioder.map { it.type }.toSet()
         }
 
-    fun harNoeTilBehandling(): Boolean {
-        return vurderingType != VurderingType.IKKE_RELEVANT
-    }
-
     fun erFørstegangsbehandlingEllerRevurdering(): Boolean {
         // Migrering skal i stor grad behandles som en førstegangsbehandling, så ting som er releavnt for førstegangsbehandling er og relevant for migreringssaker
         return vurderingType in setOf(VurderingType.FØRSTEGANGSBEHANDLING, VurderingType.REVURDERING, VurderingType.MIGERING_FRA_ARENA)

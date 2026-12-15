@@ -12,15 +12,23 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
 import no.nav.aap.behandlingsflyt.forutgåendeMedlemskapNorskOgAvslag
 import no.nav.aap.behandlingsflyt.prometheus
+import no.nav.aap.komponenter.tidslinje.Tidslinje
+import no.nav.aap.komponenter.tidslinje.tidslinjeOf
 import no.nav.aap.komponenter.type.Periode
 
 class ForutgåendeMedlemskapvilkåret(
     vilkårsresultat: Vilkårsresultat,
-    private val rettighetsPeriode: Periode
+    private val rettighetsPeriode: Periode,
+    private val brukDelvurderinger: Boolean = false,
 ) : Vilkårsvurderer<ForutgåendeMedlemskapFaktaGrunnlag> {
     private val vilkår = vilkårsresultat.leggTilHvisIkkeEksisterer(Vilkårtype.MEDLEMSKAP)
 
     override fun vurder(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) {
+        if (brukDelvurderinger) {
+            vurderMedDelvurderinger(grunnlag)
+            return
+        }
+
         val brukManuellVurderingForForutgåendeMedlemskap =
             grunnlag.manuelleVurderinger.isNotEmpty()
 
@@ -69,6 +77,48 @@ class ForutgåendeMedlemskapvilkåret(
             leggTilVurdering(grunnlag, vurderingsResultat)
         }
     }
+
+    private fun vurderMedDelvurderinger(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) {
+        val manuellTidslinje = grunnlag.gjeldendeManuelleVurderinger().mapValue { vurdering ->
+            Vilkårsvurdering(
+                utfall = if (vurdering.oppfyllerForutgåendeMedlemskap()) Utfall.OPPFYLT else Utfall.IKKE_OPPFYLT,
+                avslagsårsak = if (vurdering.oppfyllerForutgåendeMedlemskap()) null else Avslagsårsak.IKKE_MEDLEM_FORUTGÅENDE,
+                begrunnelse = null,
+                faktagrunnlag = grunnlag,
+                manuellVurdering = true
+            )
+        }
+
+        // Manuelle vurderinger overstyrer de automatiske der de finnes
+        val vilkårsvurderinger = automatiskTidslinje(grunnlag)
+            .mergePrioriterHøyre(manuellTidslinje)
+            .komprimer()
+            .begrensetTil(rettighetsPeriode)
+
+        vilkår.leggTilVurderinger(vilkårsvurderinger)
+    }
+
+    private fun automatiskTidslinje(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag): Tidslinje<Vilkårsvurdering> {
+        if (grunnlag.register.nyeSoknadGrunnlag == null) {
+            return Tidslinje(rettighetsPeriode, automatiskVurdering(Utfall.IKKE_RELEVANT, grunnlag))
+        }
+
+        // Gjenbruker samme instans per utfall slik at sammenhengende perioder med likt utfall slås sammen
+        val oppfylt = automatiskVurdering(Utfall.OPPFYLT, grunnlag)
+        val ikkeVurdert = automatiskVurdering(Utfall.IKKE_VURDERT, grunnlag)
+
+        return tidslinjeOf(rettighetsPeriode to ikkeVurdert).mergePrioriterHøyre(
+            grunnlag.delvurderinger.kanVurderesAutomatiskTidslinje()
+                .mapValue { kanBehandlesAutomatisk -> if (kanBehandlesAutomatisk) oppfylt else ikkeVurdert }
+        )
+    }
+
+    private fun automatiskVurdering(utfall: Utfall, grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) = Vilkårsvurdering(
+        utfall = utfall,
+        begrunnelse = null,
+        faktagrunnlag = grunnlag,
+        manuellVurdering = false,
+    )
 
     fun leggTilYrkesskadeVurdering() {
         val vurderingsResultat = VurderingsResultat(Utfall.OPPFYLT, null, Innvilgelsesårsak.YRKESSKADE_ÅRSAKSSAMMENHENG)

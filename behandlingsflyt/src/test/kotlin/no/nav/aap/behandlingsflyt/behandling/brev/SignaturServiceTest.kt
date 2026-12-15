@@ -1,8 +1,5 @@
 package no.nav.aap.behandlingsflyt.behandling.brev
 
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.slot
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.Brevbestilling
@@ -11,18 +8,16 @@ import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.Status
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.hendelse.oppgavestyring.OppgaveEnhet
-import no.nav.aap.behandlingsflyt.hendelse.oppgavestyring.OppgaveEnhetResponse
-import no.nav.aap.behandlingsflyt.hendelse.oppgavestyring.OppgavestyringGateway
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
+import no.nav.aap.behandlingsflyt.test.FakeOppgavestyringGateway
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.brev.kontrakt.Rolle
 import no.nav.aap.brev.kontrakt.SignaturGrunnlag
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import java.util.*
@@ -30,22 +25,14 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status as Avklaringsb
 
 class SignaturServiceTest {
 
-    private val oppgavestyringGateway = mockk<OppgavestyringGateway>()
+    private val behandlingTilOppgaveEnhet = mutableMapOf<BehandlingReferanse, List<OppgaveEnhet>>()
+
+    private val oppgavestyringGateway = FakeOppgavestyringGateway(behandlingTilOppgaveEnhet)
     private val behandlingRepository = InMemoryBehandlingRepository
     private val avklaringsbehovRepository = InMemoryAvklaringsbehovRepository
     private val avklaringsbehovOperasjonerRepository = InMemoryAvklaringsbehovRepository
     private val signaturService =
         SignaturService(oppgavestyringGateway, behandlingRepository, avklaringsbehovRepository)
-
-    private val behandlingTilOppgaveEnhet = mutableMapOf<BehandlingReferanse, List<OppgaveEnhet>>()
-
-    @BeforeEach
-    fun setup() {
-        val behandlingReferanse = slot<BehandlingReferanse>()
-        every { oppgavestyringGateway.hentOppgaveEnhet(capture(behandlingReferanse)) } answers {
-            OppgaveEnhetResponse(behandlingTilOppgaveEnhet[behandlingReferanse.captured] ?: emptyList())
-        }
-    }
 
     @Test
     fun `automatisk avslag 11-5 har både veileder og kvalitetssikrers signatur`() {

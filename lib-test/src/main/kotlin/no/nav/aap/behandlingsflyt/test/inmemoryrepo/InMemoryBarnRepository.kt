@@ -122,7 +122,13 @@ object InMemoryBarnRepository : BarnRepository {
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO("Not yet implemented")
+        synchronized(lock) {
+            barn[fraBehandling]?.let { barn[tilBehandling] = it }
+            oppgitteBarn[fraBehandling]?.let { oppgitteBarn[tilBehandling] = it }
+            saksbehandlerOppgitteBarn[fraBehandling]?.let { saksbehandlerOppgitteBarn[tilBehandling] = it }
+            registerBarn[fraBehandling]?.let { registerBarn[tilBehandling] = it }
+            vurdertBarn[fraBehandling]?.let { vurdertBarn[tilBehandling] = it }
+        }
     }
 
     override fun tilbakestillGrunnlag(

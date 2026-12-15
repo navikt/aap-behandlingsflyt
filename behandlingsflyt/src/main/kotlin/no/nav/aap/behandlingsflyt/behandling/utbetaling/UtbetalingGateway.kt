@@ -11,5 +11,4 @@ interface UtbetalingGateway: Gateway {
     fun simulering(tilkjentYtelseDto: TilkjentYtelseDto): List<UtbetalingOgSimuleringDto>
     fun simuleringV2(tilkjentYtelseDto: TilkjentYtelseDto): SimuleringsresponseDto
     fun hentTrekk(saksnummer: String): TrekkResponsDto
-    fun erMigrert(personIdent: String, saksnummer: String): Boolean
 }

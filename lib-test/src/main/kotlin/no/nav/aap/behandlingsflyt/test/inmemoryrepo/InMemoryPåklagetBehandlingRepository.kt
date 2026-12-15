@@ -43,7 +43,7 @@ object InMemoryPåklagetBehandlingRepository : PåklagetBehandlingRepository {
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO("Not yet implemented")
+        // noop, som postgres
     }
 
     override fun slett(behandlingId: BehandlingId) {

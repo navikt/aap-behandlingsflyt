@@ -10,6 +10,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsopptrapping
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.tilNyttFormat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.OvergangUføreRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerErstatningRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrevRepository
@@ -141,10 +142,13 @@ internal class Vilkårsvurderinger(
                     it.erOppfyltForOrdinærEllerYrkesskadeSettBortIfraÅrsakssammenheng() ->
                         VurderingStatus.OPPFYLT_VED_ARSAKSSAMMENHENG
                     it.erIkkeOppfylt() -> VurderingStatus.IKKE_OPPFYLT
-                    // Student og sykepengeerstatning vurderes videre i egne steg.
+                    // § 11-5 er ikke oppfylt når brukeren skal vurderes for sykepengeerstatning (§ 11-13).
+                    it.harNedsattArbeidsevne == ArbeidsevneNedsattValg.JA_FORBIGÅENDE_PROBLEMER ->
+                        VurderingStatus.IKKE_OPPFYLT
+                    // Student vurderes videre i eget steg.
                     else -> null
                 },
-                slåSammen(it.begrunnelse, it.yrkesskadeBegrunnelse), // TODO Thao: Test denne om det ser riktig ut.
+                slåSammen(it.begrunnelse, it.yrkesskadeBegrunnelse),
                 it.tilInnhold()
             )
         }

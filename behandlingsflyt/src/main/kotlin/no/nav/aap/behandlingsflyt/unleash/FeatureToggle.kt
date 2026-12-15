@@ -25,6 +25,7 @@ enum class BehandlingsflytFeature(
     NykantIkantForvaltningsmelding,
     MaksdatoSykepenger,
     ForvaltningsmeldingBrevbygger,
+    BarnetilleggSatsendring,
 
     // --- Krav ---
     KravSteg, // Visning
@@ -44,7 +45,6 @@ enum class BehandlingsflytFeature(
     MigrererBeregningstidspunktFraArenaAutomatisk,
 
     // ------
-    Avslag11_27,
     BosattStatsborgerskapGjennomslipp,
     KanVurdereRefusjonIRevurdering,
     KunEnAktivKlagebehandling,
@@ -57,6 +57,9 @@ enum class BehandlingsflytFeature(
 
     // -- Lovvalg
     HentInnLovvalgRegisterdataForNyesteAktuelleKrav,
+
+    // -- Forutgående medlemskap
+    ForutgaaendeMedlemskapFraDelvurderinger,
     ;
 
     override fun key(): String = name

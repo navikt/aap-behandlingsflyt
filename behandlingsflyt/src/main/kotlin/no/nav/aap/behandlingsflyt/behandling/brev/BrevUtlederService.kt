@@ -315,6 +315,13 @@ class BrevUtlederService(
             }
         }
 
+        if (
+            behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.UTVID_VEDTAKSLENGDE &&
+            vurderingsbehov == setOf(Vurderingsbehov.VEDTAKSLENGDE_MANUELT)
+        ) {
+            brevBehovManuellForlengelseVedAnnenFullYtelse(behandling)?.let { return it }
+        }
+
         return VedtakEndring
     }
 
@@ -627,17 +634,21 @@ class BrevUtlederService(
         }
         val tilkjentYtelse = utledTilkjentYtelse(behandling.id, kravdatoUføretrygd)
         val underveisGrunnlag = underveisRepository.hent(behandling.id)
+        val innvilgedePerioder = underveisGrunnlag.perioder.filter { it.utfall == Utfall.OPPFYLT }
         return VurderesForUføretrygd(
             kravdatoUføretrygd = kravdatoUføretrygd,
             sisteDagMedYtelse = underveisGrunnlag.sisteDagMedYtelse(),
             grunnlagBeregning = grunnlagBeregning,
-            tilkjentYtelse = tilkjentYtelse
+            tilkjentYtelse = tilkjentYtelse,
+            harPeriodeMed11_6 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.BISTANDSBEHOV },
+            harPeriodeMed11_18 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD },
+            erFørstegangsbehandling = behandling.typeBehandling() == TypeBehandling.Førstegangsbehandling
         )
     }
 
     private fun brevBehovVurderesForUføretrygdV2(
         behandling: Behandling,
-        erRevurdering: Boolean = false
+        erRevurdering: Boolean
     ): VurderesForUføretrygdV2 {
         val overgangUføreGrunnlag = overgangUføreRepository.hentHvisEksisterer(behandling.id)
         checkNotNull(overgangUføreGrunnlag) {
@@ -645,13 +656,12 @@ class BrevUtlederService(
         }
 
         val kravdatoUføretrygd = overgangUføreGrunnlag.kravdatoUføretrygd()
-        val maksDatoOvergangUføre = underveisRepository.hent(behandling.id)
+        val innvilgedePerioder = underveisRepository.hent(behandling.id)
             .perioder
-            .filter {
-                it.utfall == Utfall.OPPFYLT &&
-                        it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD
-            }
-            .maxOfOrNull { it.periode.tom }
+            .filter { it.utfall == Utfall.OPPFYLT }
+        val perioderMed11_18 = innvilgedePerioder
+            .filter { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
+        val maksDatoOvergangUføre = perioderMed11_18.maxOfOrNull { it.periode.tom }
         checkNotNull(kravdatoUføretrygd) {
             "Vedtak godkjent etter 11-18 mangler kravdato"
         }
@@ -680,7 +690,57 @@ class BrevUtlederService(
                     meldepliktGrunnlag = innvilgelse.meldepliktGrunnlag,
                     yrkesSkadeISøknadIkkeIRegister = innvilgelse.yrkesSkadeISøknadIkkeIRegister
                 )
-            }
+            },
+            harPeriodeMed11_6 = innvilgedePerioder.any {
+                it.rettighetsType == RettighetsType.BISTANDSBEHOV
+            },
+            harPeriodeMed11_18 = perioderMed11_18.isNotEmpty(),
+            erFørstegangsbehandling = !erRevurdering
+        )
+    }
+
+    private fun brevBehovManuellForlengelseVedAnnenFullYtelse(
+        behandling: Behandling
+    ): UtvidVedtakslengde? {
+        val forrigeBehandlingId = behandling.forrigeBehandlingId ?: return null
+
+        fun innvilgedePerioder(behandlingId: BehandlingId) =
+            underveisRepository.hent(behandlingId).somTidslinje()
+                .filter { it.verdi.utfall == Utfall.OPPFYLT }
+                .map {  it.rettighetsType }
+                .komprimer()
+                .segmenter()
+                .map { it.periode to it.verdi }
+
+        val forrigePerioder = innvilgedePerioder(forrigeBehandlingId)
+        val nyePerioder = innvilgedePerioder(behandling.id)
+        val (forrigeSistePeriode, forrigeRettighetstype) = forrigePerioder.lastOrNull() ?: return null
+        val (nySistePeriode, nyRettighetstype) = nyePerioder.lastOrNull() ?: return null
+
+        if (
+            forrigeRettighetstype != RettighetsType.BISTANDSBEHOV ||
+            nyRettighetstype != forrigeRettighetstype ||
+            nySistePeriode.fom != forrigeSistePeriode.fom ||
+            nySistePeriode.tom <= forrigeSistePeriode.tom ||
+            nyePerioder.dropLast(1) != forrigePerioder.dropLast(1)
+        ) {
+            return null
+        }
+
+        val avslagsårsaker = vedtakslengdeService.hentAvslagsårsakerVedStansEllerOpphør(
+            behandlingId = behandling.id,
+            stansEllerOpphørFom = nySistePeriode.tom.plusDays(1)
+        )
+        if (avslagsårsaker != setOf(Avslagsårsak.ANNEN_FULL_YTELSE)) {
+            return null
+        }
+
+        val utvidetAapFomDato = forrigeSistePeriode.tom.plusDays(1)
+        return UtvidVedtakslengde(
+            utvidetAapFomDato = utvidetAapFomDato,
+            sisteDagMedYtelse = nySistePeriode.tom,
+            vedtakslengdeTypeBrev = TypeBrev.VEDTAK_FORLENGELSE_UNDER_ETT_ÅR_11_27,
+            tilkjentYtelse = utledTilkjentYtelse(behandling.id, utvidetAapFomDato)
         )
     }
 

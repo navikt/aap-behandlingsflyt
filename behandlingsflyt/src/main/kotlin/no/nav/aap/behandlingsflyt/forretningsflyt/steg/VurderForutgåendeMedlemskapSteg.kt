@@ -12,6 +12,7 @@ import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.BeregnForutgåen
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeDelvurderingRepository
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeDelvurderingerSporingGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeMedlemskapvilkåret
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.kanVurderesAutomatiskTidslinje
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårsresultat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårsresultatRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårsvurdering
@@ -227,8 +228,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
     ): Set<Periode> {
         val grunnlag = hentGrunnlag(kontekst.sakId, kontekst.behandlingId)
         val relevantTidslinje = nårVurderingErRelevant(kontekst)
-        val automatiskVilkårsvurderingLovvalg =
-            vilkårsvurderingForutgåendeMedlemskapUtenManuelleVurderinger(kontekst, grunnlag).mapValue { it.erOppfylt() }
+        val automatiskVilkårsvurderingLovvalg = automatiskOppfylt(kontekst, grunnlag)
         val manuelleVurderinger = grunnlag.gjeldendeManuelleVurderinger()
 
         return Tidslinje.map3(relevantTidslinje, manuelleVurderinger.orEmpty(), automatiskVilkårsvurderingLovvalg) { relevant, manuellVurdering, automatiskVurdering ->
@@ -245,20 +245,19 @@ class VurderForutgåendeMedlemskapSteg private constructor(
     private fun vurderVilkår(kontekst: FlytKontekstMedPerioder, grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) {
         val vilkårsresultat = vilkårsresultatRepository.hent(kontekst.behandlingId)
 
-        if (kontekst.harNoeTilBehandling()) {
-            if (harYrkesskadeSammenheng(kontekst)) {
-                ForutgåendeMedlemskapvilkåret(
-                    vilkårsresultat,
-                    kontekst.rettighetsperiode
-                ).leggTilYrkesskadeVurdering()
-                vilkårsresultatRepository.lagre(kontekst.behandlingId, vilkårsresultat)
+        // TODO: Yrkesskade-sammenheng er ikke periodisert - vurdering per krav vil derfor ikke fungere her
+        if (harYrkesskadeSammenheng(kontekst)) {
+            ForutgåendeMedlemskapvilkåret(
+                vilkårsresultat,
+                kontekst.rettighetsperiode
+            ).leggTilYrkesskadeVurdering()
+            vilkårsresultatRepository.lagre(kontekst.behandlingId, vilkårsresultat)
 
-            } else {
-                ForutgåendeMedlemskapvilkåret(
-                    vilkårsresultat, kontekst.rettighetsperiode
-                ).vurder(grunnlag)
-                vilkårsresultatRepository.lagre(kontekst.behandlingId, vilkårsresultat)
-            }
+        } else {
+            ForutgåendeMedlemskapvilkåret(
+                vilkårsresultat, kontekst.rettighetsperiode, brukDelvurderinger()
+            ).vurder(grunnlag)
+            vilkårsresultatRepository.lagre(kontekst.behandlingId, vilkårsresultat)
         }
     }
 
@@ -267,10 +266,9 @@ class VurderForutgåendeMedlemskapSteg private constructor(
     ): Tidslinje<Boolean> {
         val grunnlag = hentGrunnlag(kontekst.sakId, kontekst.behandlingId)
         val tidligereVurderingsutfall = tidligereVurderinger.behandlingsutfall(kontekst, type())
-        val automatiskVilkårsvurderingForutgåendeMedlemskap =
-            vilkårsvurderingForutgåendeMedlemskapUtenManuelleVurderinger(kontekst, grunnlag)
+        val automatiskOppfylt = automatiskOppfylt(kontekst, grunnlag)
 
-        return Tidslinje.zip2(tidligereVurderingsutfall, automatiskVilkårsvurderingForutgåendeMedlemskap)
+        return Tidslinje.zip2(tidligereVurderingsutfall, automatiskOppfylt)
             .mapValue { (behandlingsutfall, automatiskVilkårsvurderingLovvalg) ->
                 when (behandlingsutfall) {
                     null -> false
@@ -278,7 +276,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
                     is TidligereVurderinger.UunngåeligAvslag -> false
                     is TidligereVurderinger.PotensieltOppfylt -> {
                         val automatiskVilkårsvurderingForutgåendeMedlemskapIkkeOppfylt =
-                            automatiskVilkårsvurderingLovvalg?.erOppfylt() == false
+                            automatiskVilkårsvurderingLovvalg == false
 
                         // Må gjøres slik for å trigge overstyrt avklaringsbehov hvis allerede automatisk oppfylt
                         val tvingerAvklaringsbehov = kontekst.vurderingsbehovRelevanteForSteg.any {
@@ -291,24 +289,48 @@ class VurderForutgåendeMedlemskapSteg private constructor(
             }
     }
 
-    private fun vilkårsvurderingForutgåendeMedlemskapUtenManuelleVurderinger(
+    /**
+     * Når forutgående medlemskap er automatisk oppfylt, uten å ta hensyn til manuelle vurderinger.
+     * Perioder uten verdi er ikke vurdert av den gamle strategien; den nye gir `false` for hele rettighetsperioden.
+     */
+    private fun automatiskOppfylt(
         kontekst: FlytKontekstMedPerioder,
         grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
-    ): Tidslinje<Vilkårsvurdering> {
+    ): Tidslinje<Boolean> {
+        if (brukDelvurderinger()) {
+            return automatiskOppfyltFraDelvurderinger(kontekst, grunnlag)
+        }
+
+        // TODO: Kan slettes når toggle for å utlede basert på delvurderinger skrus på
         val vilkårsresultat = Vilkårsresultat()
         val grunnlagUtenManuellVurdering = grunnlag.copy(manuelleVurderinger = emptyList())
 
         if (harYrkesskadeSammenheng(kontekst)) {
-            ForutgåendeMedlemskapvilkåret(
-                vilkårsresultat,
-                kontekst.rettighetsperiode
-            ).leggTilYrkesskadeVurdering()
+            ForutgåendeMedlemskapvilkåret(vilkårsresultat, kontekst.rettighetsperiode)
+                .leggTilYrkesskadeVurdering()
         } else {
             ForutgåendeMedlemskapvilkåret(vilkårsresultat, kontekst.rettighetsperiode)
                 .vurder(grunnlagUtenManuellVurdering)
         }
 
-        return vilkårsresultat.finnVilkår(Vilkårtype.MEDLEMSKAP).tidslinje()
+        return vilkårsresultat.finnVilkår(Vilkårtype.MEDLEMSKAP).tidslinje().mapValue { it.erOppfylt() }
+    }
+
+    private fun automatiskOppfyltFraDelvurderinger(
+        kontekst: FlytKontekstMedPerioder,
+        grunnlag: ForutgåendeMedlemskapFaktaGrunnlag,
+    ): Tidslinje<Boolean> {
+        val rettighetsperiode = kontekst.rettighetsperiode
+        if (harYrkesskadeSammenheng(kontekst)) {
+            return Tidslinje(rettighetsperiode, true)
+        }
+        if (grunnlag.register.nyeSoknadGrunnlag == null) {
+            return Tidslinje(rettighetsperiode, false)
+        }
+
+        return Tidslinje(rettighetsperiode, false)
+            .mergePrioriterHøyre(grunnlag.delvurderinger.kanVurderesAutomatiskTidslinje())
+            .begrensetTil(rettighetsperiode)
     }
 
     private fun hentGrunnlag(sakId: SakId, behandlingId: BehandlingId): ForutgåendeMedlemskapFaktaGrunnlag {
@@ -326,9 +348,13 @@ class VurderForutgåendeMedlemskapSteg private constructor(
         return ForutgåendeMedlemskapFaktaGrunnlag.fra(
             forutgåendeMedlemskapArbeidInntektGrunnlag,
             personopplysningForutgåendeGrunnlag,
-            oppgittUtenlandsOppholdGrunnlag
+            oppgittUtenlandsOppholdGrunnlag,
+            if (brukDelvurderinger()) forutgåendeDelvurderingRepository.hentAlle(behandlingId) else emptyList(),
         )
     }
+
+    private fun brukDelvurderinger() =
+        unleashGateway.isEnabled(BehandlingsflytFeature.ForutgaaendeMedlemskapFraDelvurderinger)
 
     private fun vurderingsbehovSomTvingerAvklaringsbehov(): Set<Vurderingsbehov> =
         setOf(Vurderingsbehov.REVURDER_MEDLEMSKAP, Vurderingsbehov.FORUTGAENDE_MEDLEMSKAP)

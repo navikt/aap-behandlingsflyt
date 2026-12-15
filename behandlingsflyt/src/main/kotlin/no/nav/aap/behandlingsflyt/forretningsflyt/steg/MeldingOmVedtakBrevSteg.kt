@@ -162,7 +162,10 @@ class MeldingOmVedtakBrevSteg(
         return when (brevBehov) {
             is BarnetilleggSatsRegulering -> {
                 val sak = sakRepository.hent(kontekst.sakId)
-                "${sak.saksnummer}-${brevBehov.typeBrev}-${OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon.unikBrevreferanseForSak}"
+                val kjøredato = OpprettJobbForTriggBarnetilleggSatsJobbUtfører.kjøreDatoForÅrligSatsendringsjobb()
+                val basis = "${sak.saksnummer}-${brevBehov.typeBrev}-${kjøredato.format(DateTimeFormatter.ofPattern("ddMMyyyy"))}"
+                // I dev må manuell testing av samme sak flere ganger i året gi nytt brev
+                if (Miljø.erDev()) "$basis-$referanse" else basis
             }
 
             is UtvidVedtakslengde -> {

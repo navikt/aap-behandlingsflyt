@@ -1,5 +1,6 @@
 package no.nav.aap.behandlingsflyt.forretningsflyt.steg
 
+import no.nav.aap.behandlingsflyt.Klokke
 import no.nav.aap.behandlingsflyt.arena.ArenaMigreringMapper
 import no.nav.aap.behandlingsflyt.arena.ArenaMigreringService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovService
@@ -22,6 +23,7 @@ import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.lookup.repository.RepositoryProvider
 import org.slf4j.LoggerFactory
+import java.time.Clock
 
 class VedtakslengdeSteg(
     private val vedtakslengdeService: VedtakslengdeService,
@@ -32,8 +34,12 @@ class VedtakslengdeSteg(
 ) : BehandlingSteg, MigrerVurderingFraArena {
     private val log = LoggerFactory.getLogger(VedtakslengdeSteg::class.java)
 
-    constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
-        vedtakslengdeService = VedtakslengdeService(repositoryProvider, gatewayProvider),
+    constructor(
+        repositoryProvider: RepositoryProvider,
+        gatewayProvider: GatewayProvider,
+        clock: Clock = Clock.systemDefaultZone()
+    ) : this(
+        vedtakslengdeService = VedtakslengdeService(repositoryProvider, gatewayProvider, clock),
         avklaringsbehovService = AvklaringsbehovService(repositoryProvider, gatewayProvider),
         tidligereVurderinger = TidligereVurderingerImpl(repositoryProvider, gatewayProvider),
         arenaMigreringService = ArenaMigreringService(repositoryProvider, gatewayProvider),
@@ -157,7 +163,7 @@ class VedtakslengdeSteg(
             repositoryProvider: RepositoryProvider,
             gatewayProvider: GatewayProvider
         ): BehandlingSteg {
-            return VedtakslengdeSteg(repositoryProvider, gatewayProvider)
+            return VedtakslengdeSteg(repositoryProvider, gatewayProvider, Klokke.gjeldende)
         }
 
         override fun type(): StegType {

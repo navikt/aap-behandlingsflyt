@@ -3,18 +3,19 @@ package no.nav.aap.behandlingsflyt.flyt
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.EtableringEgenVirksomhetLøsning
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EierVirksomhet
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetLøsningDto
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringFase
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringVersjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov
+import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetRepositoryImpl
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.komponenter.dbconnect.transaction
-import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.type.Periode
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertDoesNotThrow
-import org.junit.jupiter.api.assertThrows
 
 class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleash::class) {
     @Test
@@ -131,6 +132,7 @@ class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskrud
         val revurdering = sak.opprettManuellRevurdering(
             listOf(Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET)
         )
+            .løsBistand(fom = sak.rettighetsperiode.fom, erBehovForArbeidsrettetTiltak = true)
             .løsAvklaringsBehov(
                 EtableringEgenVirksomhetLøsning(
                     listOf(
@@ -183,6 +185,7 @@ class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskrud
                     )
                 )
             )
+            .løsSykdomsvurderingBrev()
             .bekreftVurderinger()
             .fattVedtak()
 
@@ -195,73 +198,41 @@ class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskrud
     }
 
     @Test
-    fun `Skal kunne sende inn tom etablering-vurdering i revurdering`() {
-        val (sak, behandling) = sendInnFørsteSøknad(person = TestPersoner.STANDARD_PERSON())
+    fun `skal kunne revurdere selv om 11-6b ikke er oppfylt`() {
+        val sak = happyCaseFørstegangsbehandling(erBehovForArbeidsrettetTiltak = false)
 
-        behandling
-            .løsSykdom(vurderingGjelderFra = sak.rettighetsperiode.fom, erOppfylt = true)
-            .løsBistand(fom = sak.rettighetsperiode.fom, erOppfylt = true, erBehovForArbeidsrettetTiltak = true)
-            .løsRefusjonskrav()
-            .løsSykdomsvurderingBrev()
-            .bekreftVurderinger()
-            .kvalitetssikre()
-            .løsBeregningstidspunkt()
-            .løsOppholdskrav(sak.rettighetsperiode.fom)
-            .løsAndreStatligeYtelser()
-            .løsForeslåVedtak()
-            .fattVedtak()
-            .løsVedtaksbrev()
-
-        assertDoesNotThrow {
-            sak.opprettManuellRevurdering(
-                listOf(Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET)
-            )
-                .løsAvklaringsBehov(EtableringEgenVirksomhetLøsning(emptyList()))
-        }
-    }
-
-    @Test
-    fun `Ikke oppfylt om ikke 11-5 & 11-6b er oppfylt`() {
-        val (sak, behandling) = sendInnFørsteSøknad(person = TestPersoner.STANDARD_PERSON())
-
-        val feil = assertThrows<UgyldigForespørselException> {
-            behandling
-                .løsSykdom(vurderingGjelderFra = sak.rettighetsperiode.fom, erOppfylt = true)
-                .løsBistand(fom = sak.rettighetsperiode.fom, erOppfylt = true, erBehovForArbeidsrettetTiltak = false)
-                .løsAvklaringsBehov(
-                    EtableringEgenVirksomhetLøsning(
-                        listOf(
-                            EtableringEgenVirksomhetLøsningDto(
-                                begrunnelse = "meee",
-                                fom = sak.rettighetsperiode.fom.plusDays(1),
-                                tom = null,
-                                virksomhetNavn = "peppas peppers",
-                                orgNr = null,
-                                foreliggerFagligVurdering = true,
-                                virksomhetErNy = true,
-                                brukerEierVirksomheten = EierVirksomhet.EIER_MINST_50_PROSENT,
-                                kanFøreTilSelvforsørget = true,
-                                utviklingsPerioder = listOf(
-                                    Periode(
-                                        sak.rettighetsperiode.fom.plusDays(1),
-                                        sak.rettighetsperiode.fom.plusDays(4)
-                                    ),
-                                    Periode(
-                                        sak.rettighetsperiode.fom.plusMonths(1),
-                                        sak.rettighetsperiode.fom.plusMonths(10)
-                                    )
-                                ),
-                                oppstartsPerioder = listOf(
-                                    Periode(
-                                        sak.rettighetsperiode.fom.plusMonths(11),
-                                        sak.rettighetsperiode.fom.plusMonths(12)
-                                    )
-                                )
-                            )
-                        )
+        sak.opprettManuellRevurdering(Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET)
+            .løsBistand(sak.rettighetsperiode.fom, erBehovForArbeidsrettetTiltak = true)
+            .medKontekst {
+                assertThat(this.behandling.typeBehandling()).isEqualTo(TypeBehandling.Revurdering)
+                assertThat(this.avklaringsbehovSomMåLøses).hasSize(1)
+                    .first()
+                    .extracting { it.definisjon }
+                    .isEqualTo(Definisjon.ETABLERING_EGEN_VIRKSOMHET)
+            }
+            .løsAvklaringsBehov(
+                EtableringEgenVirksomhetLøsning(
+                    listOf(
+                        EtableringEgenVirksomhetLøsningDto(
+                            begrunnelse = "meee",
+                            fom = sak.rettighetsperiode.fom.plusDays(1),
+                            tom = null,
+                            virksomhetNavn = "peppas peppers",
+                            orgNr = null,
+                            foreliggerFagligVurdering = true,
+                            virksomhetErNy = true,
+                            brukerEierVirksomheten = EierVirksomhet.EIER_MINST_50_PROSENT,
+                            jobberBrukerAktivMedVirksomheten = true,
+                            fase = EtableringFase.OPPSTART,
+                            kanFøreTilSelvforsørget = true,
+                            erRegistrertINødvendigeOffentligeRegister = true,
+                            versjon = EtableringVersjon.V1
+                        ),
                     )
                 )
-        }
-        assertThat(feil.message).contains("11-5 & 11-6b må være oppfylt i minst én periode")
+            )
+            .medKontekst {
+                assertThat(this.behandling.aktivtSteg()).isNotEqualTo(StegType.ETABLERING_EGEN_VIRKSOMHET)
+            }
     }
 }

@@ -16,6 +16,7 @@ import no.nav.aap.brev.kontrakt.Brev
 import no.nav.aap.brev.kontrakt.BrevbestillingResponse
 import no.nav.aap.brev.kontrakt.BrevdataDto
 import no.nav.aap.brev.kontrakt.Brevtype
+import no.nav.aap.brev.kontrakt.Faktagrunnlag
 import no.nav.aap.brev.kontrakt.FerdigstillBrevRequest
 import no.nav.aap.brev.kontrakt.HentSignaturerRequest
 import no.nav.aap.brev.kontrakt.HentSignaturerResponse
@@ -34,8 +35,11 @@ import java.util.concurrent.ConcurrentHashMap
 
 class BrevFake : FakeServer() {
     private val brevStore = mutableMapOf<String, BrevbestillingResponse>()
-    val bestillinger = ConcurrentHashMap<String, BestillBrevV2Request>()
+    private val faktagrunnlagPerBestilling = mutableMapOf<UUID, Set<Faktagrunnlag>>()
     private val mutex = Any()
+
+    fun hentFaktagrunnlag(referanse: UUID): Set<Faktagrunnlag> =
+        synchronized(mutex) { faktagrunnlagPerBestilling.getValue(referanse) }
 
     override val server = embeddedServer(Netty, port = 0, module = module())
 
@@ -156,6 +160,7 @@ class BrevFake : FakeServer() {
                         }
                     """.trimIndent()
                     synchronized(mutex) {
+                        faktagrunnlagPerBestilling[brevbestillingReferanse] = request.faktagrunnlag
                         brevStore.put(
                             request.unikReferanse, brevbestilling(
                                 brevbestillingReferanse = brevbestillingReferanse,

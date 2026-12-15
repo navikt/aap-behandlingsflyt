@@ -7,9 +7,11 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import no.nav.aap.behandlingsflyt.BaseApiTest
+import no.nav.aap.behandlingsflyt.behandling.fattevedtak.fatteVedtakGrunnlagApi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
+import no.nav.aap.behandlingsflyt.integrasjon.ident.PdlPersoninfoBulkGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NomInfoGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NorgGateway
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
@@ -71,7 +73,61 @@ class VilkårsoppsummeringApiAutentiseringTest : BaseApiTest() {
 @Tag("db")
 class VilkårsoppsummeringApiTest : BaseApiTest() {
     @Test
-    fun `tom oppsummering returnerer 200 og tom kortliste med lesetilgang uten saksbehandlingsrett`() {
+    fun `fatte vedtak viser samme avklaringsbehov som vilkårsoppsummeringen`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling()
+        val saksbehandler = Bruker("Z123456")
+        val behovene = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
+        listOf(
+            Definisjon.FORESLÅ_VEDTAK,
+            Definisjon.FORESLÅ_VEDTAK_VEDTAKSLENGDE,
+            Definisjon.KVALITETSSIKRING,
+            Definisjon.AVKLAR_BISTANDSBEHOV,
+            Definisjon.SKRIV_SYKDOMSVURDERING_BREV
+        ).forEach { definisjon ->
+            behovene.opprett(definisjon, definisjon.løsesISteg, null, null, null, gradBehov = null)
+            behovene.løsAvklaringsbehov(definisjon, "", saksbehandler)
+        }
+        InMemorySykdomsvurderingForBrevRepository.lagre(
+            behandling.id,
+            SykdomsvurderingForBrev(
+                behandling.id, "Individuell begrunnelse", saksbehandler, LocalDateTime.of(2026, 11, 18, 12, 0)
+            )
+        )
+
+        TestDataSource().use { dataSource ->
+            testApplication {
+                installApplication {
+                    val gatewayProvider = gatewayProvider()
+                    vilkaarsoppsummeringApi(dataSource, inMemoryRepositoryRegistry, gatewayProvider)
+                    fatteVedtakGrunnlagApi(dataSource, inMemoryRepositoryRegistry, gatewayProvider)
+                }
+                val klient = createClient()
+                val token = getToken().token()
+                val sti = "/api/behandling/${behandling.referanse.referanse}"
+                val oppsummering = klient.get("$sti/vilkaarsoppsummering") {
+                    header("Authorization", "Bearer $token")
+                }
+                val fatteVedtak = klient.get("$sti/grunnlag/fatte-vedtak") {
+                    header("Authorization", "Bearer $token")
+                }
+
+                assertThat(oppsummering.status).isEqualTo(HttpStatusCode.OK)
+                assertThat(fatteVedtak.status).isEqualTo(HttpStatusCode.OK)
+                val oppsummeringJson = DefaultJsonMapper.fromJson<JsonNode>(oppsummering.bodyAsText())
+                val fatteVedtakJson = DefaultJsonMapper.fromJson<JsonNode>(fatteVedtak.bodyAsText())
+                val koder = oppsummeringJson["avklaringsbehov"].map { it["avklaringsbehovKode"].asText() }
+                assertThat(koder).containsExactly(Definisjon.SKRIV_SYKDOMSVURDERING_BREV.kode.name)
+                assertThat(fatteVedtakJson["vurderteAvklaringsbehov"].map { it.asText() })
+                    .containsExactlyElementsOf(koder)
+                assertThat(fatteVedtakJson["vurderinger"].map { it["definisjon"].asText() })
+                    .containsExactly(Definisjon.AVKLAR_BISTANDSBEHOV.kode.name)
+                assertThat(fatteVedtakJson.at("/historikk/0/aksjon").asText()).isEqualTo("SENDT_TIL_BESLUTTER")
+            }
+        }
+    }
+
+    @Test
+    fun `tom oppsummering returnerer 200 og tom liste med avklaringsbehov med lesetilgang uten saksbehandlingsrett`() {
         val (_, behandling) = opprettInMemorySakOgBehandling()
         medLesetilgang(behandling.referanse.referanse, true) {
             TestDataSource().use { dataSource ->
@@ -96,7 +152,7 @@ class VilkårsoppsummeringApiTest : BaseApiTest() {
     }
 
     @Test
-    fun `returnerer tom kortliste når feature toggle er skrudd av`() {
+    fun `returnerer tom liste med avklaringsbehov når feature toggle er skrudd av`() {
         val (_, behandling) = opprettInMemorySakOgBehandling()
         val definisjon = Definisjon.SKRIV_SYKDOMSVURDERING_BREV
         val behovene = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
@@ -186,6 +242,7 @@ private fun gatewayProvider(påskrudd: Boolean = true) = createGatewayProvider {
     if (påskrudd) register<PåskruddVilkårsoppsummering>() else register<AlleAvskruddUnleash>()
     register<NomInfoGateway>()
     register<NorgGateway>()
+    register<PdlPersoninfoBulkGateway>()
 }
 
 private fun medLesetilgang(referanse: UUID, tilgang: Boolean, test: () -> Unit) {

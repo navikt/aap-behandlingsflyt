@@ -314,10 +314,64 @@ class BrevUtlederServiceTest {
             assertEquals(TypeBrev.VEDTAK_FORLENGELSE_UNDER_ETT_ÅR_11_4, resultat.vedtakslengdeTypeBrev)
         }
 
+        @Test
+        fun `manuell utvidelse gir 11-27-brev når annen full ytelse er eneste opphørsårsak`() {
+            val revurdering = gittRevurderingForUtvidetVedtakslengde(
+                avslagsårsak = setOf(Avslagsårsak.ANNEN_FULL_YTELSE),
+                vurderingsbehov = Vurderingsbehov.VEDTAKSLENGDE_MANUELT
+            )
+
+            val resultat = brevUtlederService.utledBehovForMeldingOmVedtak(revurdering.id, rettighetsperiode)
+
+            assertIs<UtvidVedtakslengde>(resultat)
+            assertEquals(TypeBrev.VEDTAK_FORLENGELSE_UNDER_ETT_ÅR_11_27, resultat.typeBrev)
+            assertEquals(1 september 2025, resultat.utvidetAapFomDato)
+            assertEquals(31 desember 2025, resultat.sisteDagMedYtelse)
+        }
+
+        @Test
+        fun `manuell utvidelse gir endringsbrev når annen full ytelse ikke er eneste opphørsårsak`() {
+            val revurdering = gittRevurderingForUtvidetVedtakslengde(
+                avslagsårsak = setOf(Avslagsårsak.ANNEN_FULL_YTELSE, Avslagsårsak.IKKE_NOK_REDUSERT_ARBEIDSEVNE),
+                vurderingsbehov = Vurderingsbehov.VEDTAKSLENGDE_MANUELT
+            )
+
+            val resultat = brevUtlederService.utledBehovForMeldingOmVedtak(revurdering.id, rettighetsperiode)
+
+            assertEquals(VedtakEndring, resultat)
+        }
+
+        @Test
+        fun `manuell utvidelse gir endringsbrev når vedtaket også innvilger AAP etter opphøret`() {
+            val revurdering = gittRevurderingForUtvidetVedtakslengde(
+                sisteDagMedYtelseRevurdering = 31 oktober 2025,
+                avslagsårsak = setOf(Avslagsårsak.ANNEN_FULL_YTELSE),
+                vurderingsbehov = Vurderingsbehov.VEDTAKSLENGDE_MANUELT
+            )
+            gittUnderveisGrunnlag(
+                revurdering.id,
+                underveisperiode(
+                    periode = Periode(1 januar 2025, 31 oktober 2025),
+                    rettighetsType = RettighetsType.BISTANDSBEHOV,
+                    utfall = Utfall.OPPFYLT
+                ),
+                underveisperiode(
+                    periode = Periode(1 desember 2025, 31 desember 2025),
+                    rettighetsType = RettighetsType.BISTANDSBEHOV,
+                    utfall = Utfall.OPPFYLT
+                )
+            )
+
+            val resultat = brevUtlederService.utledBehovForMeldingOmVedtak(revurdering.id, rettighetsperiode)
+
+            assertEquals(VedtakEndring, resultat)
+        }
+
         private fun gittRevurderingForUtvidetVedtakslengde(
             sisteDagMedYtelseFørstegangsbehandling: LocalDate = 31 august 2025,
             sisteDagMedYtelseRevurdering: LocalDate = 31 desember 2025,
             avslagsårsak: Set<Avslagsårsak>? = null,
+            vurderingsbehov: Vurderingsbehov = Vurderingsbehov.UTVID_VEDTAKSLENGDE
         ): Behandling {
             val førstegangsbehandling = gittBehandling(
                 typeBehandling = TypeBehandling.Førstegangsbehandling,
@@ -335,12 +389,16 @@ class BrevUtlederServiceTest {
                 typeBehandling = TypeBehandling.Revurdering,
                 status = Status.OPPRETTET,
                 årsakTilOpprettelse = ÅrsakTilOpprettelse.UTVID_VEDTAKSLENGDE,
-                vurderingsbehov = listOf(Vurderingsbehov.UTVID_VEDTAKSLENGDE),
+                vurderingsbehov = listOf(vurderingsbehov),
                 forrigeBehandlingId = førstegangsbehandling.id
             )
             gittDynamiskUnderveisGrunnlag(
                 behandlingId = revurdering.id,
-                førsteDagMedYtelse = sisteDagMedYtelseFørstegangsbehandling.plusDays(1),
+                førsteDagMedYtelse = if (vurderingsbehov == Vurderingsbehov.VEDTAKSLENGDE_MANUELT) {
+                    1 januar 2025
+                } else {
+                    sisteDagMedYtelseFørstegangsbehandling.plusDays(1)
+                },
                 sisteDagMedYtelse = sisteDagMedYtelseRevurdering,
                 rettighetsType = RettighetsType.BISTANDSBEHOV
             )
@@ -590,7 +648,10 @@ class BrevUtlederServiceTest {
                         kravdatoUføretrygd = kravdatoUføretrygd,
                         sisteDagMedYtelse = sisteDagMedYtelse,
                     ),
-                    ordinærAAP = null
+                    ordinærAAP = null,
+                    harPeriodeMed11_6 = true,
+                    harPeriodeMed11_18 = true,
+                    erFørstegangsbehandling = false
                 )
             )
         }
@@ -686,7 +747,10 @@ class BrevUtlederServiceTest {
                             foreldreansvarVurderinger = emptyList(),
                             meldepliktGrunnlag = null,
                             yrkesSkadeISøknadIkkeIRegister = false
-                        )
+                        ),
+                        harPeriodeMed11_6 = true,
+                        harPeriodeMed11_18 = true,
+                        erFørstegangsbehandling = true
                     )
                 )
         }
@@ -731,7 +795,10 @@ class BrevUtlederServiceTest {
                             kravdatoUføretrygd = kravdatoUføretrygd,
                             sisteDagMedYtelse = kravdatoUføretrygd.plusMonths(8),
                         ),
-                        ordinærAAP = null
+                        ordinærAAP = null,
+                        harPeriodeMed11_6 = false,
+                        harPeriodeMed11_18 = true,
+                        erFørstegangsbehandling = false
                     )
                 )
         }
@@ -1684,17 +1751,21 @@ class BrevUtlederServiceTest {
 
         assertIs<VurderesForUføretrygdV2>(resultat)
         assertNull(resultat.ordinærAAP)
+        assertThat(resultat.harPeriodeMed11_6).isFalse()
+        assertThat(resultat.harPeriodeMed11_18).isTrue()
+        assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isFalse()
     }
 
-    @Test
-    fun `førstegangsbehandling med både ordinær AAP og 11-18 skal gi innvilgelsesbrev`() {
+    @ParameterizedTest
+    @EnumSource(value = Utfall::class, names = ["OPPFYLT", "IKKE_OPPFYLT"])
+    fun `bare innvilgede perioder med ordinær AAP teller som flere AAP-typer`(ordinærtUtfall: Utfall) {
         val behandling = gittBehandling(TypeBehandling.Førstegangsbehandling)
         gittUnderveisGrunnlag(
             behandling.id,
             underveisperiode(
                 periode = Periode(1 januar 2025, 31 januar 2025),
                 rettighetsType = RettighetsType.BISTANDSBEHOV,
-                utfall = Utfall.OPPFYLT,
+                utfall = ordinærtUtfall,
             ),
             underveisperiode(
                 periode = Periode(1 februar 2025, 31 august 2025),
@@ -1727,6 +1798,9 @@ class BrevUtlederServiceTest {
         )
 
         assertIs<VurderesForUføretrygdV2>(resultat)
+        assertThat(resultat.harPeriodeMed11_6).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
+        assertThat(resultat.harPeriodeMed11_18).isTrue()
+        assertThat(resultat.harBådeOrdinærAapOgUføretrygd).isEqualTo(ordinærtUtfall == Utfall.OPPFYLT)
     }
 
 
