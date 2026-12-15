@@ -45,6 +45,38 @@ internal class Aktivitetsplikt11_7RepositoryImplTest {
     }
 
     @Test
+    fun `historisk oppslag tar med alle vurderingene fra grunnlaget som gjaldt ved runden`() {
+        dataSource.transaction { connection ->
+            val id = finnEllerOpprettBehandling(connection, opprettSak(connection, LocalDate.now())).id
+            val første = Aktivitetsplikt11_7Vurdering(
+                begrunnelse = "Oppfylt", erOppfylt = true, vurdertAv = Bruker("ident"), fom = 1 januar 2023,
+                opprettet = Instant.parse("2023-01-01T10:00:00Z"), vurdertIBehandling = id,
+                skalIgnorereVarselFrist = false
+            )
+            val andre = første.copy(fom = 1 februar 2023, erOppfylt = false, utfall = Utfall.STANS)
+            val repository = Aktivitetsplikt11_7RepositoryImpl(connection)
+            repository.lagre(id, listOf(første, andre))
+            val tidspunkt = (1 februar 2023).atStartOfDay()
+            connection.execute(
+                """
+                insert into aktivitetsplikt_11_7_grunnlag (behandling_id, vurderinger_id, opprettet_tid, aktiv)
+                select behandling_id, vurderinger_id, ?, false from aktivitetsplikt_11_7_grunnlag
+                where behandling_id = ? and aktiv
+                """.trimIndent()
+            ) {
+                setParams {
+                    setLocalDateTime(1, tidspunkt)
+                    setLong(2, id.id)
+                }
+            }
+            repository.lagre(id, listOf(første))
+            assertThat(repository.hentGrunnlag(id, tidspunkt.minusSeconds(1))).isNull()
+            assertThat(repository.hentGrunnlag(id, tidspunkt)?.vurderinger).containsExactlyInAnyOrder(første, andre)
+            assertThat(repository.hentHvisEksisterer(id)?.vurderinger).containsExactly(første)
+        }
+    }
+
+    @Test
     fun `Lagrer ned og henter vurdering av aktivitetsplikt § 11-7`() {
         dataSource.transaction { connection ->
             val sak = opprettSak(connection, LocalDate.now())

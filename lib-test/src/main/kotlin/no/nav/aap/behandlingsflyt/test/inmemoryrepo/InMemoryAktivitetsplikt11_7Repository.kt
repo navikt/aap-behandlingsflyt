@@ -7,10 +7,11 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt1
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Vurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 object InMemoryAktivitetsplikt11_7Repository : Aktivitetsplikt11_7Repository {
 
-    private val memory = HashMap<BehandlingId, List<Aktivitetsplikt11_7Vurdering>>()
+    private val memory = Grunnlagshistorikk<List<Aktivitetsplikt11_7Vurdering>>()
     private val varselMemory = HashMap<BehandlingId, Aktivitetsplikt11_7Varsel>()
     private val lock = Any()
 
@@ -19,7 +20,7 @@ object InMemoryAktivitetsplikt11_7Repository : Aktivitetsplikt11_7Repository {
         vurderinger: List<Aktivitetsplikt11_7Vurdering>
     ) {
         synchronized(lock) {
-            memory.put(behandlingId, vurderinger)
+            memory[behandlingId] = vurderinger
         }
     }
 
@@ -28,17 +29,18 @@ object InMemoryAktivitetsplikt11_7Repository : Aktivitetsplikt11_7Repository {
         tilBehandling: BehandlingId
     ) {
         synchronized(lock) {
-            val value = memory[fraBehandling] ?: return@synchronized
-            memory[tilBehandling] = value
+            memory[fraBehandling]?.let { memory[tilBehandling] = it }
         }
     }
 
     override fun slett(behandlingId: BehandlingId) {
+        memory.slett(behandlingId)
+        synchronized(lock) { varselMemory.remove(behandlingId) }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): Aktivitetsplikt11_7Grunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): Aktivitetsplikt11_7Grunnlag? {
         return synchronized(lock) {
-            memory[behandlingId]?.let { Aktivitetsplikt11_7Grunnlag(it) }
+            memory.hentPåTidspunkt(behandlingId, tidspunkt)?.let { Aktivitetsplikt11_7Grunnlag(it) }
         }
     }
 
