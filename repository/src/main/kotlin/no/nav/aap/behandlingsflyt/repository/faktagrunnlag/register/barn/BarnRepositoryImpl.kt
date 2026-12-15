@@ -14,6 +14,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Fød
 import no.nav.aap.barnetillegg.BarnIdentifikator
 import no.nav.aap.barnetillegg.VurderingAvForeldreAnsvar
 import no.nav.aap.barnetillegg.VurdertBarn
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.Ident
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersonId
@@ -22,6 +23,7 @@ import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class BarnRepositoryImpl(private val connection: DBConnection) : BarnRepository {
 
@@ -33,16 +35,16 @@ class BarnRepositoryImpl(private val connection: DBConnection) : BarnRepository 
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): BarnGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): BarnGrunnlag? {
         val grunnlag = connection.queryFirstOrNull(
             """
             SELECT * 
-            FROM BARNOPPLYSNING_GRUNNLAG g 
-            WHERE g.AKTIV AND g.BEHANDLING_ID = ?
+            FROM ${grunnlagsutvalg("barnopplysning_grunnlag", tidspunkt)} g
         """.trimIndent()
         ) {
             setParams {
                 setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 BarnGrunnlag(

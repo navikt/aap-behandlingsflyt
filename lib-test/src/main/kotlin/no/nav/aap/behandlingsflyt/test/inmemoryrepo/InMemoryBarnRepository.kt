@@ -14,94 +14,42 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersonId
 import no.nav.aap.komponenter.verdityper.Bruker
 import java.time.LocalDateTime
-import java.util.concurrent.ConcurrentHashMap
 
 object InMemoryBarnRepository : BarnRepository {
-    private val barn = ConcurrentHashMap<BehandlingId, List<String>>()
-    private val oppgitteBarn = ConcurrentHashMap<BehandlingId, OppgitteBarn>()
-    private val saksbehandlerOppgitteBarn = ConcurrentHashMap<BehandlingId, SaksbehandlerOppgitteBarn>()
-    private val registerBarn = ConcurrentHashMap<BehandlingId, List<Barn>>()
-    private val vurdertBarn = ConcurrentHashMap<BehandlingId, List<VurdertBarn>>()
-    private val lock = Any()
+    private val grunnlag = Grunnlagshistorikk<BarnGrunnlag>()
+    private val tomtGrunnlag = BarnGrunnlag(null, null, null, null)
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): BarnGrunnlag? {
-        synchronized(lock) {
-            return if (barn.containsKey(behandlingId) || oppgitteBarn.containsKey(behandlingId) ||
-                saksbehandlerOppgitteBarn.containsKey(behandlingId) || registerBarn.containsKey(behandlingId) ||
-                vurdertBarn.containsKey(behandlingId)
-            ) {
-                BarnGrunnlag(
-                    oppgitteBarn = oppgitteBarn[behandlingId],
-                    saksbehandlerOppgitteBarn = saksbehandlerOppgitteBarn[behandlingId],
-                    registerbarn = registerBarn[behandlingId]?.let {
-                        RegisterBarn(
-                            id = 0,
-                            barn = it
-                        )
-                    },
-                    vurderteBarn = vurdertBarn[behandlingId]?.let {
-                        VurderteBarn(
-                            id = 0,
-                            barn = it,
-                            vurdertAv = Bruker("ingen"),
-                            vurdertTidspunkt = LocalDateTime.now()
-                        )
-                    }
-                )
-            } else {
-                null
-            }
-        }
-    }
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?) =
+        grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
 
-    override fun hentVurderteBarnHvisEksisterer(behandlingId: BehandlingId): VurderteBarn? {
-        synchronized(lock) {
-            return vurdertBarn[behandlingId]?.let {
-                VurderteBarn(
-                    id = 0,
-                    barn = it,
-                    vurdertAv = Bruker("ingen"),
-                    vurdertTidspunkt = LocalDateTime.now()
-                )
-            }
-        }
-    }
+    override fun hentVurderteBarnHvisEksisterer(behandlingId: BehandlingId) = grunnlag[behandlingId]?.vurderteBarn
 
     override fun hent(behandlingId: BehandlingId): BarnGrunnlag {
         return hentHvisEksisterer(behandlingId)
-            ?: BarnGrunnlag(null, null, null, null)
+            ?: tomtGrunnlag
     }
 
     override fun lagreOppgitteBarn(
         behandlingId: BehandlingId,
         oppgitteBarn: OppgitteBarn
     ) {
-        synchronized(lock) {
-            this.oppgitteBarn[behandlingId] = oppgitteBarn
-        }
+        grunnlag.oppdater(behandlingId) { (it ?: tomtGrunnlag).copy(oppgitteBarn = oppgitteBarn) }
     }
 
     override fun lagreSaksbehandlerOppgitteBarn(
         behandlingId: BehandlingId,
         saksbehandlerOppgitteBarn: List<SaksbehandlerOppgitteBarn.SaksbehandlerOppgitteBarn>
     ) {
-        synchronized(lock) {
-            this.saksbehandlerOppgitteBarn[behandlingId] =
-                SaksbehandlerOppgitteBarn(id = 0, barn = saksbehandlerOppgitteBarn)
-        }
+        val oppgitteBarn = SaksbehandlerOppgitteBarn(0, saksbehandlerOppgitteBarn)
+        grunnlag.oppdater(behandlingId) { (it ?: tomtGrunnlag).copy(saksbehandlerOppgitteBarn = oppgitteBarn) }
     }
 
     override fun lagreRegisterBarn(
         behandlingId: BehandlingId,
         barn: Map<Barn, PersonId?>
     ) {
-        synchronized(lock) {
-            if (barn.isNotEmpty()) {
-                registerBarn[behandlingId] = barn.keys.toList()
-            } else {
-                registerBarn.remove(behandlingId)
-            }
-        }
+        val registerbarn = if (barn.isEmpty()) null else RegisterBarn(0, barn.keys.toList())
+        grunnlag.oppdater(behandlingId) { (it ?: tomtGrunnlag).copy(registerbarn = registerbarn) }
     }
 
     override fun lagreVurderinger(
@@ -109,33 +57,30 @@ object InMemoryBarnRepository : BarnRepository {
         vurdertAv: Bruker,
         vurderteBarn: List<VurdertBarn>
     ) {
-        synchronized(lock) {
-            if (vurderteBarn.isNotEmpty()) {
-                this.vurdertBarn[behandlingId] = vurderteBarn
-            } else {
-                this.vurdertBarn.remove(behandlingId)
-            }
+        val vurderinger = vurderteBarn.takeIf { it.isNotEmpty() }?.let {
+            VurderteBarn(0, it, vurdertAv, LocalDateTime.now())
         }
+        grunnlag.oppdater(behandlingId) { (it ?: tomtGrunnlag).copy(vurderteBarn = vurderinger) }
     }
 
     override fun kopier(
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        synchronized(lock) {
-            barn[fraBehandling]?.let { barn[tilBehandling] = it }
-            oppgitteBarn[fraBehandling]?.let { oppgitteBarn[tilBehandling] = it }
-            saksbehandlerOppgitteBarn[fraBehandling]?.let { saksbehandlerOppgitteBarn[tilBehandling] = it }
-            registerBarn[fraBehandling]?.let { registerBarn[tilBehandling] = it }
-            vurdertBarn[fraBehandling]?.let { vurdertBarn[tilBehandling] = it }
-        }
+        grunnlag[fraBehandling]?.let { grunnlag[tilBehandling] = it }
     }
 
     override fun tilbakestillGrunnlag(
         behandlingId: BehandlingId,
         forrigeBehandlingId: BehandlingId?
     ) {
-        TODO("Not yet implemented")
+        val forrige = forrigeBehandlingId?.let { grunnlag[it] }
+        grunnlag.oppdater(behandlingId) {
+            (it ?: tomtGrunnlag).copy(
+                vurderteBarn = forrige?.vurderteBarn,
+                saksbehandlerOppgitteBarn = forrige?.saksbehandlerOppgitteBarn
+            )
+        }
     }
 
     override fun hentBehandlingIdForSakSomFårBarnetilleggForRegisterBarn(ident: Ident): List<BehandlingId> {
@@ -163,12 +108,6 @@ object InMemoryBarnRepository : BarnRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        synchronized(lock) {
-            barn.remove(behandlingId)
-            oppgitteBarn.remove(behandlingId)
-            saksbehandlerOppgitteBarn.remove(behandlingId)
-            registerBarn.remove(behandlingId)
-            vurdertBarn.remove(behandlingId)
-        }
+        grunnlag.slett(behandlingId)
     }
 }

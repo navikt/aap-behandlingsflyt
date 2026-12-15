@@ -1,5 +1,6 @@
 package no.nav.aap.barnetillegg
 
+import no.nav.aap.behandlingsflyt.faktagrunnlag.HistoriskGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Fødselsdato
 import no.nav.aap.behandlingsflyt.sakogbehandling.Ident
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
@@ -7,8 +8,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersonId
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.lookup.repository.Repository
 
-interface BarnRepository : Repository {
-    fun hentHvisEksisterer(behandlingId: BehandlingId): BarnGrunnlag?
+interface BarnRepository : Repository, HistoriskGrunnlag<BarnGrunnlag> {
     fun hentVurderteBarnHvisEksisterer(behandlingId: BehandlingId): VurderteBarn?
     fun hent(behandlingId: BehandlingId): BarnGrunnlag
 

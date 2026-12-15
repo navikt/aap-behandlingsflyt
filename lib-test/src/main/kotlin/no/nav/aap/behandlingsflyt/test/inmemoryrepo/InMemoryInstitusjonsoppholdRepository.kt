@@ -21,7 +21,7 @@ class InMemoryInstitusjonsoppholdRepository(private val clock: Clock = Clock.sys
     InstitusjonsoppholdRepository {
 
     private val idSeq = AtomicLong(1)
-    private val memory = HashMap<BehandlingId, InstitusjonsoppholdGrunnlag>()
+    private val memory = Grunnlagshistorikk<InstitusjonsoppholdGrunnlag>(clock)
     private val lock = Any()
 
     companion object : Factory<InstitusjonsoppholdRepository> {
@@ -30,8 +30,8 @@ class InMemoryInstitusjonsoppholdRepository(private val clock: Clock = Clock.sys
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): InstitusjonsoppholdGrunnlag? =
-        synchronized(lock) { memory[behandlingId] }
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): InstitusjonsoppholdGrunnlag? =
+        synchronized(lock) { memory.hentPåTidspunkt(behandlingId, tidspunkt) }
 
     override fun hent(behandlingId: BehandlingId): InstitusjonsoppholdGrunnlag =
         synchronized(lock) { requireNotNull(memory[behandlingId]) { "Fant ikke InstitusjonsoppholdGrunnlag for $behandlingId" } }
@@ -87,7 +87,7 @@ class InMemoryInstitusjonsoppholdRepository(private val clock: Clock = Clock.sys
 
     override fun slett(behandlingId: BehandlingId) {
         synchronized(lock) {
-            memory.remove(behandlingId)
+            memory.slett(behandlingId)
         }
     }
 }

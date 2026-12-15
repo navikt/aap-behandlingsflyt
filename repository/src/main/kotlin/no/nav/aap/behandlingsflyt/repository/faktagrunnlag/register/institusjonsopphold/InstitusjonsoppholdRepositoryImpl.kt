@@ -13,6 +13,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Opp
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Soningsvurderinger
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.institusjon.HelseinstitusjonVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.institusjon.Soningsvurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.tidslinje.Segment
@@ -62,12 +63,13 @@ class InstitusjonsoppholdRepositoryImpl(private val connection: DBConnection) :
         )
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): InstitusjonsoppholdGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): InstitusjonsoppholdGrunnlag? {
         val keychain = connection.queryFirstOrNull(
-            "SELECT OPPHOLD_PERSON_ID, soning_vurderinger_id, HELSEOPPHOLD_VURDERINGER_ID FROM OPPHOLD_GRUNNLAG WHERE BEHANDLING_ID=? AND AKTIV=TRUE"
+            "SELECT OPPHOLD_PERSON_ID, soning_vurderinger_id, HELSEOPPHOLD_VURDERINGER_ID FROM ${grunnlagsutvalg("opphold_grunnlag", tidspunkt)} g"
         ) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 Keychain(
@@ -155,8 +157,8 @@ class InstitusjonsoppholdRepositoryImpl(private val connection: DBConnection) :
                 HelseinstitusjonVurdering(
                     begrunnelse = it.getString("BEGRUNNELSE"),
                     faarFriKostOgLosji = it.getBoolean("KOST_OG_LOSJI"),
-                    forsoergerEktefelle = it.getBoolean("FORSORGER_EKTEFELLE"),
-                    harFasteUtgifter = it.getBoolean("FASTE_UTGIFTER"),
+                    forsoergerEktefelle = it.getBooleanOrNull("FORSORGER_EKTEFELLE"),
+                    harFasteUtgifter = it.getBooleanOrNull("FASTE_UTGIFTER"),
                     periode = it.getPeriode("PERIODE"),
                     vurdertIBehandling = BehandlingId(it.getLong("VURDERT_I_BEHANDLING")),
                     vurdertAv = it.getBruker("VURDERT_AV"),
