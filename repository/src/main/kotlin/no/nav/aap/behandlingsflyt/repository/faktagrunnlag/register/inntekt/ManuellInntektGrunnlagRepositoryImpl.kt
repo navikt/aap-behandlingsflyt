@@ -3,11 +3,13 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.register.inntekt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.ManuellInntektGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.ManuellInntektGrunnlagRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ManuellInntektVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.verdityper.Beløp
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 import java.time.Year
 
 class ManuellInntektGrunnlagRepositoryImpl(private val connection: DBConnection) :
@@ -20,14 +22,15 @@ class ManuellInntektGrunnlagRepositoryImpl(private val connection: DBConnection)
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): ManuellInntektGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): ManuellInntektGrunnlag? {
         val query = """
-            SELECT * FROM MANUELL_INNTEKT_VURDERING_GRUNNLAG WHERE behandling_id = ? and aktiv = true
+            SELECT * FROM ${grunnlagsutvalg("manuell_inntekt_vurdering_grunnlag", tidspunkt)} g
         """.trimIndent()
 
         val manuellInntektVurderingId = connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 it.getLong("MANUELL_INNTEKT_VURDERINGER_ID")

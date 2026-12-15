@@ -5,6 +5,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.Beregnin
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningYrkeskaderBeløpVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningstidspunktVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.YrkesskadeBeløpVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.komponenter.dbconnect.DBConnection
@@ -13,6 +14,7 @@ import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDateTime
 
 class BeregningVurderingRepositoryImpl(private val connection: DBConnection) : BeregningVurderingRepository {
 
@@ -82,16 +84,16 @@ class BeregningVurderingRepositoryImpl(private val connection: DBConnection) : B
         )
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): BeregningGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): BeregningGrunnlag? {
 
         val query = """
             SELECT TIDSPUNKT_VURDERING_ID,  YRKESSKADE_VURDERING_ID
-            FROM BEREGNINGSFAKTA_GRUNNLAG 
-            WHERE BEHANDLING_ID = ? AND AKTIV = TRUE
+            FROM ${grunnlagsutvalg("beregningsfakta_grunnlag", tidspunkt)} g
         """.trimIndent()
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper { row ->
                 BeregningGrunnlag(

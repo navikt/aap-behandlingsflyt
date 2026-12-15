@@ -7,10 +7,10 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.repository.RepositoryFactory
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 class InMemoryBarnepensjonRepository: BarnepensjonRepository {
-    private val store = ConcurrentHashMap<BehandlingId, BarnepensjonGrunnlag>()
+    private val store = Grunnlagshistorikk<BarnepensjonGrunnlag>()
 
     override fun lagre(
         behandlingId: BehandlingId,
@@ -19,8 +19,8 @@ class InMemoryBarnepensjonRepository: BarnepensjonRepository {
         store[behandlingId] = BarnepensjonGrunnlag(vurdering)
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): BarnepensjonGrunnlag? {
-        return store[behandlingId]
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): BarnepensjonGrunnlag? {
+        return store.hentPåTidspunkt(behandlingId, tidspunkt)
     }
 
     override fun hentHistoriskeVurderinger(
@@ -31,7 +31,7 @@ class InMemoryBarnepensjonRepository: BarnepensjonRepository {
     }
 
     override fun deaktiverGrunnlag(behandlingId: BehandlingId) {
-        store.remove(behandlingId)
+        store[behandlingId] = null
     }
 
     override fun kopier(
@@ -42,7 +42,7 @@ class InMemoryBarnepensjonRepository: BarnepensjonRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        store.remove(behandlingId)
+        store.slett(behandlingId)
     }
 
     companion object: RepositoryFactory<BarnepensjonRepository> {

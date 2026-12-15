@@ -4,11 +4,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.uførevu
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.uførevurdering.SamordningUføreRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.uførevurdering.SamordningUføreVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.uførevurdering.SamordningUføreVurderingPeriode
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.verdityper.Prosent
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class SamordningUføreRepositoryImpl(private val connection: DBConnection) : SamordningUføreRepository {
 
@@ -20,8 +22,8 @@ class SamordningUføreRepositoryImpl(private val connection: DBConnection) : Sam
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SamordningUføreGrunnlag? {
-        val vurderingId = hentVurderingId(behandlingId) ?: return null
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): SamordningUføreGrunnlag? {
+        val vurderingId = hentVurderingId(behandlingId, tidspunkt) ?: return null
 
         val vurderingPerioder = hentSamordningUføreVurderingPerioder(vurderingId)
 
@@ -47,14 +49,15 @@ class SamordningUføreRepositoryImpl(private val connection: DBConnection) : Sam
         }
     }
 
-    private fun hentVurderingId(behandlingId: BehandlingId): Long? {
+    private fun hentVurderingId(behandlingId: BehandlingId, tidspunkt: LocalDateTime? = null): Long? {
         val query =
             """
-            SELECT * FROM SAMORDNING_UFORE_GRUNNLAG WHERE behandling_id = ? and aktiv = true
+            SELECT * FROM ${grunnlagsutvalg("samordning_ufore_grunnlag", tidspunkt)} g
             """.trimIndent()
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 it.getLong("vurdering_id")

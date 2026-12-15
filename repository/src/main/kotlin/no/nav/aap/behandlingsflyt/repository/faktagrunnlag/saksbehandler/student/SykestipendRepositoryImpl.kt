@@ -3,10 +3,12 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.studen
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.student.sykestipend.SykestipendGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.student.sykestipend.SykestipendRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.student.sykestipend.SykestipendVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class SykestipendRepositoryImpl(private val connection: DBConnection) : SykestipendRepository {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -66,7 +68,7 @@ class SykestipendRepositoryImpl(private val connection: DBConnection) : Sykestip
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SykestipendGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): SykestipendGrunnlag? {
         return connection.queryFirstOrNull(
             """
             select 
@@ -75,13 +77,13 @@ class SykestipendRepositoryImpl(private val connection: DBConnection) : Sykestip
                 v.vurdert_i_behandling,
                 v.vurdert_av_ident,
                 v.opprettet
-            from sykestipend_grunnlag g
+            from ${grunnlagsutvalg("sykestipend_grunnlag", tidspunkt, "opprettet")} g
             join sykestipend_vurdering v on g.vurdering_id = v.id
-            where g.behandling_id = ? and g.aktiv
             """.trimIndent()
         ) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper { row ->
                 val vurdering = SykestipendVurdering(

@@ -6,10 +6,10 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.student.sykestipen
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.repository.RepositoryFactory
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 class InMemorySykestipendRepository: SykestipendRepository {
-    private val store = ConcurrentHashMap<BehandlingId, SykestipendGrunnlag>()
+    private val store = Grunnlagshistorikk<SykestipendGrunnlag>()
 
     override fun lagre(
         behandlingId: BehandlingId,
@@ -18,12 +18,12 @@ class InMemorySykestipendRepository: SykestipendRepository {
         store[behandlingId] = SykestipendGrunnlag(vurdering)
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SykestipendGrunnlag? {
-        return store[behandlingId]
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): SykestipendGrunnlag? {
+        return store.hentPåTidspunkt(behandlingId, tidspunkt)
     }
 
     override fun deaktiverGrunnlag(behandlingId: BehandlingId) {
-        store.remove(behandlingId)
+        store[behandlingId] = null
     }
 
     override fun kopier(
@@ -34,7 +34,7 @@ class InMemorySykestipendRepository: SykestipendRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        store.remove(behandlingId)
+        store.slett(behandlingId)
     }
 
     companion object: RepositoryFactory<SykestipendRepository> {

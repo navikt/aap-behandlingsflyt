@@ -6,13 +6,16 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.repository.RepositoryFactory
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 class InMemoryTjenestepensjonRefusjonsKravVurderingRepository: TjenestepensjonRefusjonsKravVurderingRepository {
-    private val store = ConcurrentHashMap<BehandlingId, TjenestepensjonRefusjonskravVurdering>()
+    private val store = Grunnlagshistorikk<TjenestepensjonRefusjonskravVurdering>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): TjenestepensjonRefusjonskravVurdering? {
-        return store[behandlingId]
+    override fun hentGrunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime?
+    ): TjenestepensjonRefusjonskravVurdering? {
+        return store.hentPåTidspunkt(behandlingId, tidspunkt)
     }
 
     override fun hent(behandlingId: BehandlingId): TjenestepensjonRefusjonskravVurdering {
@@ -35,7 +38,7 @@ class InMemoryTjenestepensjonRefusjonsKravVurderingRepository: TjenestepensjonRe
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        store.remove(behandlingId)
+        store.slett(behandlingId)
     }
 
     companion object: RepositoryFactory<TjenestepensjonRefusjonsKravVurderingRepository> {

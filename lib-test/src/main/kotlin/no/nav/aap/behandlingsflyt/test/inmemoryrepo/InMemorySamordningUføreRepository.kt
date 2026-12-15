@@ -4,13 +4,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.uførevu
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.uførevurdering.SamordningUføreRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.uførevurdering.SamordningUføreVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 object InMemorySamordningUføreRepository : SamordningUføreRepository {
-    private val store = ConcurrentHashMap<BehandlingId, SamordningUføreGrunnlag>()
+    private val store = Grunnlagshistorikk<SamordningUføreGrunnlag>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SamordningUføreGrunnlag? {
-        return store[behandlingId]
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): SamordningUføreGrunnlag? {
+        return store.hentPåTidspunkt(behandlingId, tidspunkt)
     }
 
     override fun lagre(
@@ -28,6 +28,6 @@ object InMemorySamordningUføreRepository : SamordningUføreRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        store.remove(behandlingId)
+        store.slett(behandlingId)
     }
 }

@@ -4,10 +4,11 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.ManuellInntektG
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.ManuellInntektGrunnlagRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ManuellInntektVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import java.time.LocalDateTime
 
 object InMemoryManuellInntektGrunnlagRepository : ManuellInntektGrunnlagRepository {
 
-    private val memory = HashMap<BehandlingId, ManuellInntektGrunnlag>()
+    private val memory = Grunnlagshistorikk<ManuellInntektGrunnlag>()
     private val lock = Any()
 
     override fun lagre(behandlingId: BehandlingId, manuellVurderinger: Set<ManuellInntektVurdering>) {
@@ -27,15 +28,15 @@ object InMemoryManuellInntektGrunnlagRepository : ManuellInntektGrunnlagReposito
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): ManuellInntektGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): ManuellInntektGrunnlag? {
         synchronized(lock) {
-            return memory[behandlingId]
+            return memory.hentPåTidspunkt(behandlingId, tidspunkt)
         }
     }
 
     override fun slett(behandlingId: BehandlingId) {
         synchronized(lock) {
-            memory.remove(behandlingId)
+            memory.slett(behandlingId)
         }
     }
 }

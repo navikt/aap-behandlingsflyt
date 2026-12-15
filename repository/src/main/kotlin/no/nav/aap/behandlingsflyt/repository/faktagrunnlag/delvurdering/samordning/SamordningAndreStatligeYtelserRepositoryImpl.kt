@@ -4,10 +4,12 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andresta
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andrestatligeytelservurdering.SamordningAndreStatligeYtelserRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andrestatligeytelservurdering.SamordningAndreStatligeYtelserVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andrestatligeytelservurdering.SamordningAndreStatligeYtelserVurderingPeriode
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class SamordningAndreStatligeYtelserRepositoryImpl(private val connection: DBConnection) :
     SamordningAndreStatligeYtelserRepository {
@@ -19,8 +21,11 @@ class SamordningAndreStatligeYtelserRepositoryImpl(private val connection: DBCon
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SamordningAndreStatligeYtelserGrunnlag? {
-        val vurderingId = hentVurderingIdForBehandling(behandlingId) ?: return null
+    override fun hentGrunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime?
+    ): SamordningAndreStatligeYtelserGrunnlag? {
+        val vurderingId = hentVurderingIdForBehandling(behandlingId, tidspunkt) ?: return null
 
         val vurderingPerioder = hentSamordningAndreStatligeYtelserVurderingPerioder(vurderingId)
 
@@ -44,13 +49,14 @@ class SamordningAndreStatligeYtelserRepositoryImpl(private val connection: DBCon
         }
     }
 
-    private fun hentVurderingIdForBehandling(behandlingId: BehandlingId): Long? {
+    private fun hentVurderingIdForBehandling(behandlingId: BehandlingId, tidspunkt: LocalDateTime? = null): Long? {
         val query = """
-            SELECT vurdering_id FROM SAMORDNING_ANDRE_STATLIGE_YTELSER_GRUNNLAG WHERE behandling_id = ? AND aktiv = true
+            SELECT vurdering_id FROM ${grunnlagsutvalg("samordning_andre_statlige_ytelser_grunnlag", tidspunkt)} g
         """.trimIndent()
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper { it.getLong("vurdering_id") }
         }

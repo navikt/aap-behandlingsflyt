@@ -3,12 +3,14 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.arbeid
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.arbeidsgiver.SamordningArbeidsgiverGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.arbeidsgiver.SamordningArbeidsgiverRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.arbeidsgiver.SamordningArbeidsgiverVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class SamordningArbeidsgiverRepositoryImpl(private val connection: DBConnection) : SamordningArbeidsgiverRepository {
 
@@ -20,9 +22,9 @@ class SamordningArbeidsgiverRepositoryImpl(private val connection: DBConnection)
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SamordningArbeidsgiverGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): SamordningArbeidsgiverGrunnlag? {
 
-        val vurderingId = hentVurderingIdForBehandling(behandlingId) ?: return null
+        val vurderingId = hentVurderingIdForBehandling(behandlingId, tidspunkt) ?: return null
 
         val perioderQuery = """
             select FOM, TOM from SAMORDNING_ARBEIDSGIVER_VURDERING_PERIODE where VURDERING_ID = ?
@@ -69,13 +71,14 @@ class SamordningArbeidsgiverRepositoryImpl(private val connection: DBConnection)
     }
 
 
-    private fun hentVurderingIdForBehandling(behandlingId: BehandlingId): Long? {
+    private fun hentVurderingIdForBehandling(behandlingId: BehandlingId, tidspunkt: LocalDateTime? = null): Long? {
         val query = """
-            SELECT samordning_arbeidsgiver_vurdering_id FROM SAMORDNING_ARBEIDSGIVER_GRUNNLAG WHERE behandling_id = ? AND aktiv = true
+            SELECT samordning_arbeidsgiver_vurdering_id FROM ${grunnlagsutvalg("samordning_arbeidsgiver_grunnlag", tidspunkt)} g
         """.trimIndent()
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper { it.getLong("samordning_arbeidsgiver_vurdering_id") }
         }

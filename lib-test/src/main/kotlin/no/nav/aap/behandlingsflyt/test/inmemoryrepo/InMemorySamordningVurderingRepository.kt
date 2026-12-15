@@ -3,14 +3,15 @@ package no.nav.aap.behandlingsflyt.test.inmemoryrepo
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.ytelsevurdering.SamordningVurderingGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.ytelsevurdering.SamordningVurderingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import java.time.LocalDateTime
 import java.util.concurrent.*
 
 object InMemorySamordningVurderingRepository : SamordningVurderingRepository {
-    private val vurderinger = ConcurrentHashMap<BehandlingId, SamordningVurderingGrunnlag>()
+    private val vurderinger = Grunnlagshistorikk<SamordningVurderingGrunnlag>()
     private val lock = Any()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SamordningVurderingGrunnlag? {
-        synchronized(lock) { return vurderinger[behandlingId] }
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): SamordningVurderingGrunnlag? {
+        synchronized(lock) { return vurderinger.hentPåTidspunkt(behandlingId, tidspunkt) }
     }
 
     override fun lagreVurderinger(behandlingId: BehandlingId, samordningVurderinger: SamordningVurderingGrunnlag) {
@@ -19,7 +20,7 @@ object InMemorySamordningVurderingRepository : SamordningVurderingRepository {
 
     override fun deaktiverGrunnlag(behandlingId: BehandlingId) {
         synchronized(lock) {
-            vurderinger.remove(behandlingId)
+            vurderinger[behandlingId] = null
         }
     }
 
@@ -31,7 +32,7 @@ object InMemorySamordningVurderingRepository : SamordningVurderingRepository {
 
     override fun slett(behandlingId: BehandlingId) {
         synchronized(lock) {
-            vurderinger.remove(behandlingId)
+            vurderinger.slett(behandlingId)
         }
     }
 }

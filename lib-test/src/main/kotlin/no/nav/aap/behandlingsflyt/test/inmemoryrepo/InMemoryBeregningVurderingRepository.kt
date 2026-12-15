@@ -2,14 +2,16 @@ package no.nav.aap.behandlingsflyt.test.inmemoryrepo
 
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningVurderingRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningYrkeskaderBeløpVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningstidspunktVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.YrkesskadeBeløpVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
+import java.time.LocalDateTime
 
 object InMemoryBeregningVurderingRepository : BeregningVurderingRepository {
 
-    private val memory = HashMap<BehandlingId, BeregningGrunnlag>()
+    private val memory = Grunnlagshistorikk<BeregningGrunnlag>()
     private val lock = Any()
 
     override fun hent(behandlingId: BehandlingId): BeregningGrunnlag {
@@ -18,9 +20,9 @@ object InMemoryBeregningVurderingRepository : BeregningVurderingRepository {
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): BeregningGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): BeregningGrunnlag? {
         synchronized(lock) {
-            return memory[behandlingId]
+            return memory.hentPåTidspunkt(behandlingId, tidspunkt)
         }
     }
 
@@ -35,7 +37,12 @@ object InMemoryBeregningVurderingRepository : BeregningVurderingRepository {
     }
 
     override fun lagre(behandlingId: BehandlingId, vurdering: List<YrkesskadeBeløpVurdering>) {
-        // Ikke implementert i minne
+        synchronized(lock) {
+            memory[behandlingId] = BeregningGrunnlag(
+                tidspunktVurdering = memory[behandlingId]?.tidspunktVurdering,
+                yrkesskadeBeløpVurdering = BeregningYrkeskaderBeløpVurdering(vurderinger = vurdering)
+            )
+        }
     }
 
     override fun hentHistoriskeVurderinger(sakId: SakId, behandlingId: BehandlingId): List<BeregningGrunnlag> {
@@ -55,7 +62,7 @@ object InMemoryBeregningVurderingRepository : BeregningVurderingRepository {
 
     override fun slett(behandlingId: BehandlingId) {
         synchronized(lock) {
-            memory.remove(behandlingId)
+            memory.slett(behandlingId)
         }
     }
 }

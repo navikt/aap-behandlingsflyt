@@ -2,11 +2,13 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.delvurdering.samordn
 
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.refusjonskrav.TjenestepensjonRefusjonsKravVurderingRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.refusjonskrav.TjenestepensjonRefusjonskravVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class TjenestepensjonRefusjonskravVurderingRepositoryImpl(private val connection: DBConnection) :
     TjenestepensjonRefusjonsKravVurderingRepository {
@@ -19,14 +21,18 @@ class TjenestepensjonRefusjonskravVurderingRepositoryImpl(private val connection
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): TjenestepensjonRefusjonskravVurdering? {
+    override fun hentGrunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime?
+    ): TjenestepensjonRefusjonskravVurdering? {
         val query = """
-            SELECT * FROM TJENESTEPENSJON_REFUSJONSKRAV_GRUNNLAG WHERE behandling_id = ? and aktiv = true
+            SELECT * FROM ${grunnlagsutvalg("tjenestepensjon_refusjonskrav_grunnlag", tidspunkt)} g
         """.trimIndent()
 
         return connection.queryFirstOrNull(query) {
             setParams {
                 setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 hentTjenestepensjonRefusjonskravVurdering(it.getLong("REFUSJONKRAV_VURDERING_ID"))

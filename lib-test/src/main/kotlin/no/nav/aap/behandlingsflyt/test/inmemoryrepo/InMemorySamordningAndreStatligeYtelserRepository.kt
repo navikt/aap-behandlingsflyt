@@ -6,13 +6,16 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andresta
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.repository.RepositoryFactory
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 class InMemorySamordningAndreStatligeYtelserRepository: SamordningAndreStatligeYtelserRepository {
-    private val store = ConcurrentHashMap<BehandlingId, SamordningAndreStatligeYtelserGrunnlag>()
+    private val store = Grunnlagshistorikk<SamordningAndreStatligeYtelserGrunnlag>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SamordningAndreStatligeYtelserGrunnlag? {
-        return store[behandlingId]
+    override fun hentGrunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime?
+    ): SamordningAndreStatligeYtelserGrunnlag? {
+        return store.hentPåTidspunkt(behandlingId, tidspunkt)
     }
 
     override fun lagre(
@@ -30,7 +33,7 @@ class InMemorySamordningAndreStatligeYtelserRepository: SamordningAndreStatligeY
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        store.remove(behandlingId)
+        store.slett(behandlingId)
     }
 
     companion object: RepositoryFactory<SamordningAndreStatligeYtelserRepository> {
