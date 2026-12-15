@@ -4,6 +4,7 @@ import no.nav.aap.behandlingsflyt.behandling.oppholdskrav.OppholdskravGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.oppholdskrav.OppholdskravGrunnlagRepository
 import no.nav.aap.behandlingsflyt.behandling.oppholdskrav.OppholdskravPeriode
 import no.nav.aap.behandlingsflyt.behandling.oppholdskrav.OppholdskravVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.verdityper.Bruker
@@ -19,14 +20,15 @@ class OppholdskravGrunnlagRepositoryImpl(private val connection: DBConnection) :
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): OppholdskravGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): OppholdskravGrunnlag? {
 
         val selectGrunnlag =
-            "SELECT ID, OPPRETTET_TID  FROM OPPHOLDSKRAV_GRUNNLAG WHERE BEHANDLING_ID = ? AND AKTIV = TRUE"
+            "SELECT ID, OPPRETTET_TID  FROM ${grunnlagsutvalg("oppholdskrav_grunnlag", tidspunkt)} g"
 
         val grunnlangsIdOgDato = connection.queryFirstOrNull(selectGrunnlag) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper { row ->
                 Pair(

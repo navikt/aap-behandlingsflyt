@@ -4,10 +4,10 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 object InMemoryVedtakslengdeRepository: VedtakslengdeRepository {
-    private val grunnlag = ConcurrentHashMap<BehandlingId, VedtakslengdeGrunnlag>()
+    private val grunnlag = Grunnlagshistorikk<VedtakslengdeGrunnlag>()
     private val lock = Any()
     
     override fun lagre(
@@ -19,15 +19,15 @@ object InMemoryVedtakslengdeRepository: VedtakslengdeRepository {
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): VedtakslengdeGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): VedtakslengdeGrunnlag? {
         return synchronized(lock) {
-            grunnlag[behandlingId]
+            grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
         }
     }
 
     override fun deaktiverGrunnlag(behandlingId: BehandlingId) {
         synchronized(lock) {
-            grunnlag.remove(behandlingId)
+            grunnlag[behandlingId] = null
         }
     }
 
@@ -36,13 +36,13 @@ object InMemoryVedtakslengdeRepository: VedtakslengdeRepository {
         tilBehandling: BehandlingId
     ) {
         synchronized(lock) {
-            grunnlag[tilBehandling] = grunnlag[fraBehandling] ?: return@synchronized
+            grunnlag[fraBehandling]?.let { grunnlag[tilBehandling] = it }
         }
     }
 
     override fun slett(behandlingId: BehandlingId) {
         synchronized(lock) {
-            grunnlag.remove(behandlingId)
+            grunnlag.slett(behandlingId)
         }
     }
 }

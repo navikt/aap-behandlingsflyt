@@ -19,6 +19,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.KildesystemM
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.ForutgåendeMedlemskapRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.MedlemskapUnntakGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.Unntak
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.Row
@@ -27,6 +28,7 @@ import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection) :
     ForutgåendeMedlemskapRepository {
@@ -39,14 +41,15 @@ class ForutgåendeMedlemskapRepositoryImpl(private val connection: DBConnection)
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): ForutgåendeMedlemskapGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): ForutgåendeMedlemskapGrunnlag? {
         val query = """
-            SELECT * FROM FORUTGAAENDE_MEDLEMSKAP_ARBEID_OG_INNTEKT_I_NORGE_GRUNNLAG WHERE behandling_id = ? and aktiv = true
+            SELECT * FROM ${grunnlagsutvalg("forutgaaende_medlemskap_arbeid_og_inntekt_i_norge_grunnlag", tidspunkt)} g
         """.trimIndent()
 
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 val inntekter = hentInntekterINorgeGrunnlag(it.getLongOrNull("inntekter_i_norge_id"), behandlingId)

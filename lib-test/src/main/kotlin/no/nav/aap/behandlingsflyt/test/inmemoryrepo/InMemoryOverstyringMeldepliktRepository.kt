@@ -6,28 +6,32 @@ import no.nav.aap.meldeplikt.OverstyringMeldepliktVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.repository.RepositoryFactory
+import java.time.LocalDateTime
 
 class InMemoryOverstyringMeldepliktRepository: OverstyringMeldepliktRepository {
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): OverstyringMeldepliktGrunnlag? {
-        TODO("Not yet implemented")
-    }
+    private val grunnlag = Grunnlagshistorikk<OverstyringMeldepliktGrunnlag>()
+
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?) =
+        grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
 
     override fun lagre(
         behandlingId: BehandlingId,
         vurdering: OverstyringMeldepliktVurdering
     ) {
-        TODO("Not yet implemented")
+        grunnlag.oppdater(behandlingId) {
+            OverstyringMeldepliktGrunnlag(it?.vurderinger.orEmpty() + vurdering.copy(opprettetTid = LocalDateTime.now()))
+        }
     }
 
     override fun kopier(
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        // noop siden resten av repo ikke er implementert
+        grunnlag[fraBehandling]?.let { grunnlag[tilBehandling] = it }
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        TODO("Not yet implemented")
+        grunnlag.slett(behandlingId)
     }
 
     companion object: RepositoryFactory<OverstyringMeldepliktRepository> {

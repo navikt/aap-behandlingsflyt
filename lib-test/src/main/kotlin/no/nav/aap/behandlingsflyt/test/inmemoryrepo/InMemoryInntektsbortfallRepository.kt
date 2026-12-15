@@ -3,20 +3,20 @@ package no.nav.aap.behandlingsflyt.test.inmemoryrepo
 import no.nav.aap.behandlingsflyt.behandling.inntektsbortfall.InntektsbortfallRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.InntektsbortfallVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 object InMemoryInntektsbortfallRepository : InntektsbortfallRepository {
-    private val vurderinger = ConcurrentHashMap<BehandlingId, InntektsbortfallVurdering>()
+    private val vurderinger = Grunnlagshistorikk<InntektsbortfallVurdering>()
 
     override fun lagre(behandlingId: BehandlingId, vurdering: InntektsbortfallVurdering) {
         vurderinger[behandlingId] = vurdering
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): InntektsbortfallVurdering? =
-        vurderinger[behandlingId]
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): InntektsbortfallVurdering? =
+        vurderinger.hentPåTidspunkt(behandlingId, tidspunkt)
 
     override fun deaktiverGjeldendeVurdering(behandlingId: BehandlingId) {
-        vurderinger.remove(behandlingId)
+        vurderinger[behandlingId] = null
     }
 
     override fun kopier(fraBehandling: BehandlingId, tilBehandling: BehandlingId) {
@@ -25,6 +25,6 @@ object InMemoryInntektsbortfallRepository : InntektsbortfallRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        vurderinger.remove(behandlingId)
+        vurderinger.slett(behandlingId)
     }
 }

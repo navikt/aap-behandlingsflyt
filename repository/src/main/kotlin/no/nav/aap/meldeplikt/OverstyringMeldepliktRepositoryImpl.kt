@@ -1,6 +1,7 @@
 package no.nav.aap.meldeplikt
 
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.type.Periode
@@ -16,23 +17,28 @@ class OverstyringMeldepliktRepositoryImpl(private val connection: DBConnection) 
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): OverstyringMeldepliktGrunnlag? {
-        return hentGrunnlagInternalHvisEksisterer(behandlingId).grupperOgMapTilGrunnlag()
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): OverstyringMeldepliktGrunnlag? {
+        return hentGrunnlagInternalHvisEksisterer(behandlingId, tidspunkt).grupperOgMapTilGrunnlag()
     }
 
-    private fun hentGrunnlagInternalHvisEksisterer(behandlingId: BehandlingId): List<MeldepliktOverstyringInternal> {
+    private fun hentGrunnlagInternalHvisEksisterer(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime?
+    ): List<MeldepliktOverstyringInternal> {
         val query = """
             SELECT g.ID AS GRUNNLAG_ID, v.ID AS VURDERING_ID, v.OPPRETTET_TID, v.VURDERT_AV, p.PERIODE, p.MELDEPLIKT_OVERSTYRING_STATUS, p.BEGRUNNELSE, b.referanse AS VURDERT_I_BEHANDLING
-            FROM MELDEPLIKT_OVERSTYRING_GRUNNLAG g
+            FROM ${grunnlagsutvalg("meldeplikt_overstyring_grunnlag", tidspunkt)} g
             INNER JOIN MELDEPLIKT_OVERSTYRING_VURDERINGER vurderinger ON vurderinger.GRUNNLAG_ID = g.ID
             INNER JOIN MELDEPLIKT_OVERSTYRING_VURDERING v ON vurderinger.VURDERING_ID = v.ID
             INNER JOIN BEHANDLING b on b.ID = v.VURDERT_I_BEHANDLING
             INNER JOIN MELDEPLIKT_OVERSTYRING_VURDERING_PERIODER p ON v.ID = p.MELDEPLIKT_OVERSTYRING_VURDERING_ID
-            WHERE g.BEHANDLING_ID = ? AND g.AKTIV = true
         """.trimIndent()
 
         return connection.queryList(query) {
-            setParams { setLong(1, behandlingId.toLong()) }
+            setParams {
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
+            }
             setRowMapper { row ->
                 MeldepliktOverstyringInternal(
                     grunnlagId = row.getLong("GRUNNLAG_ID"),

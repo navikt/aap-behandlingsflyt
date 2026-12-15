@@ -1,5 +1,7 @@
 package no.nav.aap.student
 
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
+import java.time.LocalDateTime
 import kotlin.collections.orEmpty
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Diagnose
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
@@ -204,14 +206,15 @@ class StudentRepositoryImpl(private val connection: DBConnection) : StudentRepos
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): StudentGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): StudentGrunnlag? {
         val query = """
-            SELECT * FROM STUDENT_GRUNNLAG WHERE behandling_id = ? AND aktiv = true
+            SELECT * FROM ${grunnlagsutvalg("student_grunnlag", tidspunkt)} g
         """.trimIndent()
 
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 mapGrunnlag(it)

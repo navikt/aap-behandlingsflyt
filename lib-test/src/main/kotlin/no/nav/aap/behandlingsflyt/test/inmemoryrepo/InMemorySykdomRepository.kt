@@ -10,8 +10,8 @@ import java.util.concurrent.*
 
 object InMemorySykdomRepository : SykdomRepository {
 
-    private val sykdomsvurderingerMap = ConcurrentHashMap<BehandlingId, List<Sykdomsvurdering>>()
-    private val yrkesskadevurderingMap = ConcurrentHashMap<BehandlingId, Yrkesskadevurdering>()
+    private val sykdomsvurderingerMap = Grunnlagshistorikk<List<Sykdomsvurdering>>()
+    private val yrkesskadevurderingMap = Grunnlagshistorikk<Yrkesskadevurdering>()
 
     override fun lagre(
         behandlingId: BehandlingId,
@@ -27,7 +27,7 @@ object InMemorySykdomRepository : SykdomRepository {
         if (yrkesskadevurdering != null) {
             yrkesskadevurderingMap[behandlingId] = yrkesskadevurdering
         } else {
-            yrkesskadevurderingMap.remove(behandlingId)
+            yrkesskadevurderingMap[behandlingId] = null
         }
     }
 
@@ -43,9 +43,9 @@ object InMemorySykdomRepository : SykdomRepository {
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): SykdomGrunnlag? {
-        val sykdomsvurderinger = sykdomsvurderingerMap[behandlingId]
-        val yrkesskadevurdering = yrkesskadevurderingMap[behandlingId]
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): SykdomGrunnlag? {
+        val sykdomsvurderinger = sykdomsvurderingerMap.hentPåTidspunkt(behandlingId, tidspunkt)
+        val yrkesskadevurdering = yrkesskadevurderingMap.hentPåTidspunkt(behandlingId, tidspunkt)
 
         if (sykdomsvurderinger == null && yrkesskadevurdering == null) {
             return null
@@ -63,14 +63,12 @@ object InMemorySykdomRepository : SykdomRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        sykdomsvurderingerMap.remove(behandlingId)
-        yrkesskadevurderingMap.remove(behandlingId)
+        sykdomsvurderingerMap.slett(behandlingId)
+        yrkesskadevurderingMap.slett(behandlingId)
     }
 
     override fun hentSykdomsvurderingerPåTidspunkt(
         behandlingId: BehandlingId,
         tidspunkt: LocalDateTime
-    ): List<Sykdomsvurdering>? {
-        return null
-    }
+    ): List<Sykdomsvurdering>? = hentGrunnlag(behandlingId, tidspunkt)?.sykdomsvurderinger
 }

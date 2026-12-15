@@ -6,14 +6,15 @@ import no.nav.aap.behandlingsflyt.behandling.lovvalg.LovvalgMedlemskapRegisterGr
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForLovvalgMedlemskap
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.LovvalgMedlemskapRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import java.time.LocalDateTime
 
 object InMemoryLovvalgMedlemskapRepository : LovvalgMedlemskapRepository {
-    private val grunnlag = mutableMapOf<BehandlingId, MutableList<LovvalgMedlemskapGrunnlag>>()
+    private val grunnlag = Grunnlagshistorikk<LovvalgMedlemskapGrunnlag>()
     private val lock = Any()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): LovvalgMedlemskapGrunnlag? =
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): LovvalgMedlemskapGrunnlag? =
         synchronized(lock) {
-            grunnlag[behandlingId]?.lastOrNull()
+            grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
         }
 
     override fun lagreRegisterGrunnlag(
@@ -22,7 +23,7 @@ object InMemoryLovvalgMedlemskapRepository : LovvalgMedlemskapRepository {
         medlId: Long?
     ) {
         synchronized(lock) {
-            val forrige = grunnlag[behandlingId]?.lastOrNull()
+            val forrige = grunnlag[behandlingId]
             leggTilVersjon(
                 behandlingId,
                 LovvalgMedlemskapGrunnlag(
@@ -38,7 +39,7 @@ object InMemoryLovvalgMedlemskapRepository : LovvalgMedlemskapRepository {
         vurderinger: List<ManuellVurderingForLovvalgMedlemskap>
     ) {
         synchronized(lock) {
-            val forrige = grunnlag[behandlingId]?.lastOrNull()
+            val forrige = grunnlag[behandlingId]
             leggTilVersjon(
                 behandlingId,
                 LovvalgMedlemskapGrunnlag(
@@ -56,17 +57,17 @@ object InMemoryLovvalgMedlemskapRepository : LovvalgMedlemskapRepository {
     ) {
         require(fraBehandling != tilBehandling)
         synchronized(lock) {
-            grunnlag[fraBehandling]?.lastOrNull()?.let { leggTilVersjon(tilBehandling, it) }
+            grunnlag[fraBehandling]?.let { leggTilVersjon(tilBehandling, it) }
         }
     }
 
     override fun slett(behandlingId: BehandlingId) {
         synchronized(lock) {
-            grunnlag.remove(behandlingId)
+            grunnlag.slett(behandlingId)
         }
     }
 
     private fun leggTilVersjon(behandlingId: BehandlingId, versjon: LovvalgMedlemskapGrunnlag) {
-        grunnlag.getOrPut(behandlingId) { mutableListOf() }.add(versjon)
+        grunnlag[behandlingId] = versjon
     }
 }

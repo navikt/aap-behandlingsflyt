@@ -2,10 +2,12 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.inntek
 
 import no.nav.aap.behandlingsflyt.behandling.inntektsbortfall.InntektsbortfallRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.InntektsbortfallVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class InntektsbortfallRepositoryImpl(private val connection: DBConnection) : InntektsbortfallRepository {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -59,14 +61,15 @@ class InntektsbortfallRepositoryImpl(private val connection: DBConnection) : Inn
         deaktiverGrunnlag(behandlingId)
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): InntektsbortfallVurdering? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): InntektsbortfallVurdering? {
         val query = """
-            SELECT * FROM INNTEKTSBORTFALL_GRUNNLAG WHERE behandling_id = ? and aktiv = true
+            SELECT * FROM ${grunnlagsutvalg("inntektsbortfall_grunnlag", tidspunkt)} g
         """.trimIndent()
 
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper { row ->
                 row.getLong("vurderinger_id").let(::mapVurdering)

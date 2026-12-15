@@ -4,11 +4,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class VedtakslengdeRepositoryImpl(private val connection: DBConnection) : VedtakslengdeRepository {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -76,15 +78,15 @@ class VedtakslengdeRepositoryImpl(private val connection: DBConnection) : Vedtak
         return vurderingerId
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): VedtakslengdeGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): VedtakslengdeGrunnlag? {
         val vurderingerId: Long = connection.queryFirstOrNull(
             """
-            select vurderinger_id from vedtakslengde_grunnlag
-            where behandling_id = ? and aktiv
+            select vurderinger_id from ${grunnlagsutvalg("vedtakslengde_grunnlag", tidspunkt, "opprettet")} g
             """.trimIndent()
         ) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper { row -> row.getLong("vurderinger_id") }
         } ?: return null

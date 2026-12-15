@@ -9,12 +9,15 @@ import no.nav.aap.behandlingsflyt.behandling.lovvalg.InntekterINorgeRegisterGrun
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.medlemskap.ForutgåendeMedlemskapRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 object InMemoryForutgåendeMedlemskapRepository : ForutgåendeMedlemskapRepository {
-    private val grunnlag = ConcurrentHashMap<BehandlingId, ForutgåendeMedlemskapGrunnlag>()
+    private val grunnlag = Grunnlagshistorikk<ForutgåendeMedlemskapGrunnlag>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): ForutgåendeMedlemskapGrunnlag? = grunnlag[behandlingId]
+    override fun hentGrunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime?
+    ): ForutgåendeMedlemskapGrunnlag? = grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
 
     override fun lagreArbeidsforholdOgInntektINorge(
         behandlingId: BehandlingId,
@@ -32,7 +35,7 @@ object InMemoryForutgåendeMedlemskapRepository : ForutgåendeMedlemskapReposito
         }
         // Som i databasen lagres ikke datoer uten inntekt
         val inntekterMedDato = inntekterForKrav.filter { it.inntekter.isNotEmpty() }.toSet()
-        grunnlag.compute(behandlingId) { _, eksisterende ->
+        grunnlag.oppdater(behandlingId) { eksisterende ->
             ForutgåendeMedlemskapGrunnlag(
                 ForutgåendeMedlemskapRegisterGrunnlag(
                     medlemskap,
@@ -47,7 +50,7 @@ object InMemoryForutgåendeMedlemskapRepository : ForutgåendeMedlemskapReposito
     override fun lagreVurderinger(behandlingId: BehandlingId, vurderinger: List<ManuellVurderingForForutgåendeMedlemskap>) {
         val overstyrt = vurderinger.any { it.overstyrt }
         val nyeVurderinger = vurderinger.map { it.copy(overstyrt = overstyrt) }
-        grunnlag.compute(behandlingId) { _, eksisterende ->
+        grunnlag.oppdater(behandlingId) { eksisterende ->
             eksisterende?.copy(vurderinger = nyeVurderinger)
                 ?: ForutgåendeMedlemskapGrunnlag(
                     ForutgåendeMedlemskapRegisterGrunnlag(null, InntekterINorgeRegisterGrunnlag(emptySet()), emptyList()),
@@ -62,6 +65,6 @@ object InMemoryForutgåendeMedlemskapRepository : ForutgåendeMedlemskapReposito
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        grunnlag.remove(behandlingId)
+        grunnlag.slett(behandlingId)
     }
 }

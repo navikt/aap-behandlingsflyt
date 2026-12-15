@@ -1,10 +1,11 @@
 package no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom
 
+import no.nav.aap.behandlingsflyt.faktagrunnlag.HistoriskGrunnlag
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import no.nav.aap.lookup.repository.Repository
 import java.time.LocalDateTime
+import no.nav.aap.lookup.repository.Repository
 
-interface SykdomRepository : Repository {
+interface SykdomRepository : Repository, HistoriskGrunnlag<SykdomGrunnlag> {
     fun lagre(
         behandlingId: BehandlingId,
         sykdomsvurderinger: List<Sykdomsvurdering>,
@@ -16,7 +17,6 @@ interface SykdomRepository : Repository {
     )
 
     override fun kopier(fraBehandling: BehandlingId, tilBehandling: BehandlingId)
-    fun hentHvisEksisterer(behandlingId: BehandlingId): SykdomGrunnlag?
     fun hent(behandlingId: BehandlingId): SykdomGrunnlag
 
     fun hentSykdomsvurderingerPåTidspunkt(behandlingId: BehandlingId, tidspunkt: LocalDateTime): List<Sykdomsvurdering>?

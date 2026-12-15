@@ -4,15 +4,18 @@ import no.nav.aap.behandlingsflyt.behandling.oppholdskrav.OppholdskravGrunnlag
 import no.nav.aap.behandlingsflyt.behandling.oppholdskrav.OppholdskravGrunnlagRepository
 import no.nav.aap.behandlingsflyt.behandling.oppholdskrav.OppholdskravVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 object InMemoryOppholdskravGrunnlagRepository : OppholdskravGrunnlagRepository {
-    private val grunnlag = ConcurrentHashMap<BehandlingId, OppholdskravGrunnlag>()
+    private val grunnlag = Grunnlagshistorikk<OppholdskravGrunnlag>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): OppholdskravGrunnlag? = grunnlag[behandlingId]
+    override fun hentGrunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime?
+    ): OppholdskravGrunnlag? = grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
 
     override fun lagre(behandlingId: BehandlingId, oppholdskravVurdering: OppholdskravVurdering) {
-        grunnlag.compute(behandlingId) { _, eksisterende ->
+        grunnlag.oppdater(behandlingId) { eksisterende ->
             val tidligereVurderinger = eksisterende?.vurderinger.orEmpty().filter {
                 it.vurdertIBehandling != behandlingId
             }
@@ -27,7 +30,7 @@ object InMemoryOppholdskravGrunnlagRepository : OppholdskravGrunnlagRepository {
 
     override fun tilbakestillGrunnlag(behandlingId: BehandlingId, forrigeBehandling: BehandlingId?) {
         require(behandlingId != forrigeBehandling)
-        grunnlag.remove(behandlingId)
+        grunnlag[behandlingId] = null
         forrigeBehandling?.let { kopier(it, behandlingId) }
     }
 
@@ -37,6 +40,6 @@ object InMemoryOppholdskravGrunnlagRepository : OppholdskravGrunnlagRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        grunnlag.remove(behandlingId)
+        grunnlag.slett(behandlingId)
     }
 }

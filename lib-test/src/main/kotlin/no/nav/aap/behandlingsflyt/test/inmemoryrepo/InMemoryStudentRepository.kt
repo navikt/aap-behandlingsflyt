@@ -5,10 +5,11 @@ import no.nav.aap.student.StudentGrunnlag
 import no.nav.aap.student.StudentRepository
 import no.nav.aap.student.StudentVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import java.time.LocalDateTime
 
 object InMemoryStudentRepository : StudentRepository {
     private val mutex = Any()
-    private val grunnlag = HashMap<BehandlingId, StudentGrunnlag>()
+    private val grunnlag = Grunnlagshistorikk<StudentGrunnlag>()
 
     override fun lagre(
         behandlingId: BehandlingId,
@@ -42,9 +43,9 @@ object InMemoryStudentRepository : StudentRepository {
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): StudentGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): StudentGrunnlag? {
         return synchronized(mutex) {
-            grunnlag[behandlingId]
+            grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
         }
     }
 
@@ -54,7 +55,7 @@ object InMemoryStudentRepository : StudentRepository {
 
     override fun slett(behandlingId: BehandlingId) {
         synchronized(mutex) {
-            grunnlag.remove(behandlingId)
+            grunnlag.slett(behandlingId)
         }
     }
 }

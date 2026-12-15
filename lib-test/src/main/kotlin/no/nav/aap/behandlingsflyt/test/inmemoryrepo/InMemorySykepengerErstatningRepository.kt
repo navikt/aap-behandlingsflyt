@@ -4,10 +4,11 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerE
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerErstatningRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import java.time.LocalDateTime
 
 object InMemorySykepengerErstatningRepository: SykepengerErstatningRepository {
     private val mutex = Any()
-    private val grunnlag = HashMap<BehandlingId, SykepengerErstatningGrunnlag>()
+    private val grunnlag = Grunnlagshistorikk<SykepengerErstatningGrunnlag>()
 
     override fun lagre(
         behandlingId: BehandlingId,
@@ -28,13 +29,13 @@ object InMemorySykepengerErstatningRepository: SykepengerErstatningRepository {
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId) = synchronized(mutex) {
-        grunnlag[behandlingId]
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?) = synchronized(mutex) {
+        grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
     }
 
     override fun slett(behandlingId: BehandlingId) {
         synchronized(mutex) {
-            grunnlag.remove(behandlingId)
+            grunnlag.slett(behandlingId)
         }
     }
 }
