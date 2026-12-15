@@ -114,25 +114,38 @@ class VurderingEndretService(
     }
 
     /**
-     * Er vurderingen endret siden beslutter sist returnerte eller godkjente den?
+     * Er vurderingen endret siden forrige runde hos beslutter?
+     *
+     * Beslutter registrerer bare de vurderingene som sendes tilbake når noe returneres, så tidspunktet må være
+     * for hele runden ([Avklaringsbehovene.tidspunktForSisteBeslutterrunde]), ikke for dette avklaringsbehovet alene.
+     * Ellers står en endring som beslutter allerede har sett igjen som endret når en annen vurdering returneres.
+     *
      * Returnerer null når det ikke kan avgjøres, for eksempel når ingen beslutter har vurdert ennå,
      * eller når løsningen er fra før [Løsningsavtrykk] ble lagret.
      */
-    fun endretSidenSisteBeslutterVurdering(behandlingId: BehandlingId, avklaringsbehov: Avklaringsbehov): Boolean? {
-        val beslutterVurdering = avklaringsbehov.sisteBeslutterVurdering() ?: return null
+    fun endretSidenSisteBeslutterrunde(
+        behandlingId: BehandlingId,
+        avklaringsbehov: Avklaringsbehov,
+        sisteBeslutterrunde: LocalDateTime?
+    ): Boolean? {
+        if (sisteBeslutterrunde == null) return null
 
         if (avklaringsbehov.definisjon in sjekker) {
-            return endretSidenTidspunkt(behandlingId, avklaringsbehov, beslutterVurdering.tidsstempel)
+            return endretSidenTidspunkt(behandlingId, avklaringsbehov, sisteBeslutterrunde)
         }
 
         val løsninger = avklaringsbehov.aktivHistorikk.filter {
             it.status == Status.AVSLUTTET && it.løsningsavtrykk != null
         }
-        val avtrykkVedBeslutterVurdering = løsninger
-            .lastOrNull { it.tidsstempel <= beslutterVurdering.tidsstempel }
-            ?.løsningsavtrykk
-            ?: return null
-        return løsninger.last().løsningsavtrykk != avtrykkVedBeslutterVurdering
+        val avtrykkVedRunden = løsninger.lastOrNull { it.tidsstempel <= sisteBeslutterrunde }?.løsningsavtrykk
+        if (avtrykkVedRunden == null) {
+            // Løst første gang etter runden er en endring; er det løst tidligere uten avtrykk, kan vi ikke vite
+            val løstFørRunden = avklaringsbehov.aktivHistorikk.any {
+                it.status == Status.AVSLUTTET && it.tidsstempel <= sisteBeslutterrunde
+            }
+            return if (løsninger.isEmpty() || løstFørRunden) null else true
+        }
+        return løsninger.last().løsningsavtrykk != avtrykkVedRunden
     }
 }
 

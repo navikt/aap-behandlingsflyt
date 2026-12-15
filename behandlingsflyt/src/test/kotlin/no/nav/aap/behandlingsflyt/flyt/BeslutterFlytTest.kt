@@ -347,6 +347,21 @@ class BeslutterFlytTest(val unleashGateway: KClass<UnleashGateway>) : AbstraktFl
             .let { assertThat(endretSidenSist(it, Definisjon.AVKLAR_SYKDOM)).isTrue() }
     }
 
+    @Test
+    fun `endretSidenSist nullstilles når beslutter returnerer en annen vurdering i neste runde`() {
+        val fom = LocalDate.now()
+        val behandling = sendTilBeslutterOgReturnerSamordning(gradering = 50)
+            .løsAvklaringsBehov(samordningLøsning(gradering = 70))
+            .løsAvklaringsBehov(ForeslåVedtakLøsning())
+        assertThat(endretSidenSist(behandling, Definisjon.AVKLAR_SAMORDNING_GRADERING)).isTrue()
+
+        behandling.beslutterGodkjennerIkke(underkjennVurderinger = listOf(Definisjon.AVKLAR_SYKDOM))
+            .løsSykdom(fom)
+            .bekreftVurderinger()
+
+        assertThat(endretSidenSist(behandling, Definisjon.AVKLAR_SAMORDNING_GRADERING)).isFalse()
+    }
+
     private fun sendTilBeslutterOgReturnerSamordning(gradering: Int): Behandling {
         val fom = LocalDate.now()
         val (_, behandling) = sendInnFørsteSøknad(mottattTidspunkt = fom.atStartOfDay())
@@ -382,10 +397,13 @@ class BeslutterFlytTest(val unleashGateway: KClass<UnleashGateway>) : AbstraktFl
     private fun endretSidenSist(behandling: Behandling, definisjon: Definisjon): Boolean? {
         return dataSource.transaction(readOnly = true) { connection ->
             val repositoryProvider = postgresRepositoryRegistry.provider(connection)
-            val avklaringsbehov = repositoryProvider.provide<AvklaringsbehovRepository>()
+            val avklaringsbehovene = repositoryProvider.provide<AvklaringsbehovRepository>()
                 .hentAvklaringsbehovene(behandling.id)
-                .hentBehovForDefinisjon(definisjon)!!
-            VurderingEndretService(repositoryProvider).endretSidenSisteBeslutterVurdering(behandling.id, avklaringsbehov)
+            VurderingEndretService(repositoryProvider).endretSidenSisteBeslutterrunde(
+                behandling.id,
+                avklaringsbehovene.hentBehovForDefinisjon(definisjon)!!,
+                avklaringsbehovene.tidspunktForSisteBeslutterrunde()
+            )
         }
     }
 

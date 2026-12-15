@@ -13,7 +13,8 @@ import java.security.MessageDigest
  * (type og hvem/når) er utelatt.
  */
 object Løsningsavtrykk {
-    private val metadatafelt = setOf("behovstype", "vurdertAv", "vurdertTidspunkt", "opprettet", "opprettetTid")
+    internal val metadatafelt =
+        setOf("behovstype", "vurdertAv", "vurdertTidspunkt", "opprettet", "opprettetTid", "opprettetTidspunkt")
 
     fun av(løsning: AvklaringsbehovLøsning): String {
         val json = DefaultJsonMapper.objectMapper().valueToTree<JsonNode>(løsning)

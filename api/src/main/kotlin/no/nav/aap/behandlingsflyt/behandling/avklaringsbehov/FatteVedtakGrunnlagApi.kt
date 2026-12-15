@@ -182,16 +182,18 @@ private fun beslutterVurdering(
     behandlingId: BehandlingId,
     vurderingEndretService: VurderingEndretService
 ): List<TotrinnsVurderingResponse> {
+    val sisteBeslutterrunde = avklaringsbehovene.tidspunktForSisteBeslutterrunde()
     return avklaringsbehovene
         .avklaringsbehovSomKreverToTrinn()
         .sortedWith(compareBy(flyt.stegComparator) { it.løsesISteg() })
-        .map { tilTotrinnsVurderingResponse(it, behandlingId, vurderingEndretService) }
+        .map { tilTotrinnsVurderingResponse(it, behandlingId, vurderingEndretService, sisteBeslutterrunde) }
 }
 
 private fun tilTotrinnsVurderingResponse(
     it: Avklaringsbehov,
     behandlingId: BehandlingId,
-    vurderingEndretService: VurderingEndretService
+    vurderingEndretService: VurderingEndretService,
+    sisteBeslutterrunde: LocalDateTime?
 ): TotrinnsVurderingResponse {
     return if (it.erTotrinnsVurdert() || it.harVærtSendtTilbakeFraBeslutterTidligere()) {
         val sisteVurdering = it.sisteBeslutterVurdering()
@@ -202,7 +204,11 @@ private fun tilTotrinnsVurderingResponse(
             definisjon = it.definisjon.kode,
             godkjent = godkjent,
             begrunnelse = sisteVurdering?.begrunnelse,
-            endretSidenSist = vurderingEndretService.endretSidenSisteBeslutterVurdering(behandlingId, it),
+            endretSidenSist = vurderingEndretService.endretSidenSisteBeslutterrunde(
+                behandlingId,
+                it,
+                sisteBeslutterrunde
+            ),
             grunner = sisteVurdering?.årsakTilRetur.orEmpty(),
         )
     } else {

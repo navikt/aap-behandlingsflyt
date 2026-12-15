@@ -429,6 +429,13 @@ class Avklaringsbehovene(
         }?.maxByOrNull { it.tidsstempel }
     }
 
+    /**
+     * Tidspunktet for forrige runde hos beslutter: siste godkjenning eller retur på tvers av alle avklaringsbehov.
+     */
+    fun tidspunktForSisteBeslutterrunde(): LocalDateTime? {
+        return alle().mapNotNull { it.sisteBeslutterVurdering()?.tidsstempel }.maxOrNull()
+    }
+
     fun hentNyesteBeslutningGittDefinisjon(definisjon: Definisjon): Endring? {
         return hentBehovForDefinisjon(definisjon)?.historikk?.filter {
             it.status in setOf(
