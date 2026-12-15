@@ -8,8 +8,12 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantMigre
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
 import no.nav.aap.meldeplikt.Fritaksvurdering
+import no.nav.aap.meldeplikt.OverstyringMeldepliktVurderingPeriode
 
 internal fun Fritaksvurdering.tilInnhold() = FritakMeldepliktInnhold(begrunnelse, harFritak)
+
+internal fun OverstyringMeldepliktVurderingPeriode.tilInnhold() =
+    MeldepliktOverstyringInnhold(begrunnelse, meldepliktOverstyringStatus)
 
 internal fun EtableringEgenVirksomhetVurdering.tilInnhold() = EtableringEgenVirksomhetInnhold(
     begrunnelse = begrunnelse,
