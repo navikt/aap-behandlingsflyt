@@ -315,6 +315,13 @@ class BrevUtlederService(
             }
         }
 
+        if (
+            behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.UTVID_VEDTAKSLENGDE &&
+            vurderingsbehov == setOf(Vurderingsbehov.VEDTAKSLENGDE_MANUELT)
+        ) {
+            brevBehovManuellForlengelseVedAnnenFullYtelse(behandling)?.let { return it }
+        }
+
         return VedtakEndring
     }
 
@@ -689,6 +696,51 @@ class BrevUtlederService(
             },
             harPeriodeMed11_18 = perioderMed11_18.isNotEmpty(),
             erFørstegangsbehandling = !erRevurdering
+        )
+    }
+
+    private fun brevBehovManuellForlengelseVedAnnenFullYtelse(
+        behandling: Behandling
+    ): UtvidVedtakslengde? {
+        val forrigeBehandlingId = behandling.forrigeBehandlingId ?: return null
+
+        fun innvilgedePerioder(behandlingId: BehandlingId) =
+            underveisRepository.hent(behandlingId).somTidslinje()
+                .filter { it.verdi.utfall == Utfall.OPPFYLT }
+                .map {  it.rettighetsType }
+                .komprimer()
+                .segmenter()
+                .map { it.periode to it.verdi }
+
+        val forrigePerioder = innvilgedePerioder(forrigeBehandlingId)
+        val nyePerioder = innvilgedePerioder(behandling.id)
+        val (forrigeSistePeriode, forrigeRettighetstype) = forrigePerioder.lastOrNull() ?: return null
+        val (nySistePeriode, nyRettighetstype) = nyePerioder.lastOrNull() ?: return null
+
+        if (
+            forrigeRettighetstype != RettighetsType.BISTANDSBEHOV ||
+            nyRettighetstype != forrigeRettighetstype ||
+            nySistePeriode.fom != forrigeSistePeriode.fom ||
+            nySistePeriode.tom <= forrigeSistePeriode.tom ||
+            nyePerioder.dropLast(1) != forrigePerioder.dropLast(1)
+        ) {
+            return null
+        }
+
+        val avslagsårsaker = vedtakslengdeService.hentAvslagsårsakerVedStansEllerOpphør(
+            behandlingId = behandling.id,
+            stansEllerOpphørFom = nySistePeriode.tom.plusDays(1)
+        )
+        if (prioriterAvslagsårsakUtvideVedtakslengde(avslagsårsaker) != Avslagsårsak.ANNEN_FULL_YTELSE) {
+            return null
+        }
+
+        val utvidetAapFomDato = forrigeSistePeriode.tom.plusDays(1)
+        return UtvidVedtakslengde(
+            utvidetAapFomDato = utvidetAapFomDato,
+            sisteDagMedYtelse = nySistePeriode.tom,
+            vedtakslengdeTypeBrev = TypeBrev.VEDTAK_FORLENGELSE_UNDER_ETT_ÅR_11_27,
+            tilkjentYtelse = utledTilkjentYtelse(behandling.id, utvidetAapFomDato)
         )
     }
 
