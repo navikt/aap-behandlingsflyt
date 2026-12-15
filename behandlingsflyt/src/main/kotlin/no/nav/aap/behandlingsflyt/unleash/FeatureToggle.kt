@@ -12,7 +12,6 @@ enum class BehandlingsflytFeature(
 ): FeatureToggle {
     // Se: https://aap-unleash-web.iap.nav.cloud.nais.io/projects/default
     IngenValidering,
-    AutomatiskOpphorUforeTilbakevirkende,
     BrevtyperTilNyBrevbygger,
     Under18,
     VisIkkeRelevantPeriode,
@@ -23,10 +22,12 @@ enum class BehandlingsflytFeature(
     IkkeSjekkInformasjonskravLovvalgMedlemsskapGrunnlag,
     SynkroniserArenaMeldeperiodesyklus,
     HandtereMaksdatoForKantTilKant,
+    NykantIkantForvaltningsmelding,
     MaksdatoSykepenger,
+    ForvaltningsmeldingBrevbygger,
+    BarnetilleggSatsendring,
 
     // --- Krav ---
-    BackfillKrav,
     KravSteg, // Visning
     KravManuellVurdering,
     NyttKravPeriodiserteAvklaringsbehov,
@@ -44,7 +45,6 @@ enum class BehandlingsflytFeature(
     MigrererBeregningstidspunktFraArenaAutomatisk,
 
     // ------
-    Avslag11_27,
     BosattStatsborgerskapGjennomslipp,
     KanVurdereRefusjonIRevurdering,
     KunEnAktivKlagebehandling,
@@ -53,9 +53,13 @@ enum class BehandlingsflytFeature(
     OvergangUfoereBrevbygger,
     BackfillRedusertDagsats,
     VedtaksperiodeBeslutter,
+    VilkaarsoppsummeringForeslaaVedtak,
 
     // -- Lovvalg
     HentInnLovvalgRegisterdataForNyesteAktuelleKrav,
+
+    // -- Forutgående medlemskap
+    ForutgaaendeMedlemskapFraDelvurderinger,
     ;
 
     override fun key(): String = name

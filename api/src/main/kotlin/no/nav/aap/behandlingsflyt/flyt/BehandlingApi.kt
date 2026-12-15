@@ -2,11 +2,12 @@ package no.nav.aap.behandlingsflyt.flyt
 
 import com.papsign.ktor.openapigen.route.TagModule
 import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
+import com.papsign.ktor.openapigen.route.path.normal.get
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.response.respondWithStatus
 import com.papsign.ktor.openapigen.route.route
 import com.papsign.ktor.openapigen.route.tag
-import io.ktor.http.*
+import io.ktor.http.HttpStatusCode
 import no.nav.aap.behandlingsflyt.Tags
 import no.nav.aap.behandlingsflyt.behandling.ansattinfo.AnsattInfoService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovRepository
@@ -32,11 +33,11 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingRef
 import no.nav.aap.behandlingsflyt.sakogbehandling.lås.TaSkriveLåsRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersoninfoBulkGateway
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.flate.HentAntallSakerDTO
 import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
-import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
-import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.miljo.Miljø
 import no.nav.aap.komponenter.repository.RepositoryRegistry
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.lookup.repository.RepositoryProvider
@@ -46,7 +47,6 @@ import no.nav.aap.tilgang.authorizedGet
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
 import javax.sql.DataSource
-import kotlin.collections.plus
 
 private val log = LoggerFactory.getLogger("behandlingApi")
 
@@ -56,6 +56,36 @@ fun NormalOpenAPIRoute.behandlingApi(
     gatewayProvider: GatewayProvider,
 ) {
     route("/api/behandling").tag(Tags.Behandling) {
+        route("/siste/{antall}").get<HentAntallSakerDTO, List<ForenkletBehandlingDTO>>(TagModule(listOf(Tags.Sak))) { req ->
+            if (Miljø.erProd()) {
+                respondWithStatus(HttpStatusCode.NotFound)
+                return@get
+            }
+
+            val behandlinger = dataSource.transaction(readOnly = true) { connection ->
+                val repositoryProvider = repositoryRegistry.provider(connection)
+                val sakRepository = repositoryProvider.provide<SakRepository>()
+                val behandlingRepository = repositoryProvider.provide<BehandlingRepository>()
+
+                val antall = if (req.antall !in 0..50) 30 else req.antall
+
+                behandlingRepository.hentSiste(antall)
+                    .map { behandling ->
+                        ForenkletBehandlingDTO(
+                            referanse = behandling.referanse.referanse,
+                            saksnummer = sakRepository.hentSaksnummer(behandling.sakId),
+                            type = behandling.typeBehandling(),
+                            status = behandling.status(),
+                            aktivtSteg = behandling.aktivtSteg(),
+                            årsakTilOpprettelse = behandling.årsakTilOpprettelse,
+                            opprettet = behandling.opprettetTidspunkt,
+                        )
+                    }
+            }
+
+            respond(behandlinger)
+        }
+
         route("/{referanse}") {
             authorizedGet<BehandlingReferanse, DetaljertBehandlingDTO>(
                 AuthorizationParamPathConfig(
@@ -74,8 +104,7 @@ fun NormalOpenAPIRoute.behandlingApi(
                     val vilkårsresultatRepository =
                         repositoryProvider.provide<VilkårsresultatRepository>()
                     val virkningstidspunktService = VirkningstidspunktService(repositoryProvider, gatewayProvider)
-                    val unleashGateway = gatewayProvider.provide<UnleashGateway>()
-                    
+
                     val behandling = behandling(behandlingRepository, req)
                     val sak = sakRepository.hent(behandling.sakId)
                     val virkningstidspunkt =

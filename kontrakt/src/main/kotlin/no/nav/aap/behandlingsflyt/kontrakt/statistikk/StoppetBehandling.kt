@@ -120,6 +120,7 @@ public enum class Vurderingsbehov {
     FASTSETT_ARBEIDSEVNE,
     KLAGE_TRUKKET,
     REVURDER_MANUELL_INNTEKT,
+    INNHENT_NYTT_INNTEKTSGRUNNLAG,
 
     /**
      * Hendelser fra klage andreinstans
@@ -147,7 +148,8 @@ public enum class Vurderingsbehov {
     AKTIVITETSPLIKTBEHANDLING_AVBRUTT,
     VURDER_ARBEIDSOPPTRAPPING,
     VURDER_AVSLAG_11_27,
-    MIGRERING_FRA_ARENA;
+    MIGRERING_FRA_ARENA,
+    SØKNAD_UTENLANDSOPPHOLD;
 }
 
 /**

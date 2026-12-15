@@ -34,20 +34,23 @@ class MeldekortRepositoryImpl(private val connection: DBConnection) : MeldekortR
 
     override fun hentHvisEksisterer(behandlingId: BehandlingId): MeldekortGrunnlag? {
         val query = """
-            SELECT * FROM MELDEKORT_GRUNNLAG WHERE behandling_id = ? and aktiv = true
+            SELECT g.meldekortene_id, b.sak_id
+            FROM MELDEKORT_GRUNNLAG g
+            JOIN BEHANDLING b ON b.id = g.behandling_id
+            WHERE g.behandling_id = ? AND g.aktiv = true
         """.trimIndent()
         return connection.queryFirstOrNull(query) {
             setParams {
                 setLong(1, behandlingId.toLong())
             }
             setRowMapper {
-                mapGrunnlag(it, behandlingId)
+                mapGrunnlag(it)
             }
         }
     }
 
-    private fun mapGrunnlag(row: Row, behandlingId: BehandlingId): MeldekortGrunnlag {
-        val sakId = hentSakId(behandlingId)
+    private fun mapGrunnlag(row: Row): MeldekortGrunnlag {
+        val sakId = SakId(row.getLong("sak_id"))
         val meldekorteneId = row.getLong("meldekortene_id")
 
         val query = """
@@ -73,21 +76,6 @@ class MeldekortRepositoryImpl(private val connection: DBConnection) : MeldekortR
         return MeldekortGrunnlag(meldekortene, dokumentRekkefølge)
     }
 
-
-    private fun hentSakId(behandlingId: BehandlingId): SakId {
-        val query = """
-            SELECT sak_id FROM BEHANDLING WHERE id = ?
-        """.trimIndent()
-
-        return connection.queryFirst(query) {
-            setParams {
-                setLong(1, behandlingId.toLong())
-            }
-            setRowMapper {
-                SakId(it.getLong("sak_id"))
-            }
-        }
-    }
 
     private fun hentTimerPerPeriode(id: Long): Set<ArbeidIPeriode> {
         val query = """
@@ -170,10 +158,6 @@ class MeldekortRepositoryImpl(private val connection: DBConnection) : MeldekortR
     }
 
     override fun kopier(fraBehandling: BehandlingId, tilBehandling: BehandlingId) {
-        val eksisterendeGrunnlag = hentHvisEksisterer(fraBehandling)
-        if (eksisterendeGrunnlag == null) {
-            return
-        }
         val query = """
             INSERT INTO MELDEKORT_GRUNNLAG (behandling_id, meldekortene_id) SELECT ?, meldekortene_id from MELDEKORT_GRUNNLAG where behandling_id = ? and aktiv
         """.trimIndent()

@@ -64,7 +64,7 @@ class MeldingOmVedtakBrevSteg(
         val behandlingErAvbrutt =
             avbrytAktivitetspliktbehandlingService.behandlingErAvbrutt(kontekst.behandlingId)
                     || trekkKlageService.klageErTrukket(kontekst.behandlingId)
-        val brevBehov = brevUtlederService.utledBehovForMeldingOmVedtak(kontekst.behandlingId)
+        val brevBehov = brevUtlederService.utledBehovForMeldingOmVedtak(kontekst.behandlingId, kontekst.rettighetsperiode)
         log.info("Har brevbehov " + brevBehov?.typeBrev)
         val harBestillingOmVedtakBrev = brevbestillingService.harBestillingOmVedtak(kontekst.behandlingId)
 
@@ -162,7 +162,10 @@ class MeldingOmVedtakBrevSteg(
         return when (brevBehov) {
             is BarnetilleggSatsRegulering -> {
                 val sak = sakRepository.hent(kontekst.sakId)
-                "${sak.saksnummer}-${brevBehov.typeBrev}-${OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon.unikBrevreferanseForSak}"
+                val kjøredato = OpprettJobbForTriggBarnetilleggSatsJobbUtfører.kjøreDatoForÅrligSatsendringsjobb()
+                val basis = "${sak.saksnummer}-${brevBehov.typeBrev}-${kjøredato.format(DateTimeFormatter.ofPattern("ddMMyyyy"))}"
+                // I dev må manuell testing av samme sak flere ganger i året gi nytt brev
+                if (Miljø.erDev()) "$basis-$referanse" else basis
             }
 
             is UtvidVedtakslengde -> {
@@ -178,8 +181,10 @@ class MeldingOmVedtakBrevSteg(
 
     private fun brukApiV3(behandlingId: BehandlingId, typeBrev: TypeBrev): Boolean {
         val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandlingId)
-        if (typeBrev != TypeBrev.VEDTAK_AVSLAG_11_5 &&
-            typeBrev != TypeBrev.KLAGE_OPPRETTHOLDELSE &&
+
+        if (typeBrev == TypeBrev.VEDTAK_AVSLAG_11_5) {
+          return true
+        } else if (typeBrev != TypeBrev.KLAGE_OPPRETTHOLDELSE &&
             avklaringsbehovene.hentBehovForDefinisjon(Definisjon.FATTE_VEDTAK) == null
         ) {
             return false

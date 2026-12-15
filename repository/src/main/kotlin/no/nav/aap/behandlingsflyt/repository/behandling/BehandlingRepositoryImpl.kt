@@ -291,28 +291,27 @@ class BehandlingRepositoryImpl(private val connection: DBConnection) : Behandlin
     }
 
     override fun leggTilNyttAktivtSteg(behandlingId: BehandlingId, tilstand: StegTilstand) {
-        val updateQuery = """
-            UPDATE STEG_HISTORIKK set aktiv = false WHERE behandling_id = ? and aktiv = true
-        """.trimIndent()
-
-        connection.execute(updateQuery) {
-            setParams {
-                setLong(1, behandlingId.toLong())
-            }
-        }
-
         val query = """
-                INSERT INTO STEG_HISTORIKK (behandling_id, steg, status, aktiv, opprettet_tid) 
-                VALUES (?, ?, ?, ?, ?)
-                """.trimIndent()
+            WITH deaktivert AS (
+                UPDATE STEG_HISTORIKK SET aktiv = false WHERE behandling_id = ? AND aktiv = true
+                RETURNING id
+            )
+            INSERT INTO STEG_HISTORIKK (behandling_id, steg, status, aktiv, opprettet_tid)
+            SELECT ?, ?, ?, ?, ?
+            FROM (SELECT count(*) FROM deaktivert) AS forrige_steg
+        """.trimIndent()
 
         connection.execute(query) {
             setParams {
                 setLong(1, behandlingId.toLong())
-                setEnumName(2, tilstand.steg())
-                setEnumName(3, tilstand.status())
-                setBoolean(4, true)
-                setLocalDateTime(5, LocalDateTime.now())
+                setLong(2, behandlingId.toLong())
+                setEnumName(3, tilstand.steg())
+                setEnumName(4, tilstand.status())
+                setBoolean(5, true)
+                setLocalDateTime(6, LocalDateTime.now())
+            }
+            setResultValidator {
+                require(it == 1)
             }
         }
     }
@@ -530,6 +529,31 @@ class BehandlingRepositoryImpl(private val connection: DBConnection) : Behandlin
         return connection.queryFirst(query) {
             setParams {
                 setUUID(1, referanse.referanse)
+            }
+            setRowMapper {
+                mapBehandling(it)
+            }
+        }
+    }
+
+    override fun hentSiste(antall: Int): List<Behandling> {
+        val query = """
+            SELECT b.*, sh.steg AS sh_steg, sh.status AS sh_status, sh.opprettet_tid AS sh_opprettet_tid,
+                   vb_agg.vb_json
+            FROM BEHANDLING b
+            LEFT JOIN STEG_HISTORIKK sh ON sh.behandling_id = b.id AND sh.aktiv
+            LEFT JOIN LATERAL (
+                SELECT json_agg(json_build_object('aarsak', aarsak, 'tid', COALESCE(oppdatert_tid, opprettet_tid)) ORDER BY opprettet_tid DESC) AS vb_json
+                FROM vurderingsbehov
+                WHERE behandling_id = b.id
+            ) vb_agg ON true
+            ORDER BY b.opprettet_tid DESC
+            LIMIT ?
+        """.trimIndent()
+
+        return connection.queryList(query) {
+            setParams {
+                setInt(1, antall)
             }
             setRowMapper {
                 mapBehandling(it)

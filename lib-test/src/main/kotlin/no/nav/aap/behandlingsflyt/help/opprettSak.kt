@@ -30,7 +30,7 @@ import no.nav.aap.behandlingsflyt.repository.sak.ArenaMigreringRepositoryImpl
 import no.nav.aap.behandlingsflyt.test.FakeArenaOppslagGateway
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType
@@ -82,6 +82,19 @@ fun opprettInMemorySakOgBehandling(
     return sak to behandling
 }
 
+fun opprettInMemorySakOgKlage(): Triple<Sak, Behandling, Behandling> {
+    val (sak, behandling) = opprettInMemorySakOgBehandling()
+
+    val vurderingsbehovMedPeriode = listOf(Vurderingsbehov.MOTATT_KLAGE).map { VurderingsbehovMedPeriode(it) }
+
+    val klage = InMemoryBehandlingService.finnEllerOpprettOrdinærBehandling(
+        sak.id,
+        VurderingsbehovOgÅrsak(vurderingsbehovMedPeriode, ÅrsakTilOpprettelse.KLAGE)
+    )
+
+    return Triple(sak, behandling, klage)
+}
+
 fun opprettInMemorySakOgRevurdering(
     søknadsdato: LocalDate = LocalDate.now(),
     vurderingsbehov: List<Vurderingsbehov> = listOf(Vurderingsbehov.MOTTATT_SØKNAD),
@@ -126,12 +139,11 @@ fun opprettInMemorySakOgRevurdering(
         sak.id,
         VurderingsbehovOgÅrsak(vurderingsbehovMedPeriode, årsakTilOpprettelse)
     )
-
     if (medKrav) {
         InMemoryKravRepository.kopier(førstegangsbehandling.id, revurdering.id)
         InMemoryStønadsperiodeRepository.kopier(førstegangsbehandling.id, revurdering.id)
     }
-    
+
     check(førstegangsbehandling.id != revurdering.id)
     return Triple(sak, InMemoryBehandlingRepository.hent(førstegangsbehandling.id), revurdering)
 }
@@ -141,7 +153,7 @@ private fun opprettKravOgStønadsperiode(behandling: Behandling, søknadsdato: L
     InMemoryKravRepository.lagre(
         behandling.id,
         setOf(
-            RelevantKrav(
+            RelevantSøknadKrav(
                 referanse = referanse,
                 journalpostId = JournalpostId(søknadsdato.toString()),
                 vurdertAv = SYSTEMBRUKER,

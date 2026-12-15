@@ -38,11 +38,10 @@ class TjenestepensjonRefusjonskravSteg private constructor(
                     VurderingType.FØRSTEGANGSBEHANDLING,
                     VurderingType.REVURDERING,
                     VurderingType.MIGERING_FRA_ARENA -> {
-
                         when {
                             tidligereVurderinger.girAvslagEllerIngenBehandlingsgrunnlag(kontekst, type()) -> false
+                            kontekst.vurderingsbehovRelevanteForSteg.isEmpty() && kontekst.vurderingType == VurderingType.REVURDERING -> false
                             kontekst.vurderingsbehovRelevanteForSteg.isNotEmpty() -> true
-                            Vurderingsbehov.REVURDER_SAMORDNING_TJENESTEPENSJON in kontekst.vurderingsbehovRelevanteForSteg -> true
                             else -> tjenestePensjonRepository.hent(kontekst.behandlingId).isNotEmpty()
                         }
                     }

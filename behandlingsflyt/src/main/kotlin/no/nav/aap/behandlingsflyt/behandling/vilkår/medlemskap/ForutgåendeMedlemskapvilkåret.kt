@@ -12,20 +12,28 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
 import no.nav.aap.behandlingsflyt.forutgåendeMedlemskapNorskOgAvslag
 import no.nav.aap.behandlingsflyt.prometheus
+import no.nav.aap.komponenter.tidslinje.Tidslinje
+import no.nav.aap.komponenter.tidslinje.tidslinjeOf
 import no.nav.aap.komponenter.type.Periode
 
 class ForutgåendeMedlemskapvilkåret(
     vilkårsresultat: Vilkårsresultat,
-    private val rettighetsPeriode: Periode
+    private val rettighetsPeriode: Periode,
+    private val brukDelvurderinger: Boolean = false,
 ) : Vilkårsvurderer<ForutgåendeMedlemskapFaktaGrunnlag> {
     private val vilkår = vilkårsresultat.leggTilHvisIkkeEksisterer(Vilkårtype.MEDLEMSKAP)
 
     override fun vurder(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) {
+        if (brukDelvurderinger) {
+            vurderMedDelvurderinger(grunnlag)
+            return
+        }
+
         val brukManuellVurderingForForutgåendeMedlemskap =
-            grunnlag.forutgåendeMedlemskapGrunnlag?.vurderinger?.isNotEmpty() ?: false
+            grunnlag.manuelleVurderinger.isNotEmpty()
 
         if (brukManuellVurderingForForutgåendeMedlemskap) {
-            val gjeldendeVurderinger = grunnlag.forutgåendeMedlemskapGrunnlag.gjeldendeVurderinger()
+            val gjeldendeVurderinger = grunnlag.gjeldendeManuelleVurderinger()
 
             val vilkårsvurderinger = gjeldendeVurderinger
                 .map { vurdering ->
@@ -51,17 +59,17 @@ class ForutgåendeMedlemskapvilkåret(
 
             // No-op: av kun norske, hvor mange får nei på manuell vurdering av forutgående medlemskap (11-2)?
             val kunNorskStatsborgerskap =
-                grunnlag.personopplysningGrunnlag?.brukerPersonopplysning?.statsborgerskap?.singleOrNull()?.land == "NOR"
+                grunnlag.register.personopplysningGrunnlag?.brukerPersonopplysning?.statsborgerskap?.singleOrNull()?.land == "NOR"
             val ikkeoppfyltePerioder = vilkårsvurderinger.filter { it.verdi.utfall == Utfall.IKKE_OPPFYLT }.isNotEmpty()
             prometheus.forutgåendeMedlemskapNorskOgAvslag(kunNorskStatsborgerskap && ikkeoppfyltePerioder).increment()
 
             vilkår.leggTilVurderinger(vilkårsvurderinger)
-        } else if (grunnlag.nyeSoknadGrunnlag == null) {
+        } else if (grunnlag.register.nyeSoknadGrunnlag == null) {
             val vurderingsResultat = VurderingsResultat(Utfall.IKKE_RELEVANT, null, null)
             leggTilVurdering(grunnlag, vurderingsResultat)
         } else {
-            val kanBehandlesAutomatisk = ForutgåendeMedlemskapVurderingService().vurderTilhørighet(
-                grunnlag,
+            val kanBehandlesAutomatisk = ForutgåendeMedlemskapVurderingService.vurderTilhørighet(
+                grunnlag.register,
                 rettighetsPeriode
             ).kanBehandlesAutomatisk
             val utfall = if (kanBehandlesAutomatisk) Utfall.OPPFYLT else Utfall.IKKE_VURDERT
@@ -69,6 +77,48 @@ class ForutgåendeMedlemskapvilkåret(
             leggTilVurdering(grunnlag, vurderingsResultat)
         }
     }
+
+    private fun vurderMedDelvurderinger(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) {
+        val manuellTidslinje = grunnlag.gjeldendeManuelleVurderinger().mapValue { vurdering ->
+            Vilkårsvurdering(
+                utfall = if (vurdering.oppfyllerForutgåendeMedlemskap()) Utfall.OPPFYLT else Utfall.IKKE_OPPFYLT,
+                avslagsårsak = if (vurdering.oppfyllerForutgåendeMedlemskap()) null else Avslagsårsak.IKKE_MEDLEM_FORUTGÅENDE,
+                begrunnelse = null,
+                faktagrunnlag = grunnlag,
+                manuellVurdering = true
+            )
+        }
+
+        // Manuelle vurderinger overstyrer de automatiske der de finnes
+        val vilkårsvurderinger = automatiskTidslinje(grunnlag)
+            .mergePrioriterHøyre(manuellTidslinje)
+            .komprimer()
+            .begrensetTil(rettighetsPeriode)
+
+        vilkår.leggTilVurderinger(vilkårsvurderinger)
+    }
+
+    private fun automatiskTidslinje(grunnlag: ForutgåendeMedlemskapFaktaGrunnlag): Tidslinje<Vilkårsvurdering> {
+        if (grunnlag.register.nyeSoknadGrunnlag == null) {
+            return Tidslinje(rettighetsPeriode, automatiskVurdering(Utfall.IKKE_RELEVANT, grunnlag))
+        }
+
+        // Gjenbruker samme instans per utfall slik at sammenhengende perioder med likt utfall slås sammen
+        val oppfylt = automatiskVurdering(Utfall.OPPFYLT, grunnlag)
+        val ikkeVurdert = automatiskVurdering(Utfall.IKKE_VURDERT, grunnlag)
+
+        return tidslinjeOf(rettighetsPeriode to ikkeVurdert).mergePrioriterHøyre(
+            grunnlag.delvurderinger.kanVurderesAutomatiskTidslinje()
+                .mapValue { kanBehandlesAutomatisk -> if (kanBehandlesAutomatisk) oppfylt else ikkeVurdert }
+        )
+    }
+
+    private fun automatiskVurdering(utfall: Utfall, grunnlag: ForutgåendeMedlemskapFaktaGrunnlag) = Vilkårsvurdering(
+        utfall = utfall,
+        begrunnelse = null,
+        faktagrunnlag = grunnlag,
+        manuellVurdering = false,
+    )
 
     fun leggTilYrkesskadeVurdering() {
         val vurderingsResultat = VurderingsResultat(Utfall.OPPFYLT, null, Innvilgelsesårsak.YRKESSKADE_ÅRSAKSSAMMENHENG)

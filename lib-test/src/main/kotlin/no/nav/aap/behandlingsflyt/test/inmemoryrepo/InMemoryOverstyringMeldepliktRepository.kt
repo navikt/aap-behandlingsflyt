@@ -23,7 +23,7 @@ class InMemoryOverstyringMeldepliktRepository: OverstyringMeldepliktRepository {
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO("Not yet implemented")
+        // noop siden resten av repo ikke er implementert
     }
 
     override fun slett(behandlingId: BehandlingId) {

@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov
 
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
+import no.nav.aap.behandlingsflyt.erSystembruker
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.ÅrsakTilSettPåVent
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.GradBehov
@@ -80,11 +81,13 @@ class Avklaringsbehov(
         } else {
             Status.SENDT_TILBAKE_FRA_BESLUTTER
         }
-        historikk += Endring(
+        val sisteEndring = sisteÅpneEndring()
+        historikk += sisteEndring.copy(
             status = status,
             begrunnelse = begrunnelse,
             endretAv = vurdertAv,
             årsakTilRetur = årsakTilRetur,
+            tidsstempel = LocalDateTime.now()
         )
     }
 
@@ -100,12 +103,21 @@ class Avklaringsbehov(
         } else {
             Status.SENDT_TILBAKE_FRA_KVALITETSSIKRER
         }
-        historikk += Endring(
+        val sisteEndring = sisteÅpneEndring()
+        historikk += sisteEndring.copy(
             status = status,
             begrunnelse = begrunnelse,
             endretAv = vurdertAv,
             årsakTilRetur = årsakTilRetur,
+            tidsstempel = LocalDateTime.now()
         )
+    }
+
+    private fun sisteÅpneEndring(): Endring {
+        return checkNotNull(aktivHistorikk.lastOrNull { it.status.erÅpent() }) {
+            "Prøver å totrinnsvurdere avklaringsbehov $definisjon (id=$id) som ikke har noen åpne endringer i aktiv historikk. " +
+                    "Aktive statuser: ${aktivHistorikk.map { it.status }}."
+        }
     }
 
     internal fun reåpne(
@@ -262,6 +274,11 @@ class Avklaringsbehov(
         return aktivHistorikk.any { it.status == Status.AVSLUTTET }
     }
 
+    fun erManueltLøst(): Boolean {
+        return !definisjon.erVentebehov() &&
+                aktivHistorikk.any { it.status == Status.AVSLUTTET && !it.endretAv.erSystembruker() }
+    }
+
     fun sistAvsluttet(): LocalDateTime {
         return historikk.filter { it.status == Status.AVSLUTTET }.maxOf { it.tidsstempel }
     }
@@ -350,10 +367,6 @@ class Avklaringsbehov(
     fun perioderVilkåretErRelevant(): Set<Periode>? {
         return aktivHistorikk.filter { it.status.erÅpent() }.maxOfOrNull { it }?.perioderVilkåretErRelevant
     }
-
-    fun løstAv(): Bruker? =
-        aktivHistorikk.lastOrNull { it.status == Status.AVSLUTTET }
-            ?.endretAv
 
     override fun toString(): String {
         return "Avklaringsbehov(definisjon=$definisjon, status=${status()}, løsesISteg=${løsesISteg()})"

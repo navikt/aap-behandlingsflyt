@@ -8,6 +8,9 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Ap
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottaDokumentService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokument
 import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokumentRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.arena.ArenaMaksdatoRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.arena.kravVedOvergangFraArena
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.BehandlingFlytStoppetHendelse
@@ -15,12 +18,13 @@ import no.nav.aap.behandlingsflyt.kontrakt.hendelse.GjenståendeSykedagerDto
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.GjenståendeSykedagerGrunnlagDto
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingType
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.MottattDokumentDto
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.NySakEtterOpphørArenaDto
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.UførevedtakDto
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.HvemSkalFølgeOpp
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.ManuellRevurderingV0
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.Melding
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.NyÅrsakTilBehandlingV0
-import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.UførevedtakV0
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.Uførevedtak
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.tilUføreVedtakDto
 import no.nav.aap.behandlingsflyt.pip.PipService
 import no.nav.aap.behandlingsflyt.prosessering.MeldeperiodeTilMeldekortBackendJobbUtfører
@@ -36,7 +40,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovMedPeriode
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
-import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.Factory
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.json.DefaultJsonMapper
@@ -55,8 +58,9 @@ class BehandlingHendelseServiceImpl(
     private val pipService: PipService,
     private val behandlingService: BehandlingService,
     private val avklaringsbehovService: AvklaringsbehovService,
-    private val unleashGateway: UnleashGateway,
     private val gjenståendeSykedagerRepository: GjenståendeSykedagerRepository,
+    private val kravRepository: KravRepository,
+    private val arenaMaksdatoRepository: ArenaMaksdatoRepository,
 ) : BehandlingHendelseService {
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         flytJobbRepository = repositoryProvider.provide(),
@@ -65,8 +69,9 @@ class BehandlingHendelseServiceImpl(
         pipService = PipService(repositoryProvider),
         behandlingService = BehandlingService(repositoryProvider, gatewayProvider),
         avklaringsbehovService = AvklaringsbehovService(repositoryProvider, gatewayProvider),
-        unleashGateway = gatewayProvider.provide(),
         gjenståendeSykedagerRepository = repositoryProvider.provide(),
+        kravRepository = repositoryProvider.provide(),
+        arenaMaksdatoRepository = repositoryProvider.provide(),
     )
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -106,6 +111,9 @@ class BehandlingHendelseServiceImpl(
             hendelsesTidspunkt = LocalDateTime.now(),
             versjon = ApplikasjonsVersjon.versjon,
             gjenståendeSykedager = hentGjenståendeSykedager(behandling, faktiskBehandlingstype),
+            saksbehandlereSomIkkeKanBeslutte = avklaringsbehovene.brukereSomIkkeKanBeslutte()
+                .map { it.ident },
+            nySakEtterOpphørArena = hentNySakEtterOpphørArena(behandling, faktiskBehandlingstype)
         ).copy(behandlingType = faktiskBehandlingstype)
 
         log.info("Legger til flytjobber til statistikk og stoppethendelse for behandling: ${behandling.id}")
@@ -170,6 +178,26 @@ class BehandlingHendelseServiceImpl(
         vurdertTilOgMed = vurdertTilOgMed,
         maksdato = utledMaksdato(),
     )
+
+
+    private fun hentNySakEtterOpphørArena(
+        behandling: Behandling,
+        faktiskBehandlingstype: TypeBehandling
+    ): NySakEtterOpphørArenaDto? {
+        if (faktiskBehandlingstype != TypeBehandling.Førstegangsbehandling) return null
+        val arenaMaksdato = arenaMaksdatoRepository.hentHvisEksisterer(behandling.id)?.arenaMaksdato ?: return null
+        val maksdato = arenaMaksdato.maksdato ?: return null
+        val søknadKrav = kravRepository.hentHvisEksisterer(behandling.id)?.gjeldendeSøknadKrav().orEmpty()
+        val erKantIKant = kravVedOvergangFraArena(søknadKrav, arenaMaksdato) != null
+        val tidligsteMuligRettFra = søknadKrav.minOfOrNull { it.muligRettFra }
+
+        return NySakEtterOpphørArenaDto(
+            erKantIKant = erKantIKant,
+            maksdato = maksdato,
+            kravFradato = tidligsteMuligRettFra
+
+        )
+    }
 
     private fun hentReservertTil(behandlingId: BehandlingId): Bruker? {
         val oppfølgingsoppgavedokument =
@@ -259,7 +287,7 @@ class BehandlingHendelseServiceImpl(
         val uføreDokument =
             dokumentRepository.hentDokumenterAvType(behandling.id, InnsendingType.UFØRE_VEDTAK_HENDELSE).toList()
                 .maxByOrNull { it.opprettetTid }
-        return uføreDokument?.strukturerteData<UførevedtakV0>()?.data?.tilUføreVedtakDto()
+        return uføreDokument?.strukturerteData<Uførevedtak>()?.data?.tilUføreVedtakDto()
     }
 
     private fun hentMottattDokumenter(

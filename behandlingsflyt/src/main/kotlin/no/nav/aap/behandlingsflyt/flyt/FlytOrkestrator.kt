@@ -24,8 +24,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepositor
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekst
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
-import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
-import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.verdityper.Bruker
@@ -49,7 +47,6 @@ class FlytOrkestrator(
     private val flytKontekstMedPeriodeService: FlytKontekstMedPeriodeService,
     private val behandlingService: BehandlingService,
     private val informasjonskravGrunnlag: InformasjonskravGrunnlag,
-    private val sakRepository: SakRepository,
     private val avklaringsbehovRepository: AvklaringsbehovRepository,
     private val behandlingRepository: BehandlingRepository,
     private val behandlingHendelseService: BehandlingHendelseService,
@@ -70,7 +67,6 @@ class FlytOrkestrator(
         behandlingRepository = repositoryProvider.provide(),
         avklaringsbehovRepository = repositoryProvider.provide(),
         informasjonskravGrunnlag = InformasjonskravGrunnlagImpl(repositoryProvider, gatewayProvider),
-        sakRepository = repositoryProvider.provide(),
         flytKontekstMedPeriodeService = FlytKontekstMedPeriodeService(repositoryProvider, gatewayProvider),
         behandlingService = BehandlingService(repositoryProvider, gatewayProvider),
         behandlingHendelseService = behandlingHendelseService,
@@ -336,10 +332,8 @@ class FlytOrkestrator(
 
         val legacyFrivillige = Definisjon.legacyAutomatiskFrivillgeAvklaringsbehov
 
-        if (avklaringsbehovene.hentBehovForDefinisjon(behovDefinisjon) == null) {
-            avklaringsbehovene.leggTilFrivilligHvisMangler(behovDefinisjon, bruker, legacyFrivillige)
-            avklaringsbehovene.leggTilOverstyringHvisMangler(behovDefinisjon, bruker)
-        }
+        avklaringsbehovene.leggTilFrivilligHvisMangler(behovDefinisjon, bruker, legacyFrivillige)
+        avklaringsbehovene.leggTilOverstyringHvisMangler(behovDefinisjon, bruker)
     }
 
     private fun tilbakefør(

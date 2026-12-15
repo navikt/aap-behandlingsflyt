@@ -40,7 +40,10 @@ data class VurderesForUføretrygd(
     val kravdatoUføretrygd: LocalDate,
     val sisteDagMedYtelse: LocalDate,
     val grunnlagBeregning: GrunnlagBeregning?,
-    val tilkjentYtelse: TilkjentYtelse?
+    val tilkjentYtelse: TilkjentYtelse?,
+    val harPeriodeMed11_6: Boolean,
+    val harPeriodeMed11_18: Boolean,
+    val erFørstegangsbehandling: Boolean
 ) : BrevBehov(TypeBrev.VEDTAK_11_18)
 
 data class UføreVurdering(
@@ -50,8 +53,14 @@ data class UføreVurdering(
 
 data class VurderesForUføretrygdV2(
     val uføreVurdering: UføreVurdering,
-    val ordinærAAP: OrdinærInnvilgelse?
-): BrevBehov(TypeBrev.VEDTAK_11_18)
+    val ordinærAAP: OrdinærInnvilgelse?,
+    val harPeriodeMed11_6: Boolean,
+    val harPeriodeMed11_18: Boolean,
+    val erFørstegangsbehandling: Boolean
+) : BrevBehov(TypeBrev.VEDTAK_11_18) {
+    val harBådeOrdinærAapOgUføretrygd: Boolean
+        get() = harPeriodeMed11_6 && harPeriodeMed11_18
+}
 
 data class Arbeidssøker(
     val datoAvklartForJobbsøk: LocalDate,
@@ -63,6 +72,7 @@ data class UtvidVedtakslengde(
     val utvidetAapFomDato: LocalDate,
     val sisteDagMedYtelse: LocalDate,
     val vedtakslengdeTypeBrev: TypeBrev,
+    val tilkjentYtelse: TilkjentYtelse?,
 ) : BrevBehov(vedtakslengdeTypeBrev)
 
 data class Vedtak11_18OpphørDelvisUfør(
@@ -105,6 +115,7 @@ object KlageAvvist : BrevBehov(TypeBrev.KLAGE_AVVIST)
 object KlageTrukket : BrevBehov(TypeBrev.KLAGE_TRUKKET)
 object KlageMottatt : BrevBehov(TypeBrev.KLAGE_MOTTATT)
 object Forvaltningsmelding : BrevBehov(TypeBrev.FORVALTNINGSMELDING)
+object ForvaltningsmeldingKantIKant : BrevBehov(TypeBrev.FORVALTNINGSMELDING_KANT_I_KANT)
 object VedtakAktivitetsplikt11_7 : BrevBehov(TypeBrev.VEDTAK_11_7)
 object VedtakAktivitetsplikt11_9 : BrevBehov(TypeBrev.VEDTAK_11_9)
 object VedtakArbeidsopptrapping11_23SjetteLedd : BrevBehov(TypeBrev.VEDTAK_11_23_SJETTE_LEDD)

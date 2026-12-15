@@ -388,6 +388,9 @@ class BrevGateway : BrevbestillingGateway {
         TypeBrev.KLAGE_TRUKKET -> Brevtype.KLAGE_TRUKKET
         TypeBrev.FORHÅNDSVARSEL_KLAGE_FORMKRAV -> Brevtype.FORHÅNDSVARSEL_KLAGE_FORMKRAV
         TypeBrev.FORVALTNINGSMELDING -> Brevtype.FORVALTNINGSMELDING
+        // TODO: Bytt til egen Brevtype når den finnes i aap-brev sin kontrakt. Inntil da får kant i kant-saker
+        //  samme brev som før, så ingen sak blir stående om toggelen er på.
+        TypeBrev.FORVALTNINGSMELDING_KANT_I_KANT -> Brevtype.FORVALTNINGSMELDING_KANT_I_KANT
         TypeBrev.VEDTAK_11_17 -> Brevtype.VEDTAK_11_17
         TypeBrev.VEDTAK_11_18 -> Brevtype.VEDTAK_11_18
         TypeBrev.VEDTAK_11_7 -> Brevtype.VEDTAK_11_7
@@ -426,6 +429,10 @@ class BrevGateway : BrevbestillingGateway {
 
             is VurderesForUføretrygd -> {
                 buildSet {
+                    if (brevBehov.erFørstegangsbehandling) {
+                        if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
+                        if (brevBehov.harPeriodeMed11_18) add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
+                    }
                     add(Faktagrunnlag.KravdatoUføretrygd(brevBehov.kravdatoUføretrygd))
                     add(Faktagrunnlag.SisteDagMedYtelse(brevBehov.sisteDagMedYtelse))
                     brevBehov.grunnlagBeregning?.let { grunnlag ->
@@ -438,6 +445,12 @@ class BrevGateway : BrevbestillingGateway {
 
             is VurderesForUføretrygdV2 -> {
                 buildSet {
+                    add(Faktagrunnlag.Førstegangsbehandling(brevBehov.erFørstegangsbehandling))
+                    add(Faktagrunnlag.FlerePerioderMed11_6Og11_18(brevBehov.harBådeOrdinærAapOgUføretrygd))
+                    if (brevBehov.erFørstegangsbehandling) {
+                        if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
+                        if (brevBehov.harPeriodeMed11_18) add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
+                    }
                     brevBehov.ordinærAAP?.let { ordinær ->
                         add(Faktagrunnlag.AapFomDato(ordinær.virkningstidspunkt))
                         add(Faktagrunnlag.SisteDagMedYtelse(ordinær.sisteDagMedYtelse))
@@ -504,6 +517,7 @@ class BrevGateway : BrevbestillingGateway {
                     add(
                         Faktagrunnlag.SisteDagMedYtelse(brevBehov.sisteDagMedYtelse)
                     )
+                    brevBehov.tilkjentYtelse?.let { add(tilkjentYtelseTilFaktagrunnlag(it)) }
                 }
             }
 

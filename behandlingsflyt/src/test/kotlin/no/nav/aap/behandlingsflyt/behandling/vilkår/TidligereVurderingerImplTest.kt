@@ -25,7 +25,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantKrav
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.SøknadsdatoÅrsak
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
@@ -73,7 +73,6 @@ class TidligereVurderingerImplTest {
 
     @BeforeEach
     fun setup() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27) } returns false
         every { unleashGateway.isEnabled(BehandlingsflytFeature.VedtaksperiodeBeslutter) } returns false
         every { avbrytRevurderingService.revurderingErAvbrutt(any()) } returns false
         every { trukketSøknadService.søknadErTrukket(any()) } returns false
@@ -281,8 +280,6 @@ class TidligereVurderingerImplTest {
     // -------------------------------------------------------------------------
     @Test
     fun `VURDER_AVSLAG_11_27 gir UunngåeligAvslag når krav skal avslås etter 11-27`() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27) } returns true
-
         val referanse = Kravreferanse.ny()
         every { vilkårsresultatRepository.hent(behandlingId) } returns tomtVilkårsresultat()
         every { kravRepository.hentHvisEksisterer(behandlingId) } returns KravGrunnlag(
@@ -303,8 +300,6 @@ class TidligereVurderingerImplTest {
 
     @Test
     fun `VURDER_AVSLAG_11_27 gir ikke avslag når krav ikke skal avslås etter 11-27`() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27) } returns true
-
         val referanse = Kravreferanse.ny()
         every { vilkårsresultatRepository.hent(behandlingId) } returns tomtVilkårsresultat()
         every { kravRepository.hentHvisEksisterer(behandlingId) } returns KravGrunnlag(
@@ -322,8 +317,6 @@ class TidligereVurderingerImplTest {
 
     @Test
     fun `VURDER_AVSLAG_11_27 gir ikke avslag hvis krav mangler grunnlag`() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27) } returns true
-
         every { vilkårsresultatRepository.hent(behandlingId) } returns tomtVilkårsresultat()
         every { kravRepository.hentHvisEksisterer(behandlingId) } returns null
         every { avslag11_27repository.hentHvisEksisterer(behandlingId) } returns null
@@ -588,7 +581,7 @@ class TidligereVurderingerImplTest {
     private fun relevantKrav(
         referanse: Kravreferanse,
         muligRettFra: LocalDate,
-    ) = RelevantKrav(
+    ) = RelevantSøknadKrav(
         referanse = referanse,
         journalpostId = JournalpostId("jp-${referanse.verdi}"),
         vurdertAv = Bruker("Z000000"),

@@ -573,9 +573,18 @@ class VedtakslengdeServiceTest {
     inner class NærmerSegSluttOgRettighetGårLenger {
 
         @Test
-        fun `gir true når under 28 dager igjen og rettighet går lenger`() {
+        fun `gir true når 28 dager eller færre igjen og rettighet går lenger`() {
             setupForrigeBehandling(dagensDato.plusDays(27))
             settOppRettighet(Segment(Periode(1 januar 2026, dagensDato.plusDays(28)), RettighetsType.BISTANDSBEHOV))
+
+            assertThat(service().vedtakslengdeNærmerSegSluttOgRettighetGårLenger(behandlingId, forrigeBehandlingId))
+                .isTrue()
+        }
+
+        @Test
+        fun `gir true når nøyaktig 28 dager igjen og rettighet går lenger`() {
+            setupForrigeBehandling(dagensDato.plusDays(28))
+            settOppRettighet(Segment(Periode(1 januar 2026, dagensDato.plusDays(29)), RettighetsType.BISTANDSBEHOV))
 
             assertThat(service().vedtakslengdeNærmerSegSluttOgRettighetGårLenger(behandlingId, forrigeBehandlingId))
                 .isTrue()
@@ -591,8 +600,8 @@ class VedtakslengdeServiceTest {
         }
 
         @Test
-        fun `gir false når 28 dager eller mer igjen`() {
-            setupForrigeBehandling(dagensDato.plusDays(28))
+        fun `gir false når mer enn 28 dager igjen`() {
+            setupForrigeBehandling(dagensDato.plusDays(29))
             settOppRettighet(Segment(Periode(1 januar 2026, dagensDato.plusDays(300)), RettighetsType.BISTANDSBEHOV))
 
             assertThat(service().vedtakslengdeNærmerSegSluttOgRettighetGårLenger(behandlingId, forrigeBehandlingId))

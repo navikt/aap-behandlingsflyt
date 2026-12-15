@@ -1,5 +1,7 @@
 package no.nav.aap.behandlingsflyt.integrasjon.organisasjon
 
+import com.github.benmanes.caffeine.cache.Caffeine
+import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics
 import no.nav.aap.behandlingsflyt.behandling.ansattinfo.Enhet
 import no.nav.aap.behandlingsflyt.behandling.ansattinfo.EnhetGateway
 import no.nav.aap.behandlingsflyt.behandling.ansattinfo.EnhetsType
@@ -13,6 +15,7 @@ import no.nav.aap.komponenter.httpklient.httpclient.request.GetRequest
 import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.NoTokenTokenProvider
 import no.nav.aap.komponenter.json.DefaultJsonMapper
 import java.net.URI
+import java.time.Duration
 
 class NorgGateway : EnhetGateway {
     private val baseUri = URI.create(requiredConfigForKey("INTEGRASJON_NORG_URL"))
@@ -25,9 +28,21 @@ class NorgGateway : EnhetGateway {
 
     companion object : Factory<EnhetGateway> {
         override fun konstruer(): EnhetGateway = NorgGateway()
+
+        private val enhetCache = Caffeine.newBuilder()
+            .maximumSize(1000)
+            .expireAfterWrite(Duration.ofHours(6))
+            .recordStats()
+            .build<String, Enhet>()
+
+        init {
+            CaffeineCacheMetrics.monitor(prometheus, enhetCache, "norg_enhet")
+        }
     }
 
-    override fun hentEnhet(enhetsnummer: String): Enhet {
+    override fun hentEnhet(enhetsnummer: String): Enhet = enhetCache.get(enhetsnummer) { hentEnhetFraNorg(it) }
+
+    private fun hentEnhetFraNorg(enhetsnummer: String): Enhet {
         val uriWithParams = URI.create("$baseUri/norg2/api/v1/enhet/$enhetsnummer")
 
         val httpRequest =

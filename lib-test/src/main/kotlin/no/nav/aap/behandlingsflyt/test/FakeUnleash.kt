@@ -73,7 +73,6 @@ open class FakeUnleashBaseWithDefaultDisabled(
 object LokalUnleash : FakeUnleashBase(
     mapOf(
         BehandlingsflytFeature.IngenValidering to true,
-        BehandlingsflytFeature.AutomatiskOpphorUforeTilbakevirkende to false,
         BehandlingsflytFeature.BrevtyperTilNyBrevbygger to false,
         BehandlingsflytFeature.Under18 to true,
         BehandlingsflytFeature.VisIkkeRelevantPeriode to true,
@@ -84,10 +83,12 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.IkkeSjekkInformasjonskravLovvalgMedlemsskapGrunnlag to false,
         BehandlingsflytFeature.SynkroniserArenaMeldeperiodesyklus to false,
         BehandlingsflytFeature.HandtereMaksdatoForKantTilKant to true,
+        BehandlingsflytFeature.NykantIkantForvaltningsmelding to true,
         BehandlingsflytFeature.MaksdatoSykepenger to true,
-        
+        BehandlingsflytFeature.ForvaltningsmeldingBrevbygger to true,
+        BehandlingsflytFeature.BarnetilleggSatsendring to true,
+
         // --- Krav ---
-        BehandlingsflytFeature.BackfillKrav to true,
         BehandlingsflytFeature.KravSteg to true,
         BehandlingsflytFeature.KravManuellVurdering to true,
         BehandlingsflytFeature.NyttKravPeriodiserteAvklaringsbehov to true,
@@ -105,15 +106,16 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.SimuleringStegForNyttUtbetalingsgrensesnitt to true,
 
         // ------
-        BehandlingsflytFeature.Avslag11_27 to true,
         BehandlingsflytFeature.BosattStatsborgerskapGjennomslipp to true,
         BehandlingsflytFeature.KanVurdereRefusjonIRevurdering to false,
         BehandlingsflytFeature.KunEnAktivKlagebehandling to true,
         BehandlingsflytFeature.KlagePaaTilbakekreving to true,
         BehandlingsflytFeature.DatadelingBehandlingVisning to true,
         BehandlingsflytFeature.HentInnLovvalgRegisterdataForNyesteAktuelleKrav to true,
+        BehandlingsflytFeature.ForutgaaendeMedlemskapFraDelvurderinger to false,
         BehandlingsflytFeature.OvergangUfoereBrevbygger to true,
         BehandlingsflytFeature.VedtaksperiodeBeslutter to true,
+        BehandlingsflytFeature.VilkaarsoppsummeringForeslaaVedtak to true,
     )
 ) {
     override fun getVariantValue(featureToggle: FeatureToggle, variantName: String): String {
@@ -122,10 +124,6 @@ object LokalUnleash : FakeUnleashBase(
                 BehandlingsflytFeature.NyttKravPeriodiserteAvklaringsbehov,
                 "saksnumre"
             ) -> "LoCAL_4LDW2A8"
-            Pair(
-                BehandlingsflytFeature.BackfillKrav,
-                "backfill-saker-ider"
-            ) -> "2,3" //LoCAL_4LDSUJK,LoCAL_4LDRRYo
             else -> "1,100"
         }
     }
@@ -166,9 +164,4 @@ object FakeUtbetalingGateway : UtbetalingGateway {
     override fun hentTrekk(saksnummer: String): TrekkResponsDto {
         TODO("Not yet implemented")
     }
-
-    override fun erMigrert(personIdent: String, saksnummer: String): Boolean {
-        return true
-    }
-
 }

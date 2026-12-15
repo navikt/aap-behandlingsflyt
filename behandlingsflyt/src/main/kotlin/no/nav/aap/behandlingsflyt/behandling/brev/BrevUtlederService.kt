@@ -1,8 +1,11 @@
 package no.nav.aap.behandlingsflyt.behandling.brev
 
+import no.nav.aap.barnetillegg.BarnRepository
+import no.nav.aap.barnetillegg.VurderingAvForeldreAnsvar
 import no.nav.aap.behandlingsflyt.behandling.Resultat
 import no.nav.aap.behandlingsflyt.behandling.ResultatUtleder
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
+import no.nav.aap.behandlingsflyt.behandling.tilbakekrevingsbehandling.TilbakekrevingRepository
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.BeregnTilkjentYtelse
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.BeregnTilkjentYtelse.ANTALL_ÅRLIGE_ARBEIDSDAGER
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.MINSTE_ÅRLIG_YTELSE_TIDSLINJE
@@ -32,24 +35,21 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Re
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårsresultatRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.dokument.KlagedokumentInformasjonUtleder
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagebehandlingKontorRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.nay.KlagebehandlingNayRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetBehandlingRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetVedtakType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.resultat.Avslått
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.resultat.DelvisOmgjøres
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.resultat.KlageresultatUtleder
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.resultat.Opprettholdes
-import no.nav.aap.barnetillegg.BarnRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.Grunnbeløp
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.PersonopplysningRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.YrkesskadeGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.YrkesskadeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsopptrapping.ArbeidsopptrappingRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsopptrapping.perioderMedArbeidsopptrapping
-import no.nav.aap.barnetillegg.VurderingAvForeldreAnsvar
-import no.nav.aap.behandlingsflyt.behandling.tilbakekrevingsbehandling.TilbakekrevingRepository
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.dokument.KlagedokumentInformasjonUtleder
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagebehandlingKontorRepository
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.nay.KlagebehandlingNayRepository
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetBehandlingRepository
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetVedtakType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningVurderingRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningstidspunktVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.OvergangUføreRepository
@@ -93,7 +93,8 @@ import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.lookup.repository.RepositoryProvider
 import no.nav.aap.meldeplikt.MeldepliktGrunnlag
 import no.nav.aap.meldeplikt.MeldepliktRepository
-import no.nav.aap.student.StudentRepository
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepository
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
 import org.slf4j.LoggerFactory
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -125,7 +126,6 @@ class BrevUtlederService(
     private val barnepensjonRepository: BarnepensjonRepository,
     private val samordningAndreStatligeYtelserRepository: SamordningAndreStatligeYtelserRepository,
     private val sykdomRepository: SykdomRepository,
-    private val studentRepository: StudentRepository,
     private val yrkesskadeRepository: YrkesskadeRepository,
     private val barnRepository: BarnRepository,
     private val meldepliktRepository: MeldepliktRepository,
@@ -138,7 +138,8 @@ class BrevUtlederService(
     private val klagedokumentInformasjonUtleder: KlagedokumentInformasjonUtleder,
     private val påklagetBehandlingRepository: PåklagetBehandlingRepository,
     private val tilbakekrevingRepository: TilbakekrevingRepository,
-    private val vedtakService: VedtakService
+    private val vedtakService: VedtakService,
+    private val søknadOmUtenlandsoppholdRepository: SøknadOmUtenlandsoppholdRepository
 ) {
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         behandlingRepository = repositoryProvider.provide(),
@@ -166,7 +167,6 @@ class BrevUtlederService(
         barnepensjonRepository = repositoryProvider.provide(),
         samordningAndreStatligeYtelserRepository = repositoryProvider.provide(),
         sykdomRepository = repositoryProvider.provide(),
-        studentRepository = repositoryProvider.provide(),
         yrkesskadeRepository = repositoryProvider.provide(),
         barnRepository = repositoryProvider.provide(),
         meldepliktRepository = repositoryProvider.provide(),
@@ -180,199 +180,212 @@ class BrevUtlederService(
         klagedokumentInformasjonUtleder = KlagedokumentInformasjonUtleder(repositoryProvider),
         påklagetBehandlingRepository = repositoryProvider.provide(),
         tilbakekrevingRepository = repositoryProvider.provide(),
-        vedtakService = VedtakService(repositoryProvider, gatewayProvider)
+        vedtakService = VedtakService(repositoryProvider, gatewayProvider),
+        søknadOmUtenlandsoppholdRepository = repositoryProvider.provide()
     )
 
     private val log = LoggerFactory.getLogger(javaClass)
 
-    fun utledBehovForMeldingOmVedtak(behandlingId: BehandlingId): BrevBehov? {
+    fun utledBehovForMeldingOmVedtak(behandlingId: BehandlingId, rettighetsperiode: Periode): BrevBehov? {
         val behandling = behandlingRepository.hent(behandlingId)
-        val forrigeBehandlingId = behandling.forrigeBehandlingId
-        val harBehandlingenArbeidsopptrapping =
-            arbeidsopptrappingRepository.hentHvisEksisterer(behandlingId).perioderMedArbeidsopptrapping().isNotEmpty()
-        val harForrigeBehandlingArbeidsopptrapping =
-            forrigeBehandlingId != null && arbeidsopptrappingRepository.hentHvisEksisterer(forrigeBehandlingId)
-                .perioderMedArbeidsopptrapping().isNotEmpty()
-        val skalSendeVedtakForArbeidsopptrapping =
-            harBehandlingenArbeidsopptrapping && !harForrigeBehandlingArbeidsopptrapping
 
-        val overgangUføre = overgangUføreRepository.hentHvisEksisterer(behandlingId)
-        val automatiskUførevedtakVurdering = overgangUføre?.vurderinger?.firstOrNull {
-            it.brukerHarFåttVedtakOmUføretrygd in setOf(
-                UføreSøknadVedtakResultat.JA_INNVILGET_GRADERT,
-                UføreSøknadVedtakResultat.JA_INNVILGET_FULL
-            )
-                    && it.vurdertIBehandling == behandling.id
-                    && it.erAutomatiskVurdert()
-                    && behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.UFØRE_VEDTAK_HENDELSE
-        }
+        return when (behandling.typeBehandling()) {
+            TypeBehandling.Førstegangsbehandling ->
+                utledBrevbehovForFørstegangsbehandling(behandling, rettighetsperiode)
 
-        when (behandling.typeBehandling()) {
-            TypeBehandling.Førstegangsbehandling -> {
-                if (skalSendeVedtakForArbeidsopptrapping) {
-                    return VedtakArbeidsopptrapping11_23SjetteLedd
-                }
+            TypeBehandling.Revurdering -> utledBrevbehovForRevurdering(behandling, rettighetsperiode)
+            TypeBehandling.Klage -> utledBrevbehovForKlage(behandlingId)
+            TypeBehandling.Aktivitetsplikt -> utledBrevbehovForAktivitetsplikt(behandlingId)
+            TypeBehandling.Aktivitetsplikt11_9 -> VedtakAktivitetsplikt11_9
+            TypeBehandling.Tilbakekreving,
+            TypeBehandling.SvarFraAndreinstans,
+            TypeBehandling.OppfølgingsBehandling -> null // TODO
 
-                val resultat = resultatUtleder.utledResultatFørstegangsBehandling(behandlingId)
-
-                return when (resultat) {
-                    Resultat.INNVILGELSE -> {
-                        val perioder = underveisRepository.hentHvisEksisterer(behandling.id)?.perioder.orEmpty()
-                        val harOrdinærAAP = perioder.any { it.rettighetsType == RettighetsType.BISTANDSBEHOV }
-                        val harUføretrygd =
-                            perioder.any { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
-
-                        // Nytt brev takler at bruker kan ha en periode med ordinær aap før overgang jmf 11-18
-                        if (harUføretrygd && unleashGateway.isEnabled(BehandlingsflytFeature.OvergangUfoereBrevbygger)) {
-                            brevBehovVurderesForUføretrygdV2(behandling, erRevurdering = false)
-                        } else if (harUføretrygd && !harOrdinærAAP) {
-                            brevBehovVurderesForUføretrygd(behandling)
-                        } else {
-                            brevBehovInnvilgelse(behandling)
-                        }
-                    }
-
-                    Resultat.AVSLAG -> {
-                        brevBehovAvslag(behandling)
-                    }
-
-                    Resultat.TRUKKET -> null
-                    Resultat.AVBRUTT -> null
-                }
+            // TODO: Placeholder til egne brevmaler for søknad om opphold i utlandet er på plass
+            TypeBehandling.Utenlandsopphold -> {
+                val utfall = søknadOmUtenlandsoppholdRepository.hentHvisEksisterer(behandlingId)
+                    ?.begrunnelser
+                    ?.firstOrNull { it.vurdertIBehandling == behandlingId }
+                    ?.utfall
+                val utenBrev = setOf(SøknadOmUtenlandsoppholdUtfall.ENDRET, SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES)
+                if (utfall != null && utfall !in utenBrev) VedtakEndring else null
             }
-
-            TypeBehandling.Revurdering -> {
-                val resultat = resultatUtleder.utledRevurderingResultat(behandlingId)
-                if (resultat == Resultat.AVBRUTT) {
-                    return null
-                }
-
-                if (automatiskUførevedtakVurdering?.brukerHarFåttVedtakOmUføretrygd == UføreSøknadVedtakResultat.JA_INNVILGET_GRADERT
-                ) {
-                    return Vedtak11_18OpphørDelvisUfør(automatiskUførevedtakVurdering.fom)
-                }
-
-                if (automatiskUførevedtakVurdering?.brukerHarFåttVedtakOmUføretrygd == UføreSøknadVedtakResultat.JA_INNVILGET_FULL
-                ) {
-                    return Vedtak11_18OpphørFullUfør(automatiskUførevedtakVurdering.fom)
-                }
-
-                if (skalSendeVedtakForArbeidsopptrapping) {
-                    return VedtakArbeidsopptrapping11_23SjetteLedd
-                }
-
-                val vurderingsbehov = behandling.vurderingsbehov().map { it.type }.toSet()
-                if (setOf(
-                        FRITAK_MELDEPLIKT,
-                        MOTTATT_MELDEKORT,
-                        FASTSATT_PERIODE_PASSERT,
-                        MIGRER_RETTIGHETSPERIODE,
-                        EFFEKTUER_AKTIVITETSPLIKT,
-                        EFFEKTUER_AKTIVITETSPLIKT_11_9,
-                        G_REGULERING,
-                    ).containsAll(
-                        vurderingsbehov
-                    )
-                ) {
-                    return null
-                }
-
-                if (Vurderingsbehov.DØDSFALL_BRUKER in vurderingsbehov) {
-                    return brevBehovDødsfall(behandling)
-                }
-
-                if (vurderingsbehov == setOf(BARNETILLEGG_SATS_REGULERING)) {
-                    return BarnetilleggSatsRegulering
-                }
-
-                if (vurderingsbehov == setOf(UTVID_VEDTAKSLENGDE)) {
-                    return brevBehovUtvidVedtakslengde(behandling)
-                }
-
-                if (harRettighetsType(
-                        behandling.id,
-                        RettighetsType.VURDERES_FOR_UFØRETRYGD
-                    ) && forrigeBehandlingId != null && !harRettighetsType(
-                        forrigeBehandlingId,
-                        RettighetsType.VURDERES_FOR_UFØRETRYGD
-                    )
-                ) {
-                    if (unleashGateway.isEnabled(BehandlingsflytFeature.OvergangUfoereBrevbygger)) {
-                        return brevBehovVurderesForUføretrygdV2(behandling, erRevurdering = true)
-                    } else {
-                        return brevBehovVurderesForUføretrygd(behandling)
-                    }
-                }
-                if (harRettighetsType(behandling.id, RettighetsType.ARBEIDSSØKER) &&
-                    forrigeBehandlingId != null &&
-                    !harRettighetsType(forrigeBehandlingId, RettighetsType.ARBEIDSSØKER)
-                ) {
-                    return brevBehovArbeidssøker(behandling)
-                }
-
-                if (resultat == Resultat.INNVILGELSE) {
-                    return brevBehovInnvilgelse(behandling)
-                }
-
-                if (
-                    behandlingService.utledFaktiskBehandlingstype(behandling) == TypeBehandling.Førstegangsbehandling &&
-                    resultatUtleder.erRentAvslag(behandling)
-                ) {
-                    val avslagsbrev = brevBehovAvslag(behandling)
-                    if (avslagsbrev is AvslagBrev.AvslagSykdomsvilkåret) {
-                        return avslagsbrev
-                    }
-                }
-
-                return VedtakEndring
-            }
-
-            TypeBehandling.Klage -> {
-                val klageresultat = klageresultatUtleder.utledKlagebehandlingResultat(behandlingId)
-                return when (klageresultat) {
-                    is Avslått -> KlageAvvist
-                    is Opprettholdes, is DelvisOmgjøres -> KlageOpprettholdelse(
-                        påklagetVedtaksdato = hentPåklagetVedtaksdato(behandlingId),
-                        klagedato = checkNotNull(
-                            klagedokumentInformasjonUtleder
-                                .utledKravMottattDatoForKlageBehandling(behandlingId)
-                        ) {
-                            "[Utviklerfeil] Mangler mottaksdato for klagen"
-                        },
-                        begrunnelseNavKontor = klageBehandlingNavKontorVurderingForBrevRepository
-                            .hentHvisEksisterer(behandlingId)?.vurdering?.begrunnelse,
-                        begrunnelseNay = klageBehandlingNAYVurderingForBrevRepository
-                            .hentHvisEksisterer(behandlingId)?.vurdering?.begrunnelse
-                    )
-                    else -> null
-                }
-            }
-
-            TypeBehandling.Aktivitetsplikt -> {
-                val behandlingErAvbrutt = avbrytAktivitetspliktbehandlingService.behandlingErAvbrutt(behandlingId)
-                if (behandlingErAvbrutt) {
-                    return null
-                }
-
-                val grunnlag = aktivitetsplikt11_7Repository.hentHvisEksisterer(behandlingId)
-                val vurderingForBehandling =
-                    grunnlag?.vurderinger?.firstOrNull { it.vurdertIBehandling == behandlingId }
-                        ?: error("Finner ingen vurdering av aktivitetsplikt 11-7 for denne behandlingen - kan ikke utlede brevtype")
-                return if (vurderingForBehandling.erOppfylt) {
-                    VedtakEndring
-                } else {
-                    VedtakAktivitetsplikt11_7
-                }
-            }
-
-            TypeBehandling.Aktivitetsplikt11_9 -> {
-                return VedtakAktivitetsplikt11_9
-            }
-
-            TypeBehandling.Tilbakekreving, TypeBehandling.SvarFraAndreinstans, TypeBehandling.OppfølgingsBehandling, TypeBehandling.Aktivitetsplikt11_9 ->
-                return null // TODO
         }
     }
+
+    private fun utledBrevbehovForFørstegangsbehandling(
+        behandling: Behandling,
+        rettighetsperiode: Periode
+    ): BrevBehov? {
+        if (harNyArbeidsopptrapping(behandling)) {
+            return VedtakArbeidsopptrapping11_23SjetteLedd
+        }
+
+        return when (resultatUtleder.utledResultatFørstegangsBehandling(behandling.id)) {
+            Resultat.INNVILGELSE -> {
+                val perioder = underveisRepository.hentHvisEksisterer(behandling.id)?.perioder.orEmpty()
+                val harOrdinærAAP = perioder.any { it.rettighetsType == RettighetsType.BISTANDSBEHOV }
+                val harUføretrygd = perioder.any { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
+
+                // Nytt brev takler at bruker kan ha en periode med ordinær aap før overgang jmf 11-18
+                if (harUføretrygd && unleashGateway.isEnabled(BehandlingsflytFeature.OvergangUfoereBrevbygger)) {
+                    brevBehovVurderesForUføretrygdV2(behandling, erRevurdering = false)
+                } else if (harUføretrygd && !harOrdinærAAP) {
+                    brevBehovVurderesForUføretrygd(behandling)
+                } else {
+                    brevBehovInnvilgelse(behandling)
+                }
+            }
+
+            Resultat.AVSLAG -> brevBehovAvslag(behandling, rettighetsperiode)
+            Resultat.TRUKKET, Resultat.AVBRUTT -> null
+        }
+    }
+
+    private fun utledBrevbehovForRevurdering(behandling: Behandling, rettighetsperiode: Periode): BrevBehov? {
+        val resultat = resultatUtleder.utledRevurderingResultat(behandling.id)
+        if (resultat == Resultat.AVBRUTT) {
+            return null
+        }
+
+        val automatiskUførevedtakVurdering =
+            overgangUføreRepository.hentHvisEksisterer(behandling.id)?.vurderinger?.firstOrNull {
+                it.brukerHarFåttVedtakOmUføretrygd in setOf(
+                    UføreSøknadVedtakResultat.JA_INNVILGET_GRADERT,
+                    UføreSøknadVedtakResultat.JA_INNVILGET_FULL
+                ) && it.vurdertIBehandling == behandling.id
+                        && it.erAutomatiskVurdert()
+                        && behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.UFØRE_VEDTAK_HENDELSE
+            }
+
+        when (automatiskUførevedtakVurdering?.brukerHarFåttVedtakOmUføretrygd) {
+            UføreSøknadVedtakResultat.JA_INNVILGET_GRADERT ->
+                return Vedtak11_18OpphørDelvisUfør(automatiskUførevedtakVurdering.fom)
+
+            UføreSøknadVedtakResultat.JA_INNVILGET_FULL ->
+                return Vedtak11_18OpphørFullUfør(automatiskUførevedtakVurdering.fom)
+
+            else -> {}
+        }
+
+        if (harNyArbeidsopptrapping(behandling)) {
+            return VedtakArbeidsopptrapping11_23SjetteLedd
+        }
+
+        val vurderingsbehov = behandling.vurderingsbehov().map { it.type }.toSet()
+        if (harBareVurderingsbehovUtenBrev(vurderingsbehov)) {
+            return null
+        }
+
+        if (Vurderingsbehov.DØDSFALL_BRUKER in vurderingsbehov) {
+            return brevBehovDødsfall(behandling)
+        }
+
+        if (vurderingsbehov == setOf(BARNETILLEGG_SATS_REGULERING)) {
+            return BarnetilleggSatsRegulering
+        }
+
+        if (vurderingsbehov == setOf(UTVID_VEDTAKSLENGDE)) {
+            return brevBehovUtvidVedtakslengde(behandling)
+        }
+
+        if (harNyRettighetstype(behandling, RettighetsType.VURDERES_FOR_UFØRETRYGD)) {
+            return if (unleashGateway.isEnabled(BehandlingsflytFeature.OvergangUfoereBrevbygger)) {
+                brevBehovVurderesForUføretrygdV2(behandling, erRevurdering = true)
+            } else {
+                brevBehovVurderesForUføretrygd(behandling)
+            }
+        }
+
+        if (harNyRettighetstype(behandling, RettighetsType.ARBEIDSSØKER)) {
+            return brevBehovArbeidssøker(behandling)
+        }
+
+        if (resultat == Resultat.INNVILGELSE) {
+            return brevBehovInnvilgelse(behandling)
+        }
+
+        if (
+            behandlingService.utledFaktiskBehandlingstype(behandling) == TypeBehandling.Førstegangsbehandling &&
+            resultatUtleder.erRentAvslag(behandling)
+        ) {
+            val avslagsbrev = brevBehovAvslag(behandling, rettighetsperiode)
+            if (avslagsbrev is AvslagBrev.AvslagSykdomsvilkåret) {
+                return avslagsbrev
+            }
+        }
+
+        if (
+            behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.UTVID_VEDTAKSLENGDE &&
+            vurderingsbehov == setOf(Vurderingsbehov.VEDTAKSLENGDE_MANUELT)
+        ) {
+            brevBehovManuellForlengelseVedAnnenFullYtelse(behandling)?.let { return it }
+        }
+
+        return VedtakEndring
+    }
+
+    private fun utledBrevbehovForKlage(behandlingId: BehandlingId): BrevBehov? {
+        return when (klageresultatUtleder.utledKlagebehandlingResultat(behandlingId)) {
+            is Avslått -> KlageAvvist
+            is Opprettholdes, is DelvisOmgjøres -> KlageOpprettholdelse(
+                påklagetVedtaksdato = hentPåklagetVedtaksdato(behandlingId),
+                klagedato = checkNotNull(
+                    klagedokumentInformasjonUtleder.utledKravMottattDatoForKlageBehandling(behandlingId)
+                ) {
+                    "[Utviklerfeil] Mangler mottaksdato for klagen"
+                },
+                begrunnelseNavKontor = klageBehandlingNavKontorVurderingForBrevRepository
+                    .hentHvisEksisterer(behandlingId)?.vurdering?.begrunnelse,
+                begrunnelseNay = klageBehandlingNAYVurderingForBrevRepository
+                    .hentHvisEksisterer(behandlingId)?.vurdering?.begrunnelse
+            )
+
+            else -> null
+        }
+    }
+
+    private fun utledBrevbehovForAktivitetsplikt(behandlingId: BehandlingId): BrevBehov? {
+        if (avbrytAktivitetspliktbehandlingService.behandlingErAvbrutt(behandlingId)) {
+            return null
+        }
+
+        val grunnlag = aktivitetsplikt11_7Repository.hentHvisEksisterer(behandlingId)
+        val vurderingForBehandling = grunnlag?.vurderinger?.firstOrNull { it.vurdertIBehandling == behandlingId }
+            ?: error("Finner ingen vurdering av aktivitetsplikt 11-7 for denne behandlingen - kan ikke utlede brevtype")
+        return if (vurderingForBehandling.erOppfylt) {
+            VedtakEndring
+        } else {
+            VedtakAktivitetsplikt11_7
+        }
+    }
+
+    private fun harNyArbeidsopptrapping(behandling: Behandling): Boolean {
+        val harArbeidsopptrapping =
+            arbeidsopptrappingRepository.hentHvisEksisterer(behandling.id).perioderMedArbeidsopptrapping().isNotEmpty()
+        val harForrigeBehandlingArbeidsopptrapping = behandling.forrigeBehandlingId?.let {
+            arbeidsopptrappingRepository.hentHvisEksisterer(it).perioderMedArbeidsopptrapping().isNotEmpty()
+        } ?: false
+        return harArbeidsopptrapping && !harForrigeBehandlingArbeidsopptrapping
+    }
+
+    private fun harNyRettighetstype(behandling: Behandling, rettighetstype: RettighetsType): Boolean {
+        val forrigeBehandlingId = behandling.forrigeBehandlingId
+        return harRettighetsType(behandling.id, rettighetstype) &&
+                forrigeBehandlingId != null &&
+                !harRettighetsType(forrigeBehandlingId, rettighetstype)
+    }
+
+    private fun harBareVurderingsbehovUtenBrev(vurderingsbehov: Set<Vurderingsbehov>): Boolean =
+        setOf(
+            FRITAK_MELDEPLIKT,
+            MOTTATT_MELDEKORT,
+            FASTSATT_PERIODE_PASSERT,
+            MIGRER_RETTIGHETSPERIODE,
+            EFFEKTUER_AKTIVITETSPLIKT,
+            EFFEKTUER_AKTIVITETSPLIKT_11_9,
+            G_REGULERING
+        ).containsAll(vurderingsbehov)
 
     private fun hentPåklagetVedtaksdato(behandlingId: BehandlingId): LocalDate? {
         val vurdering = checkNotNull(
@@ -421,7 +434,7 @@ class BrevUtlederService(
             behandlingId = behandling.id,
             stansEllerOpphørFom = sisteDagMedYtelse.plusDays(1)
         )
-
+        val tilkjentYtelse = utledTilkjentYtelse(behandling.id, utvidetAapFomDato)
         if (avslagsårsaker.isNotEmpty()) {
             // Støtter kun en avslagsårsak i brev - henter ut høyest prioritert
             val prioritertAvslagsårsak = requireNotNull(prioriterAvslagsårsakUtvideVedtakslengde(avslagsårsaker)) {
@@ -434,6 +447,7 @@ class BrevUtlederService(
                 utvidetAapFomDato = utvidetAapFomDato,
                 sisteDagMedYtelse = sisteDagMedYtelse,
                 vedtakslengdeTypeBrev = avslagsårsakTilTypeBrev(prioritertAvslagsårsak),
+                tilkjentYtelse = tilkjentYtelse
             )
         }
 
@@ -441,6 +455,7 @@ class BrevUtlederService(
             utvidetAapFomDato = utvidetAapFomDato,
             sisteDagMedYtelse = sisteDagMedYtelse,
             vedtakslengdeTypeBrev = TypeBrev.VEDTAK_UTVID_VEDTAKSLENGDE,
+            tilkjentYtelse = tilkjentYtelse
         )
     }
 
@@ -555,27 +570,22 @@ class BrevUtlederService(
             .toSet()
     }
 
-    private fun brevBehovAvslag(behandling: Behandling): AvslagBrev {
-        val sykdomGrunnlag by lazy { sykdomRepository.hentHvisEksisterer(behandling.id) }
-        val studentGrunnlag by lazy { studentRepository.hentHvisEksisterer(behandling.id) }
-
+    private fun brevBehovAvslag(behandling: Behandling, rettighetsperiode: Periode): AvslagBrev {
         val sykdomsvurdering = hentSykdomsvurdering(behandling.id)
-        val yrkesskader = yrkesskadeRepository.hentHvisEksisterer(behandling.id)
         val vedtaksdato = checkNotNull(vedtakRepository.hent(behandling.id)?.vedtakstidspunkt) {
             "Mangler vedtakstidspunkt for behandling ${behandling.id}"
         }.toLocalDate()
         val alleAvslagsårsaker = hentAvslagsårsaker(behandling.id, vedtaksdato)
         val avslagsårsak = prioriterAvslagsårsakAvslagsBrevType(alleAvslagsårsaker)
-        val yrkesSkadeISøknadIkkeIRegister =
-            yrkesskader != null &&
-                    yrkesskader.oppgittYrkesskadeISøknad == true &&
-                    !yrkesskader.yrkesskader.harYrkesskade()
+
         log.info(
             "Brevvalg avslagsårsak: alleAvslagsårsaker={}, prioritertAvslagsårsak={}",
             alleAvslagsårsaker,
             avslagsårsak
         )
         if (avslagsårsak != null && !sykdomsvurdering.isNullOrBlank()) {
+            val sykdomGrunnlag = sykdomRepository.hent(behandling.id)
+
             val erAvslag11_5 = avslagsårsak in setOf(
                 Avslagsårsak.IKKE_SYKDOM_AV_VISS_VARIGHET,
                 Avslagsårsak.IKKE_SYKDOM_SKADE_LYTE,
@@ -583,15 +593,10 @@ class BrevUtlederService(
                 Avslagsårsak.IKKE_NOK_REDUSERT_ARBEIDSEVNE
             )
 
-            val yrkesskadeVurdert = sykdomGrunnlag?.yrkesskadevurdering?.vurdertTidspunkt
-                ?.let { it >= behandling.opprettetTidspunkt }
-                ?: false
-            val studentVurdert = studentGrunnlag?.vurderinger?.any { it.vurdertIBehandling == behandling.id } ?: false
-
-            if (erAvslag11_5 && !yrkesskadeVurdert && !studentVurdert) {
+            if (erAvslag11_5 && sykdomGrunnlag.avslagSykdomForHelePerioden(rettighetsperiode)) {
                 return AvslagBrev.AvslagSykdomsvilkåret(
                     sykdomsvurdering = sykdomsvurdering,
-                    yrkesSkadeISøknadIkkeIRegister = yrkesSkadeISøknadIkkeIRegister
+                    yrkesSkadeISøknadIkkeIRegister = hentYrkesskadeISøknadIkkeIRegister(behandling.id)
                 )
             }
         }
@@ -601,8 +606,13 @@ class BrevUtlederService(
         )
     }
 
-    private fun brevBehovDødsfall(behandling: Behandling): VedtakEndringDødsfall {
+    private fun hentYrkesskadeISøknadIkkeIRegister(behandlingId: BehandlingId): Boolean {
+        val yrkesskader = yrkesskadeRepository.hentHvisEksisterer(behandlingId)
 
+        return yrkesskader?.oppgittYrkesskadeISøknad == true && !yrkesskader.yrkesskader.harYrkesskade()
+    }
+
+    private fun brevBehovDødsfall(behandling: Behandling): VedtakEndringDødsfall {
         val behandling = behandlingRepository.hent(behandling.id)
         val ident = sakRepository.hent(behandling.sakId).person.aktivIdent()
 
@@ -624,17 +634,21 @@ class BrevUtlederService(
         }
         val tilkjentYtelse = utledTilkjentYtelse(behandling.id, kravdatoUføretrygd)
         val underveisGrunnlag = underveisRepository.hent(behandling.id)
+        val innvilgedePerioder = underveisGrunnlag.perioder.filter { it.utfall == Utfall.OPPFYLT }
         return VurderesForUføretrygd(
             kravdatoUføretrygd = kravdatoUføretrygd,
             sisteDagMedYtelse = underveisGrunnlag.sisteDagMedYtelse(),
             grunnlagBeregning = grunnlagBeregning,
-            tilkjentYtelse = tilkjentYtelse
+            tilkjentYtelse = tilkjentYtelse,
+            harPeriodeMed11_6 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.BISTANDSBEHOV },
+            harPeriodeMed11_18 = innvilgedePerioder.any { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD },
+            erFørstegangsbehandling = behandling.typeBehandling() == TypeBehandling.Førstegangsbehandling
         )
     }
 
     private fun brevBehovVurderesForUføretrygdV2(
         behandling: Behandling,
-        erRevurdering: Boolean = false
+        erRevurdering: Boolean
     ): VurderesForUføretrygdV2 {
         val overgangUføreGrunnlag = overgangUføreRepository.hentHvisEksisterer(behandling.id)
         checkNotNull(overgangUføreGrunnlag) {
@@ -642,8 +656,12 @@ class BrevUtlederService(
         }
 
         val kravdatoUføretrygd = overgangUføreGrunnlag.kravdatoUføretrygd()
-        val maksDatoOvergangUføre =
-            overgangUføreGrunnlag.somOvergangUforevurderingstidslinje().segmenter().maxOfOrNull() { it.periode.tom }
+        val innvilgedePerioder = underveisRepository.hent(behandling.id)
+            .perioder
+            .filter { it.utfall == Utfall.OPPFYLT }
+        val perioderMed11_18 = innvilgedePerioder
+            .filter { it.rettighetsType == RettighetsType.VURDERES_FOR_UFØRETRYGD }
+        val maksDatoOvergangUføre = perioderMed11_18.maxOfOrNull { it.periode.tom }
         checkNotNull(kravdatoUføretrygd) {
             "Vedtak godkjent etter 11-18 mangler kravdato"
         }
@@ -672,7 +690,57 @@ class BrevUtlederService(
                     meldepliktGrunnlag = innvilgelse.meldepliktGrunnlag,
                     yrkesSkadeISøknadIkkeIRegister = innvilgelse.yrkesSkadeISøknadIkkeIRegister
                 )
-            }
+            },
+            harPeriodeMed11_6 = innvilgedePerioder.any {
+                it.rettighetsType == RettighetsType.BISTANDSBEHOV
+            },
+            harPeriodeMed11_18 = perioderMed11_18.isNotEmpty(),
+            erFørstegangsbehandling = !erRevurdering
+        )
+    }
+
+    private fun brevBehovManuellForlengelseVedAnnenFullYtelse(
+        behandling: Behandling
+    ): UtvidVedtakslengde? {
+        val forrigeBehandlingId = behandling.forrigeBehandlingId ?: return null
+
+        fun innvilgedePerioder(behandlingId: BehandlingId) =
+            underveisRepository.hent(behandlingId).somTidslinje()
+                .filter { it.verdi.utfall == Utfall.OPPFYLT }
+                .map {  it.rettighetsType }
+                .komprimer()
+                .segmenter()
+                .map { it.periode to it.verdi }
+
+        val forrigePerioder = innvilgedePerioder(forrigeBehandlingId)
+        val nyePerioder = innvilgedePerioder(behandling.id)
+        val (forrigeSistePeriode, forrigeRettighetstype) = forrigePerioder.lastOrNull() ?: return null
+        val (nySistePeriode, nyRettighetstype) = nyePerioder.lastOrNull() ?: return null
+
+        if (
+            forrigeRettighetstype != RettighetsType.BISTANDSBEHOV ||
+            nyRettighetstype != forrigeRettighetstype ||
+            nySistePeriode.fom != forrigeSistePeriode.fom ||
+            nySistePeriode.tom <= forrigeSistePeriode.tom ||
+            nyePerioder.dropLast(1) != forrigePerioder.dropLast(1)
+        ) {
+            return null
+        }
+
+        val avslagsårsaker = vedtakslengdeService.hentAvslagsårsakerVedStansEllerOpphør(
+            behandlingId = behandling.id,
+            stansEllerOpphørFom = nySistePeriode.tom.plusDays(1)
+        )
+        if (avslagsårsaker != setOf(Avslagsårsak.ANNEN_FULL_YTELSE)) {
+            return null
+        }
+
+        val utvidetAapFomDato = forrigeSistePeriode.tom.plusDays(1)
+        return UtvidVedtakslengde(
+            utvidetAapFomDato = utvidetAapFomDato,
+            sisteDagMedYtelse = nySistePeriode.tom,
+            vedtakslengdeTypeBrev = TypeBrev.VEDTAK_FORLENGELSE_UNDER_ETT_ÅR_11_27,
+            tilkjentYtelse = utledTilkjentYtelse(behandling.id, utvidetAapFomDato)
         )
     }
 

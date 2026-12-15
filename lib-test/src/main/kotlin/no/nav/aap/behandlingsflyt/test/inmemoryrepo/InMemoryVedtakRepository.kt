@@ -39,7 +39,7 @@ object InMemoryVedtakRepository : VedtakRepository {
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO("Not yet implemented")
+        // informasjon om vedtak "arves" ikke
     }
 
     override fun slett(behandlingId: BehandlingId) {

@@ -10,6 +10,7 @@ import no.nav.aap.behandlingsflyt.repository.behandling.BehandlingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.brev.bestilling.BrevbestillingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.mellomlagring.MellomlagretVurderingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.oppfølgingsbehandling.OppfølgingsBehandlingRepositoryImpl
+import no.nav.aap.behandlingsflyt.repository.behandling.simulering.SimuleringRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.tilbakekrevingsbehandling.TilbakekrevingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.tilkjentytelse.Reduksjon11_9RepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.behandling.tilkjentytelse.TilkjentYtelseRepositoryImpl
@@ -44,6 +45,7 @@ import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.klage.TrekkKlageRepos
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.forutgåendemedlemskap.ForutgåendeMedlemskapRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.lovvalgmedlemskap.LovvalgMedlemskapRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.lovvalgmedlemskap.OppgittUtenlandsopplysningerRepositoryImpl
+import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.forutgåendemedlemskap.ForutgåendeDelvurderingRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.lovvalgmedlemskap.LovvalgDelvurderingRepositoryImpl
 import no.nav.aap.overgangarbeid.OvergangArbeidRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.personopplysning.PersonopplysningForutgåendeRepositoryImpl
@@ -74,6 +76,7 @@ import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.inntekt
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.krav.KravRepositoryImpl
 import no.nav.aap.meldeplikt.MeldepliktRepositoryImpl
 import no.nav.aap.meldeplikt.OverstyringMeldepliktRepositoryImpl
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.overganguføre.OvergangUføreRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.refusjonkrav.RefusjonkravRepositoryImpl
 import no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.rettighetsperiode.VurderRettighetsperiodeRepositoryImpl
@@ -140,6 +143,7 @@ val postgresRepositoryRegistry = RepositoryRegistry()
     .register<SamordningArbeidsgiverRepositoryImpl>()
     .register<StudentRepositoryImpl>()
     .register<MeldepliktRepositoryImpl>()
+    .register<SøknadOmUtenlandsoppholdRepositoryImpl>()
     .register<ForutgåendeMedlemskapRepositoryImpl>()
     .register<PersonopplysningForutgåendeRepositoryImpl>()
     .register<BarnRepositoryImpl>()
@@ -160,6 +164,7 @@ val postgresRepositoryRegistry = RepositoryRegistry()
     .register<MedlemskapUnntakForutgåendeRepositoryImpl>()
     .register<TjenestepensjonRefusjonskravVurderingRepositoryImpl>()
     .register<BehandlingRepositoryImpl>()
+    .register<SimuleringRepositoryImpl>()
     .register<KlagebehandlingKontorRepositoryImpl>()
     .register<KlagebehandlingNayRepositoryImpl>()
     .register<TrekkKlageRepositoryImpl>()
@@ -198,4 +203,5 @@ val postgresRepositoryRegistry = RepositoryRegistry()
     .register<ArenaMaksdatoRepositoryImpl>()
     .register<KandidatForPåminnelseRepositoryImpl>()
     .register<LovvalgDelvurderingRepositoryImpl>()
+    .register<ForutgåendeDelvurderingRepositoryImpl>()
     .register<SporingRepositoryImpl>()

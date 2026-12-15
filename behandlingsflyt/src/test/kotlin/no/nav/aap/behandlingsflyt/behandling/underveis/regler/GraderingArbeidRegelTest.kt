@@ -19,6 +19,7 @@ import no.nav.aap.komponenter.verdityper.Prosent.Companion.`0_PROSENT`
 import no.nav.aap.komponenter.verdityper.Prosent.Companion.`50_PROSENT`
 import no.nav.aap.komponenter.verdityper.TimerArbeid
 import no.nav.aap.meldeplikt.UtledMeldeperiodeRegel
+import no.nav.aap.meldeplikt.aktiveHelligdagsunntakForFritaksutbetalingDatoer
 import no.nav.aap.verdityper.dokument.JournalpostId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -311,7 +312,9 @@ class GraderingArbeidRegelTest {
 
     @Test
     fun `Fritak for meldeperiode som er passert skal gi null timer med opplysningstidspunkt satt, fritak som kommer senere skal ikke ha satt opplysninger mottatt tidspunkt`() {
-        val rettighetsperiode = Periode(LocalDate.now().minusMonths(1), LocalDate.now().plusMonths(11).minusDays(1))
+        // Fast dato uten helligdagsunntak i nærheten, så testen er uavhengig av kjøredato
+        val dagensDato = 20 januar 2026
+        val rettighetsperiode = Periode(5 januar 2026, (5 januar 2026).plusDays(55))
         val input = underveisInput(
             rettighetsperiode = rettighetsperiode,
             fastsattArbeidsevne = `0_PROSENT`,
@@ -328,10 +331,10 @@ class GraderingArbeidRegelTest {
                     )
                 )
         )
-        val vurdering = vurder(input)
+        val vurdering = vurder(input, GraderingArbeidRegel(dagensDato = { dagensDato }))
 
         vurdering.segmenter().forEach {
-            if (LocalDate.now() >= it.tom().plusDays(1)) {
+            if (dagensDato >= it.tom().plusDays(1)) {
                 assertThat(it.verdi.arbeidsgradering().opplysningerMottatt).isNotNull
             } else {
                 assertThat(it.verdi.arbeidsgradering().opplysningerMottatt).isNull()
@@ -439,14 +442,91 @@ class GraderingArbeidRegelTest {
         }
     }
 
-    private fun vurder(input: UnderveisInput): Tidslinje<Vurdering> {
+    @Test
+    fun `Fritak gir null timer og opplysninger mottatt allerede når helligdagsunntaket for utbetalingsdato ligger i meldeperioden og er passert, selv om meldeperioden ikke er over`() {
+        val fom = 5 januar 2026
+        val førsteMeldeperiode = Periode(fom, fom.plusDays(13))
+        val utbetalingsdato = førsteMeldeperiode.tom.plusDays(3)
+        // Unntaket flytter utbetalingen til siste dag i meldeperioden, altså før meldeperioden er over
+        val unntaksdatoIMeldeperiode = førsteMeldeperiode.tom.minusDays(1)
+        val rettighetsperiode = Periode(fom, fom.plusDays(27))
+        val input = underveisInput(
+            rettighetsperiode = rettighetsperiode,
+            fastsattArbeidsevne = `0_PROSENT`,
+            meldekort = emptyList(),
+            fritaksvurderinger = listOf(
+                Fritaksvurdering(
+                    harFritak = true,
+                    fom = fom,
+                    begrunnelse = "kan ikke",
+                    vurdertAv = Bruker("saksbehandler"),
+                    vurdertIBehandling = BehandlingId(1),
+                    opprettetTid = fom.atStartOfDay(),
+                )
+            )
+        )
+
+        val vurdering = vurder(
+            input,
+            GraderingArbeidRegel(
+                dagensDato = { unntaksdatoIMeldeperiode },
+                helligdagsunntakForFritaksutbetaling = mapOf(utbetalingsdato to unntaksdatoIMeldeperiode)
+            )
+        )
+
+        assertThat(vurdering.segment(fom)?.verdi?.arbeidsgradering()?.opplysningerMottatt).isEqualTo(unntaksdatoIMeldeperiode)
+        assertThat(vurdering.segment(fom)?.verdi?.arbeidsgradering()?.totaltAntallTimer).isEqualTo(TimerArbeid(BigDecimal.ZERO))
+        // sjekker at hele meldeperioden tolkes om opplysninger mottatt og settes til 0 timer arbeidet
+        assertThat(vurdering.segment(unntaksdatoIMeldeperiode.plusDays(1))?.verdi?.arbeidsgradering()?.opplysningerMottatt).isEqualTo(unntaksdatoIMeldeperiode)
+        assertThat(vurdering.segment(unntaksdatoIMeldeperiode.plusDays(1))?.verdi?.arbeidsgradering()?.totaltAntallTimer).isEqualTo(TimerArbeid(BigDecimal.ZERO))
+        // sjekker at påfølgende meldeperioden ikke tolkes som om opplysninger er mottatt
+        assertThat(vurdering.segment(førsteMeldeperiode.tom.plusDays(1))?.verdi?.arbeidsgradering()?.opplysningerMottatt).isNull()
+    }
+
+    @Test
+    fun `Alle gjeldende helligdagsunntak for fritaksutbetaling gir opplysninger mottatt på unntaksdato og ikke før`() {
+        aktiveHelligdagsunntakForFritaksutbetalingDatoer.forEach { (utbetalingsdato, unntaksdato) ->
+            val meldeperiode = Periode(utbetalingsdato.minusDays(16), utbetalingsdato.minusDays(3))
+            val rettighetsperiode = Periode(meldeperiode.fom, meldeperiode.fom.plusDays(27))
+            val input = underveisInput(
+                rettighetsperiode = rettighetsperiode,
+                fastsattArbeidsevne = `0_PROSENT`,
+                meldekort = emptyList(),
+                fritaksvurderinger = listOf(
+                    Fritaksvurdering(
+                        harFritak = true,
+                        fom = rettighetsperiode.fom,
+                        begrunnelse = "kan ikke",
+                        vurdertAv = Bruker("saksbehandler"),
+                        vurdertIBehandling = BehandlingId(1),
+                        opprettetTid = rettighetsperiode.fom.atStartOfDay(),
+                    )
+                )
+            )
+
+            val påUnntaksdato = vurder(input, GraderingArbeidRegel(dagensDato = { unntaksdato }))
+            assertThat(påUnntaksdato.segment(meldeperiode.fom)?.verdi?.arbeidsgradering()?.opplysningerMottatt)
+                .`as`("utbetalingsdato $utbetalingsdato, på unntaksdato $unntaksdato")
+                .isEqualTo(unntaksdato)
+
+            // Dagen før unntaksdatoen er meldeperioden fortsatt ikke passert
+            if (unntaksdato.minusDays(1) < meldeperiode.tom.plusDays(1)) {
+                val førUnntaksdato = vurder(input, GraderingArbeidRegel(dagensDato = { unntaksdato.minusDays(1) }))
+                assertThat(førUnntaksdato.segment(meldeperiode.fom)?.verdi?.arbeidsgradering()?.opplysningerMottatt)
+                    .`as`("utbetalingsdato $utbetalingsdato, dagen før unntaksdato $unntaksdato")
+                    .isNull()
+            }
+        }
+    }
+
+    private fun vurder(input: UnderveisInput, graderingArbeidRegel: GraderingArbeidRegel = GraderingArbeidRegel()): Tidslinje<Vurdering> {
         fun Tidslinje<Vurdering>.kjørRegel(regel: UnderveisRegel): Tidslinje<Vurdering> {
             return regel.vurder(input, this)
         }
         return Tidslinje(input.periodeForVurdering, Vurdering(fårAapEtter = RettighetsType.BISTANDSBEHOV))
             .kjørRegel(UtledMeldeperiodeRegel())
             .kjørRegel(FastsettGrenseverdiArbeidRegel())
-            .kjørRegel(GraderingArbeidRegel())
+            .kjørRegel(graderingArbeidRegel)
     }
 
     fun assertMeldekortutregning(

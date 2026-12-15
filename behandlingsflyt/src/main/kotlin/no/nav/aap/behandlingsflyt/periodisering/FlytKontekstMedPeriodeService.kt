@@ -133,7 +133,8 @@ class FlytKontekstMedPeriodeService(
                 Vurderingsbehov.AVVIST_SOKNAD_OM_AAP_UNDER_OPPHOLD_I_UTLANDET,
                 Vurderingsbehov.ETABLERING_EGEN_VIRKSOMHET,
                 Vurderingsbehov.VURDER_ARBEIDSOPPTRAPPING,
-                Vurderingsbehov.UTENLANDSOPPHOLD_FOR_SOKNADSTIDSPUNKT ->
+                Vurderingsbehov.UTENLANDSOPPHOLD_FOR_SOKNADSTIDSPUNKT,
+                Vurderingsbehov.INNHENT_NYTT_INNTEKTSGRUNNLAG ->
                     REVURDERING
 
                 Vurderingsbehov.MOTTATT_MELDEKORT,
@@ -145,6 +146,7 @@ class FlytKontekstMedPeriodeService(
                     ->
                     IKKE_RELEVANT // TODO: Verifiser at dette er korrekt.
                 Vurderingsbehov.OPPFØLGINGSOPPGAVE -> IKKE_RELEVANT
+                Vurderingsbehov.SØKNAD_UTENLANDSOPPHOLD -> IKKE_RELEVANT
                 Vurderingsbehov.AKTIVITETSPLIKTBEHANDLING_AVBRUTT -> IKKE_RELEVANT
                 Vurderingsbehov.AKTIVITETSPLIKT_11_7, Vurderingsbehov.AKTIVITETSPLIKT_11_9 -> IKKE_RELEVANT
                 Vurderingsbehov.EFFEKTUER_AKTIVITETSPLIKT -> EFFEKTUER_AKTIVITETSPLIKT

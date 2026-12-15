@@ -24,7 +24,9 @@ object InMemorySamordningVurderingRepository : SamordningVurderingRepository {
     }
 
     override fun kopier(fraBehandling: BehandlingId, tilBehandling: BehandlingId) {
-        TODO("Not yet implemented")
+        synchronized(lock) {
+            vurderinger[fraBehandling]?.let { vurderinger[tilBehandling] = it }
+        }
     }
 
     override fun slett(behandlingId: BehandlingId) {

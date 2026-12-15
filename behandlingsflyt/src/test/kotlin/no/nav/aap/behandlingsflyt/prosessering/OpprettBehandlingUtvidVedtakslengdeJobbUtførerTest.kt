@@ -181,6 +181,27 @@ class OpprettBehandlingUtvidVedtakslengdeJobbUtførerTest {
     }
 
     @Test
+    fun `skal opprette automatisk behandling når det er nøyaktig 28 dager igjen til forrigeSluttdato`() {
+        val sak = sak()
+        val behandling = behandlingMedVedtak()
+        val vilkårsresultat = genererVilkårsresultat(sak.rettighetsperiode)
+
+        every { underveisRepository.hentHvisEksisterer(behandling.id) } returns underveisGrunnlag(perioder = underveisPerioderIkkeUtløpt())
+        every { behandlingService.finnBehandlingMedSisteFattedeVedtak(sakId) } returns behandlingMedVedtak()
+        every { behandlingService.finnEllerOpprettBehandling(sak.id, any()) } returns opprettetBehandling()
+        every { prosesserBehandlingService.triggProsesserBehandling(any<BehandlingService.OpprettetBehandling>()) } just Runs
+        every { vilkårsresultatRepository.hent(behandlingId) } returns vilkårsresultat
+        every { vedtakslengdeRepository.hentHvisEksisterer(behandling.id) } returns null
+        every { rettighetestypeRepository.hentHvisEksisterer(behandling.id) } returns rettighetstypeGrunnlag(
+            vilkårsresultat
+        )
+
+        opprettUtfører().utfør(jobbInput)
+
+        verify(exactly = 1) { prosesserBehandlingService.triggProsesserBehandling(any<BehandlingService.OpprettetBehandling>()) }
+    }
+
+    @Test
     fun `skal ikke opprette og sette i gang prosessering av behandling hvis bistandsvilkåret ikke er oppfylt frem i tid`() {
         val sak = sak()
         val behandling = behandlingMedVedtak()

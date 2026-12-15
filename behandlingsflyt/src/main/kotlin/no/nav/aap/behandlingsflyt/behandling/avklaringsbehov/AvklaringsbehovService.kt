@@ -633,7 +633,6 @@ class AvklaringsbehovService(
  */
 private val ikkeEkteFrivillig = listOf(
     Definisjon.AVKLAR_VEDTAKSLENGDE,
-    Definisjon.ETABLERING_EGEN_VIRKSOMHET,
     Definisjon.AVKLAR_SAMORDNING_GRADERING,
     Definisjon.AVKLAR_SAMORDNING_SYKESTIPEND,
     Definisjon.AVKLAR_SAMORDNING_UFØRE,

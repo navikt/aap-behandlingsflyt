@@ -45,7 +45,7 @@ class Avklaringsbehovene(
         legacyAutomatiskFrivillgeAvklaringsbehov: Set<Definisjon>
     ) {
         if (definisjon.erFrivillig() && definisjon in legacyAutomatiskFrivillgeAvklaringsbehov) {
-            if (hentBehovForDefinisjon(definisjon) == null) {
+            if (behovFinnesIkkeEllerHarIngenAktivHistorikk(definisjon)) {
                 // Legger til frivillig behov
                 leggTil(
                     definisjon = definisjon,
@@ -62,7 +62,7 @@ class Avklaringsbehovene(
 
     fun leggTilOverstyringHvisMangler(definisjon: Definisjon, bruker: Bruker) {
         if (definisjon.erOverstyring()) {
-            if (hentBehovForDefinisjon(definisjon) == null) {
+            if (behovFinnesIkkeEllerHarIngenAktivHistorikk(definisjon)) {
                 leggTil(
                     definisjon = definisjon,
                     funnetISteg = definisjon.løsesISteg,
@@ -74,6 +74,11 @@ class Avklaringsbehovene(
                 )
             }
         }
+    }
+
+    private fun behovFinnesIkkeEllerHarIngenAktivHistorikk(definisjon: Definisjon): Boolean {
+        val avklaringsbehovForDefinisjon = hentBehovForDefinisjon(definisjon)
+        return avklaringsbehovForDefinisjon == null || avklaringsbehovForDefinisjon.aktivHistorikk.isEmpty()
     }
 
     /**
@@ -334,6 +339,10 @@ class Avklaringsbehovene(
         return avklaringsbehovene
     }
 
+    fun vurderteAvklaringsbehov(): List<Avklaringsbehov> {
+        return alle().filter { it.erManueltLøst() }
+    }
+
     /**
      * Alle åpne avklaringsbehov som må løses.
      * Inkluderer ikke frivillige behov som kan løses
@@ -374,6 +383,10 @@ class Avklaringsbehovene(
     }
 
     fun avklaringsbehovSomKreverToTrinn() =  alle().filter { it.erTotrinn() && it.aktivHistorikk.any { it.status.erAvsluttet() } }
+
+    fun brukereSomIkkeKanBeslutte(): Set<Bruker> {
+        return alle().filter { it.erTotrinn() }.flatMap { it.brukere() }.toSet()
+    }
     
     fun harAvklaringsbehovSomKreverToTrinn(): Boolean {
         return avklaringsbehovSomKreverToTrinn().isNotEmpty()

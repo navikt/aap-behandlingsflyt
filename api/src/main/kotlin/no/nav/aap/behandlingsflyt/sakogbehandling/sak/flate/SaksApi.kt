@@ -3,7 +3,6 @@ package no.nav.aap.behandlingsflyt.sakogbehandling.sak.flate
 import com.papsign.ktor.openapigen.route.TagModule
 import com.papsign.ktor.openapigen.route.path.normal.NormalOpenAPIRoute
 import com.papsign.ktor.openapigen.route.path.normal.get
-import com.papsign.ktor.openapigen.route.path.normal.post
 import com.papsign.ktor.openapigen.route.response.respond
 import com.papsign.ktor.openapigen.route.response.respondWithStatus
 import com.papsign.ktor.openapigen.route.route
@@ -28,6 +27,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.Ident
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
+import no.nav.aap.behandlingsflyt.sakogbehandling.lås.TaSkriveLåsRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersonOgSakService
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersoninfoGateway
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
@@ -47,9 +47,15 @@ import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.tilgang.AuthorizationBodyPathConfig
 import no.nav.aap.tilgang.AuthorizationMachineToMachineConfig
 import no.nav.aap.tilgang.AuthorizationParamPathConfig
+import no.nav.aap.tilgang.Beslutter
+import no.nav.aap.tilgang.Kvalitetssikrer
+import no.nav.aap.tilgang.Les
 import no.nav.aap.tilgang.Operasjon
 import no.nav.aap.tilgang.Rolle
+import no.nav.aap.tilgang.RollerConfig
 import no.nav.aap.tilgang.SakPathParam
+import no.nav.aap.tilgang.SaksbehandlerNasjonal
+import no.nav.aap.tilgang.SaksbehandlerOppfolging
 import no.nav.aap.tilgang.authorizedGet
 import no.nav.aap.tilgang.authorizedPost
 import org.slf4j.LoggerFactory
@@ -65,7 +71,6 @@ fun NormalOpenAPIRoute.saksApi(
     repositoryRegistry: RepositoryRegistry,
     gatewayProvider: GatewayProvider,
 ) {
-    val tilgangGateway = gatewayProvider.provide<TilgangGateway>()
     val personinfoGateway = gatewayProvider.provide(PersoninfoGateway::class)
     val ansattInfoService = AnsattInfoService(gatewayProvider)
 
@@ -113,34 +118,35 @@ fun NormalOpenAPIRoute.saksApi(
                 respond(dto)
             }
 
+        route("/{saksnummer}/opprettUtenlandsoppholdBehandling")
+            .authorizedPost<SaksnummerParameter, BehandlingAvTypeDTO, OpprettUtenlandsoppholdBehandlingDto>(
+                routeConfig = AuthorizationParamPathConfig(
+                    relevanteIdenterResolver = relevanteIdenterForSakResolver(repositoryRegistry, dataSource),
+                    sakPathParam = SakPathParam("saksnummer"),
+                    operasjon = Operasjon.SE, // TODO: Skriveoperasjon krever behandlingsreferanse - bruker 'SE' enn så lenge
+                )
+            ) { req, body ->
+                val dto = dataSource.transaction { connection ->
+                    val repositoryProvider = repositoryRegistry.provider(connection)
+                    val sakId = repositoryProvider.provide<SakRepository>().hent(Saksnummer(req.saksnummer)).id
+                    val låsRepository = repositoryProvider.provide<TaSkriveLåsRepository>()
+                    
+                    val skrivelås = låsRepository.låsSak(sakId)
 
-        @Suppress("UnauthorizedPost") route("/finn").post<Unit, List<SaksinfoDTO>, FinnSakForIdentDTO> { _, dto ->
-            val saker = dataSource.transaction(readOnly = true) { connection ->
-                SakOgBehandlingService(repositoryRegistry.provider(connection), gatewayProvider)
-                    .finnSaksinfo(Ident(dto.ident))
-            }
+                    val behandling = BehandlingService(repositoryProvider, gatewayProvider)
+                        .opprettManuellUtenlandsoppholdBehandling(sakId, body.beskrivelse)
 
-            // Midlertidig fiks for ikke å brekke postmottak
-            val token = token()
-            if (token.isClientCredentials()) {
-                respond(saker)
-            } else {
-                val sakerMedTilgang = saker.filter { sak ->
-                    tilgangGateway.sjekkTilgangTilSak(
-                        Saksnummer(sak.saksnummer), token, Operasjon.SE,
-                        relevanteIdenterForSakResolver(repositoryRegistry, dataSource).resolve(sak.saksnummer)
+                    ProsesserBehandlingService(repositoryProvider, gatewayProvider).triggProsesserBehandling(behandling)
+                    låsRepository.verifiserSkrivelås(skrivelås)
+
+                    BehandlingAvTypeDTO(
+                        behandlingsReferanse = behandling.referanse.referanse,
+                        opprettetDato = behandling.opprettetTidspunkt
                     )
                 }
-
-                if (sakerMedTilgang.isNotEmpty()) {
-                    respond(sakerMedTilgang)
-                } else {
-                    // TODO:
-                    //  Bedre skille på om sak faktisk ikke finnes eller om sb mangler tilgang (unntak på gradering)
-                    throw VerdiIkkeFunnetException("Fant ikke sak for ident")
-                }
+                respond(dto)
             }
-        }
+
 
         route("/finnSisteBehandlinger") {
             authorizedPost<Unit, NullableSakOgBehandlingDTO, FinnBehandlingForIdentDTO>(
@@ -347,8 +353,17 @@ fun NormalOpenAPIRoute.saksApi(
             }
         }
 
-        @Suppress("UnauthorizedPost") // Søkeresultat skal vises uansett tilgang
-        route("/sok").post<Unit, List<SøkPåSakDTO>, SøkDto> { _, søkDto ->
+        route("/sok").authorizedPost<Unit, List<SøkPåSakDTO>, SøkDto>(
+            routeConfig = RollerConfig(
+                roller = listOf(
+                    SaksbehandlerNasjonal,
+                    SaksbehandlerOppfolging,
+                    Kvalitetssikrer,
+                    Beslutter,
+                    Les,
+                )
+            )
+        ) { _, søkDto ->
             val pdlGateway = gatewayProvider.provide<PersoninfoGateway>()
             val tilgangGateway = gatewayProvider.provide<TilgangGateway>()
 

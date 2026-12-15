@@ -3,10 +3,9 @@ package no.nav.aap.behandlingsflyt.behandling.grunnlag.avslag_11_27
 import no.nav.aap.behandlingsflyt.behandling.samordning.Ytelse
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurderingerMetaResponse
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravType
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantKrav
-import no.nav.aap.komponenter.verdityper.Beløp
-import java.math.BigDecimal
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
 import java.time.LocalDate
+import java.util.UUID
 
 data class Avslag11_27KravDto(
     val referanse: String,
@@ -16,7 +15,7 @@ data class Avslag11_27KravDto(
     val muligRettighetFra: LocalDate
 ) {
     companion object {
-        fun avslag11_27TilDto(kravListe: List<RelevantKrav>): List<Avslag11_27KravDto> {
+        fun avslag11_27TilDto(kravListe: List<RelevantSøknadKrav>): List<Avslag11_27KravDto> {
             return kravListe.map { krav ->
                 val (referanse, journalpostId, kravType) = Triple(
                     krav.referanse,
@@ -41,8 +40,12 @@ data class Avslag11_27GrunnlagDto(
     val vurderinger: List<Avslag11_27VurderingDto>?,
     val vedtatteVurdering: List<Avslag11_27VurderingDto>?,
     val brukersYtelseAlternativer: List<Ytelse> = Ytelse.entries,
-
-    )
+    /**
+     * Referanser til krav uten avslag som må få avslag etter § 11-27 før behandlingen kan gå videre: alle ikke avslåtte
+     * krav unntatt det med senest søknadsdato. Tom når saken oppfyller regelen om ett ikke avslått krav.
+     */
+    val kravSomMåAvslås: List<UUID>,
+)
 
 data class Avslag11_27VurderingDto(
     val referanse: String,
