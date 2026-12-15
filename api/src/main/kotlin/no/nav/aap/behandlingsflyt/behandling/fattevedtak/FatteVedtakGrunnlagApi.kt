@@ -16,6 +16,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingReferanseService
 import no.nav.aap.behandlingsflyt.tilgang.kanSaksbehandle
@@ -35,6 +36,7 @@ import javax.sql.DataSource
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehov
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.VurderingEndretService
 
 fun NormalOpenAPIRoute.fatteVedtakGrunnlagApi(
     dataSource: DataSource,
@@ -61,7 +63,12 @@ fun NormalOpenAPIRoute.fatteVedtakGrunnlagApi(
                     val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
                     val flyt = behandling.flyt()
 
-                    val vurderinger = beslutterVurdering(avklaringsbehovene, flyt)
+                    val vurderinger = beslutterVurdering(
+                        avklaringsbehovene,
+                        flyt,
+                        behandling.id,
+                        VurderingEndretService(repositoryProvider)
+                    )
                     val historikk = utledHistorikk(avklaringsbehovene)
 
                     val beslutter = historikk
@@ -173,42 +180,33 @@ private fun utledEndringerSidenSist(
     }
 }
 
-private fun beslutterVurdering(
+internal fun beslutterVurdering(
     avklaringsbehovene: Avklaringsbehovene,
-    flyt: BehandlingFlyt
+    flyt: BehandlingFlyt,
+    behandlingId: BehandlingId,
+    vurderingEndretService: VurderingEndretService
 ): List<TotrinnsVurderingResponse> {
+    val sisteBeslutterrunde = avklaringsbehovene.tidspunktForSisteBeslutterrunde()
     return avklaringsbehovene
         .avklaringsbehovSomKreverToTrinn()
         .sortedWith(compareBy(flyt.stegComparator) { it.løsesISteg() })
-        .map { tilTotrinnsVurderingResponse(it) }
+        .map { behov ->
+            val endret = vurderingEndretService.endretSidenSisteBeslutterrunde(behandlingId, behov, sisteBeslutterrunde)
+            tilTotrinnsVurderingResponse(behov, endret)
+        }
 }
 
-private fun tilTotrinnsVurderingResponse(it: Avklaringsbehov): TotrinnsVurderingResponse {
-    return if (it.erTotrinnsVurdert() || it.harVærtSendtTilbakeFraBeslutterTidligere()) {
-        val sisteVurdering =
-            it.aktivHistorikk.lastOrNull {
-                it.status in setOf(
-                    Status.SENDT_TILBAKE_FRA_BESLUTTER,
-                    Status.TOTRINNS_VURDERT
-                )
-            }
-
-        val godkjent = it.status() == Status.TOTRINNS_VURDERT
-
-        TotrinnsVurderingResponse(
-            definisjon = it.definisjon.kode,
-            godkjent = godkjent,
-            begrunnelse = sisteVurdering?.begrunnelse,
-            endretSidenSist = null, // brukes foreløpig bare i KS-vurderinger
-            grunner = sisteVurdering?.årsakTilRetur.orEmpty(),
-        )
-    } else {
-        TotrinnsVurderingResponse(
-            it.definisjon.kode,
-            null,
-            null,
-            null,
-            emptyList()
-        )
-    }
+private fun tilTotrinnsVurderingResponse(
+    behov: Avklaringsbehov,
+    endretSidenSist: Boolean?
+): TotrinnsVurderingResponse {
+    val sisteVurdering = behov.sisteBeslutterVurdering()
+        ?.takeIf { behov.erTotrinnsVurdert() || behov.harVærtSendtTilbakeFraBeslutterTidligere() }
+    return TotrinnsVurderingResponse(
+        definisjon = behov.definisjon.kode,
+        godkjent = sisteVurdering?.let { behov.erTotrinnsVurdert() },
+        begrunnelse = sisteVurdering?.begrunnelse,
+        endretSidenSist = endretSidenSist,
+        grunner = sisteVurdering?.årsakTilRetur.orEmpty()
+    )
 }

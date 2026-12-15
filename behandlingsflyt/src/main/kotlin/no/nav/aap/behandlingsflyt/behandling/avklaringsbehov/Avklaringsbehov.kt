@@ -242,6 +242,15 @@ class Avklaringsbehov(
         )
     }
 
+    /**
+     * Siste vurdering fra beslutter (godkjenning eller retur) i aktiv historikk.
+     */
+    fun sisteBeslutterVurdering(): Endring? {
+        return aktivHistorikk.lastOrNull {
+            it.status == Status.SENDT_TILBAKE_FRA_BESLUTTER || it.status == Status.TOTRINNS_VURDERT
+        }
+    }
+
     internal fun avbryt() {
         historikk += Endring(
             status = Status.AVBRUTT, begrunnelse = "", endretAv = SYSTEMBRUKER
