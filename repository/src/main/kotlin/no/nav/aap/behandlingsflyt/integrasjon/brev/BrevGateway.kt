@@ -429,8 +429,10 @@ class BrevGateway : BrevbestillingGateway {
 
             is VurderesForUføretrygd -> {
                 buildSet {
-                    if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
-                    if (brevBehov.harPeriodeMed11_18) add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
+                    if (brevBehov.erFørstegangsbehandling) {
+                        if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
+                        if (brevBehov.harPeriodeMed11_18) add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
+                    }
                     add(Faktagrunnlag.KravdatoUføretrygd(brevBehov.kravdatoUføretrygd))
                     add(Faktagrunnlag.SisteDagMedYtelse(brevBehov.sisteDagMedYtelse))
                     brevBehov.grunnlagBeregning?.let { grunnlag ->
@@ -445,8 +447,10 @@ class BrevGateway : BrevbestillingGateway {
                 buildSet {
                     add(Faktagrunnlag.Førstegangsbehandling(brevBehov.erFørstegangsbehandling))
                     add(Faktagrunnlag.FlerePerioderMed11_6Og11_18(brevBehov.harBådeOrdinærAapOgUføretrygd))
-                    if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
-                    if (brevBehov.harPeriodeMed11_18) add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
+                    if (brevBehov.erFørstegangsbehandling) {
+                        if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
+                        if (brevBehov.harPeriodeMed11_18) add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
+                    }
                     brevBehov.ordinærAAP?.let { ordinær ->
                         add(Faktagrunnlag.AapFomDato(ordinær.virkningstidspunkt))
                         add(Faktagrunnlag.SisteDagMedYtelse(ordinær.sisteDagMedYtelse))
