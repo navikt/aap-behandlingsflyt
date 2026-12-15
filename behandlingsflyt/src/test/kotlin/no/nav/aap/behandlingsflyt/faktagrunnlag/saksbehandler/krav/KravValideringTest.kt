@@ -211,6 +211,26 @@ class KravValideringTest {
     }
 
     @Test
+    fun `K7 avviser endret søknadsdato som ikke er før mottatt dato`() {
+        listOf(SøknadsdatoÅrsak.BrukerHarSøktTidligere, SøknadsdatoÅrsak.FeilregistrertSøknadsdato).forEach { årsak ->
+            listOf(10 januar 2026, 11 januar 2026).forEach { dato ->
+                assertThatThrownBy {
+                    KravValidering.validerRelevantKrav(krav("1", dato, årsak = årsak), søknad("1", 10 januar 2026))
+                }.isInstanceOf(UgyldigForespørselException::class.java)
+                    .hasMessage("Søknadsdatoen ved § 22-13 5. ledd må være før datoen journalposten ble mottatt (10.01.2026).")
+            }
+        }
+    }
+
+    @Test
+    fun `K7 godtar endret søknadsdato før mottatt dato og hopper over når søknaden mangler`() {
+        listOf(SøknadsdatoÅrsak.BrukerHarSøktTidligere, SøknadsdatoÅrsak.FeilregistrertSøknadsdato).forEach { årsak ->
+            KravValidering.validerRelevantKrav(krav("1", 9 januar 2026, årsak = årsak), søknad("1", 10 januar 2026))
+            KravValidering.validerRelevantKrav(krav("1", 10 januar 2026, årsak = årsak), null)
+        }
+    }
+
+    @Test
     fun `A1 og A2 oppgir dato for krav som mangler avslag`() {
         val første = krav("1", 10 januar 2026)
         val siste = krav("2", 10 februar 2026)
