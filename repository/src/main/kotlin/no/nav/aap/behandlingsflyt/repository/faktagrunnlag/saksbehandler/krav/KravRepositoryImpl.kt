@@ -13,6 +13,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøkn
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Søknadsdato
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Tilleggsopplysning
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.TrukketSøknad
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.Row
@@ -20,6 +21,7 @@ import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.lookup.repository.Factory
 import no.nav.aap.verdityper.dokument.JournalpostId
 import java.time.Instant
+import java.time.LocalDateTime
 
 class KravRepositoryImpl(private val connection: DBConnection) : KravRepository {
     companion object : Factory<KravRepositoryImpl> {
@@ -156,11 +158,14 @@ class KravRepositoryImpl(private val connection: DBConnection) : KravRepository 
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): KravGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): KravGrunnlag? {
         return connection.queryFirstOrNull(
-            "SELECT krav_vurderinger_id FROM krav_grunnlag WHERE behandling_id = ? AND aktiv"
+            "SELECT krav_vurderinger_id FROM ${grunnlagsutvalg("krav_grunnlag", tidspunkt)} g"
         ) {
-            setParams { setLong(1, behandlingId.id) }
+            setParams {
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
+            }
             setRowMapper { row ->
                 KravGrunnlag(hentVurderinger(row.getLong("krav_vurderinger_id")))
             }

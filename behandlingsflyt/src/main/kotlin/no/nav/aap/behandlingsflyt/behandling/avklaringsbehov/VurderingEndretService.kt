@@ -27,6 +27,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.erFunksjone
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrevRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.behandlingsflyt.faktagrunnlag.HistoriskGrunnlag
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.lookup.repository.RepositoryProvider
 import java.time.LocalDateTime
@@ -112,6 +113,13 @@ class VurderingEndretService(
         return sjekk.harEndring(behandlingId, tidspunkt)
     }
 }
+
+internal fun <T, F> HistoriskGrunnlag<T>.sjekk(faginnhold: (T?) -> F?): EndretSjekk<F> =
+    EndretSjekk(
+        hentPåTidspunkt = { id, tidspunkt -> faginnhold(hentGrunnlag(id, tidspunkt)) },
+        hentNåværende = { id -> faginnhold(hentHvisEksisterer(id)) },
+        erLik = { før, nå -> før == nå }
+    )
 
 internal class EndretSjekk<T>(
     val hentPåTidspunkt: (BehandlingId, LocalDateTime) -> T?,

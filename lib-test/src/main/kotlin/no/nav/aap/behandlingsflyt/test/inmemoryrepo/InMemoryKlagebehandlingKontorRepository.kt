@@ -4,12 +4,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.Kla
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagebehandlingKontorRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagevurderingKontor
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import java.time.LocalDateTime
 
 object InMemoryKlagebehandlingKontorRepository : KlagebehandlingKontorRepository {
-    private val memory = HashMap<BehandlingId, KlagebehandlingKontorGrunnlag>()
+    private val memory = Grunnlagshistorikk<KlagebehandlingKontorGrunnlag>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): KlagebehandlingKontorGrunnlag? {
-        return memory[behandlingId]
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): KlagebehandlingKontorGrunnlag? {
+        return memory.hentPåTidspunkt(behandlingId, tidspunkt)
     }
 
     override fun lagre(
@@ -20,7 +21,7 @@ object InMemoryKlagebehandlingKontorRepository : KlagebehandlingKontorRepository
     }
 
     override fun deaktiverEksisterende(behandlingId: BehandlingId) {
-        TODO("Not yet implemented")
+        memory[behandlingId] = null
     }
 
     override fun kopier(
@@ -31,7 +32,7 @@ object InMemoryKlagebehandlingKontorRepository : KlagebehandlingKontorRepository
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        TODO("Not yet implemented")
+        memory.slett(behandlingId)
     }
 
 }

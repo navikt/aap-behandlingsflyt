@@ -4,11 +4,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.Hjemmel
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagebehandlingKontorGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagebehandlingKontorRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagevurderingKontor
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.Row
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class KlagebehandlingKontorRepositoryImpl(private val connection: DBConnection) : KlagebehandlingKontorRepository {
     private val log = LoggerFactory.getLogger(this::class.java)
@@ -19,17 +21,17 @@ class KlagebehandlingKontorRepositoryImpl(private val connection: DBConnection) 
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): KlagebehandlingKontorGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): KlagebehandlingKontorGrunnlag? {
         val query = """
             SELECT * FROM KLAGE_KONTOR_VURDERING
             WHERE id IN (
-                SELECT vurdering_id FROM KLAGE_KONTOR_GRUNNLAG
-                WHERE BEHANDLING_ID = ? AND AKTIV
+                SELECT vurdering_id FROM ${grunnlagsutvalg("klage_kontor_grunnlag", tidspunkt)} g
             )
         """.trimIndent()
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper(::mapGrunnlag)
         }

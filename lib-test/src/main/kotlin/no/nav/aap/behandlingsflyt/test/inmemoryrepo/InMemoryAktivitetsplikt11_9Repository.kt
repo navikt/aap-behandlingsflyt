@@ -4,15 +4,16 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt1
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_9Repository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_9Vurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import java.time.LocalDateTime
 
 @Suppress("ClassName")
 object InMemoryAktivitetsplikt11_9Repository : Aktivitetsplikt11_9Repository {
 
-    private val memory = HashMap<BehandlingId, Aktivitetsplikt11_9Grunnlag>()
+    private val memory = Grunnlagshistorikk<Aktivitetsplikt11_9Grunnlag>()
     private val lock = Any()
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): Aktivitetsplikt11_9Grunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): Aktivitetsplikt11_9Grunnlag? {
         return synchronized(lock) {
-            memory[behandlingId]
+            memory.hentPåTidspunkt(behandlingId, tidspunkt)
         }
     }
 
@@ -38,6 +39,7 @@ object InMemoryAktivitetsplikt11_9Repository : Aktivitetsplikt11_9Repository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
+        memory.slett(behandlingId)
     }
 
 }

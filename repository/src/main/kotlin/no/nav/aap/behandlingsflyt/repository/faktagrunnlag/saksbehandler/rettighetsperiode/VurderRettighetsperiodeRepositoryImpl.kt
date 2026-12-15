@@ -2,10 +2,12 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.saksbehandler.rettig
 
 import no.nav.aap.behandlingsflyt.behandling.rettighetsperiode.VurderRettighetsperiodeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.rettighetsperiode.RettighetsperiodeVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 class VurderRettighetsperiodeRepositoryImpl(private val connection: DBConnection) : VurderRettighetsperiodeRepository {
 
@@ -13,7 +15,7 @@ class VurderRettighetsperiodeRepositoryImpl(private val connection: DBConnection
 
     override fun lagreVurdering(behandlingId: BehandlingId, vurdering: RettighetsperiodeVurdering?) {
         if (vurdering == null) {
-            val eksisterendeGrunnlag = hentHvisEksisterer(behandlingId)
+            val eksisterendeGrunnlag = hentRettighetsperiodeGrunnlag(behandlingId)
             if (eksisterendeGrunnlag != null) {
                 deaktiverGrunnlag(behandlingId)
             }
@@ -22,17 +24,17 @@ class VurderRettighetsperiodeRepositoryImpl(private val connection: DBConnection
         lagreGrunnlag(behandlingId, RettighetsperiodeGrunnlag(vurdering))
     }
 
-    override fun hentVurdering(behandlingId: BehandlingId): RettighetsperiodeVurdering? {
-        return hentHvisEksisterer(behandlingId)?.vurdering
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): RettighetsperiodeVurdering? {
+        return hentRettighetsperiodeGrunnlag(behandlingId, tidspunkt)?.vurdering
     }
 
     override fun kopier(fraBehandling: BehandlingId, tilBehandling: BehandlingId) {
-        val eksisterendeGrunnlag = hentHvisEksisterer(fraBehandling) ?: return
+        val eksisterendeGrunnlag = hentRettighetsperiodeGrunnlag(fraBehandling) ?: return
         lagreGrunnlag(tilBehandling, eksisterendeGrunnlag)
     }
 
     private fun lagreGrunnlag(behandlingId: BehandlingId, grunnlag: RettighetsperiodeGrunnlag) {
-        val eksisterendeGrunnlag = hentHvisEksisterer(behandlingId)
+        val eksisterendeGrunnlag = hentRettighetsperiodeGrunnlag(behandlingId)
         if (eksisterendeGrunnlag != null) {
             deaktiverGrunnlag(behandlingId)
         }
@@ -104,16 +106,18 @@ class VurderRettighetsperiodeRepositoryImpl(private val connection: DBConnection
         }
     }
 
-    private fun hentHvisEksisterer(behandlingId: BehandlingId): RettighetsperiodeGrunnlag? {
+    private fun hentRettighetsperiodeGrunnlag(
+        behandlingId: BehandlingId,
+        tidspunkt: LocalDateTime? = null
+    ): RettighetsperiodeGrunnlag? {
         val vurderingerId = connection.queryFirstOrNull<Long>(
             """
-            select vurderinger_id from rettighetsperiode_grunnlag
-            where behandling_id = ? and aktiv
-            limit 1
+            select vurderinger_id from ${grunnlagsutvalg("rettighetsperiode_grunnlag", tidspunkt, "opprettet")} g
         """.trimIndent()
         ) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 it.getLong("vurderinger_id")

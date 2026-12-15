@@ -8,12 +8,14 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.Re
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.Row
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
 import java.time.Instant
+import java.time.LocalDateTime
 
 class StønadsperiodeRepositoryImpl(private val connection: DBConnection) : StønadsperiodeRepository {
 
@@ -50,13 +52,14 @@ class StønadsperiodeRepositoryImpl(private val connection: DBConnection) : Stø
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): StønadsperiodeGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): StønadsperiodeGrunnlag? {
         val query = """
-            SELECT * FROM stonadsperiode_grunnlag WHERE behandling_id = ? AND aktiv = TRUE
+            SELECT * FROM ${grunnlagsutvalg("stonadsperiode_grunnlag", tidspunkt)} g
         """.trimIndent()
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper(::mapGrunnlag)
         }

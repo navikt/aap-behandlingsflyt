@@ -7,12 +7,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.formkrav.FormkravVarsel
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.formkrav.FormkravVurdering
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 object InMemoryFormkravRepository : FormkravRepository {
-    private val grunnlag = mutableMapOf<BehandlingId, FormkravGrunnlag>()
+    private val grunnlag = Grunnlagshistorikk<FormkravGrunnlag>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): FormkravGrunnlag? {
-        return grunnlag[behandlingId]
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): FormkravGrunnlag? {
+        return grunnlag.hentPåTidspunkt(behandlingId, tidspunkt)
     }
 
     override fun lagre(
@@ -29,7 +30,7 @@ object InMemoryFormkravRepository : FormkravRepository {
         behandlingId: BehandlingId,
         varsel: BrevbestillingReferanse
     ) {
-        grunnlag[behandlingId] = grunnlag.getValue(behandlingId).copy(varsel = FormkravVarsel(varsel))
+        grunnlag[behandlingId] = checkNotNull(grunnlag[behandlingId]).copy(varsel = FormkravVarsel(varsel))
     }
 
     override fun lagreFrist(
@@ -37,7 +38,7 @@ object InMemoryFormkravRepository : FormkravRepository {
         datoVarslet: LocalDate,
         svarfrist: LocalDate
     ) {
-        val eksisterendeGrunnlag = grunnlag.getValue(behandlingId)
+        val eksisterendeGrunnlag = checkNotNull(grunnlag[behandlingId])
         val varsel = checkNotNull(eksisterendeGrunnlag.varsel) {
             "[Utviklerfeil] Kan ikke lagre frist uten varsel"
         }
@@ -54,7 +55,7 @@ object InMemoryFormkravRepository : FormkravRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        TODO("Not yet implemented")
+        grunnlag.slett(behandlingId)
     }
 
 }

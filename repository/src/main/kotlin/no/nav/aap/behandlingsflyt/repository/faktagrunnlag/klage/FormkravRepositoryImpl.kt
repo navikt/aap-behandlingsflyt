@@ -5,12 +5,14 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.formkrav.FormkravGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.formkrav.FormkravRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.formkrav.FormkravVarsel
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.formkrav.FormkravVurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.Row
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class FormkravRepositoryImpl(private val connection: DBConnection) : FormkravRepository {
     private val log = LoggerFactory.getLogger(this::class.java)
@@ -21,18 +23,18 @@ class FormkravRepositoryImpl(private val connection: DBConnection) : FormkravRep
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): FormkravGrunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): FormkravGrunnlag? {
         val query = """
             SELECT * 
             FROM formkrav_vurdering fv
-            LEFT JOIN formkrav_grunnlag fg ON fv.id = fg.vurdering_id
+            JOIN ${grunnlagsutvalg("formkrav_grunnlag", tidspunkt)} fg ON fv.id = fg.vurdering_id
             LEFT JOIN avvist_formkrav_varsel afv ON afv.behandling_id = fg.behandling_id
-            WHERE fg.aktiv = true AND fg.behandling_id = ?
 
         """.trimIndent()
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper(::mapGrunnlag)
         }

@@ -3,11 +3,13 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.aktivitetsplikt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_9Grunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_9Repository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_9Vurdering
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.Row
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
 
 @Suppress("ClassName")
 class Aktivitetsplikt11_9RepositoryImpl(private val connection: DBConnection) : Aktivitetsplikt11_9Repository {
@@ -19,16 +21,16 @@ class Aktivitetsplikt11_9RepositoryImpl(private val connection: DBConnection) : 
         }
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): Aktivitetsplikt11_9Grunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): Aktivitetsplikt11_9Grunnlag? {
         val query = """
             select * 
-            from aktivitetsplikt_11_9_grunnlag g
-            where g.aktiv = true and g.behandling_id = ?
+            from ${grunnlagsutvalg("aktivitetsplikt_11_9_grunnlag", tidspunkt)} g
         """.trimIndent()
 
         return connection.queryFirstOrNull(query) {
             setParams {
-                setLong(1, behandlingId.toLong())
+                setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper(::mapGrunnlag)
         }

@@ -5,12 +5,14 @@ import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Repository
 import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Vurdering
 import no.nav.aap.behandlingsflyt.behandling.samordning.Ytelse
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.Kravreferanse
+import no.nav.aap.behandlingsflyt.repository.grunnlagsutvalg
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
 import java.time.Instant
+import java.time.LocalDateTime
 
 class Avslag11_27RepositoryImpl(private val connection: DBConnection) : Avslag11_27Repository {
 
@@ -44,7 +46,7 @@ class Avslag11_27RepositoryImpl(private val connection: DBConnection) : Avslag11
 
     }
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): Avslag11_27Grunnlag? {
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): Avslag11_27Grunnlag? {
         val vurderinger = connection.querySet(
             """
             SELECT
@@ -59,13 +61,13 @@ class Avslag11_27RepositoryImpl(private val connection: DBConnection) : Avslag11
                 v.vurdert_i_behandling                      AS v_vurdert_i_behandling,
                 v.vurdert_tidspunkt                         AS v_vurdert_tidspunkt,
                 v.vurdert_av                                AS v_vurdert_av
-            FROM avslag_11_27_grunnlag g
+            FROM ${grunnlagsutvalg("avslag_11_27_grunnlag", tidspunkt)} g
             LEFT JOIN avslag_11_27_vurdering v ON v.avslag_11_27_vurderinger_id = g.avslag_11_27_vurderinger_id
-            WHERE g.aktiv = true AND g.behandling_id = ?
         """.trimIndent()
         ) {
             setParams {
                 setLong(1, behandlingId.id)
+                if (tidspunkt != null) setLocalDateTime(2, tidspunkt)
             }
             setRowMapper {
                 Avslag11_27Vurdering(

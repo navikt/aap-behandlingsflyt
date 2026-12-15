@@ -4,13 +4,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.nay.Klageb
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.nay.KlagebehandlingNayRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.nay.KlagevurderingNay
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDateTime
 
 object ImMemoryKlagebehandlingNayRepository : KlagebehandlingNayRepository {
-    private val vurderinger = ConcurrentHashMap<BehandlingId, KlagevurderingNay>()
+    private val vurderinger = Grunnlagshistorikk<KlagevurderingNay>()
 
-    override fun hentHvisEksisterer(behandlingId: BehandlingId): KlagebehandlingNayGrunnlag? {
-        return vurderinger[behandlingId]?.let { KlagebehandlingNayGrunnlag(vurdering = it) }
+    override fun hentGrunnlag(behandlingId: BehandlingId, tidspunkt: LocalDateTime?): KlagebehandlingNayGrunnlag? {
+        return vurderinger.hentPåTidspunkt(behandlingId, tidspunkt)?.let { KlagebehandlingNayGrunnlag(vurdering = it) }
     }
 
     override fun lagre(behandlingId: BehandlingId, klagevurderingNay: KlagevurderingNay) {
@@ -26,6 +26,6 @@ object ImMemoryKlagebehandlingNayRepository : KlagebehandlingNayRepository {
     }
 
     override fun slett(behandlingId: BehandlingId) {
-        vurderinger.remove(behandlingId)
+        vurderinger.slett(behandlingId)
     }
 }
