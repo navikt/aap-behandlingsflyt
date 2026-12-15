@@ -47,12 +47,14 @@ class VedtakService(
      * og må telles. En behandling som ikke endrer rett, kan uansett ikke endre meldeplikten.
      */
     fun vedtakshistorikkForMeldeplikt(sak: Sak): List<VedtakMedRett> {
-        return behandlingRepository.hentAlleMedVedtakFor(sak.id, TypeBehandling.ytelseBehandlingstyper())
+        val behandlinger = behandlingRepository.hentAlleMedVedtakFor(sak.id, TypeBehandling.ytelseBehandlingstyper())
+        val underveisgrunnlag = underveisRepository.hentBulk(behandlinger.map { it.id })
+        return behandlinger
             .sortedBy { it.vedtakstidspunkt }
             .map { behandling ->
                 VedtakMedRett(
                     vedtakstidspunkt = behandling.vedtakstidspunkt,
-                    perioderMedRett = underveisRepository.hentHvisEksisterer(behandling.id)
+                    perioderMedRett = underveisgrunnlag[behandling.id]
                         ?.somTidslinje()
                         ?.mapValue { it.rettighetsType != null }
                         ?.filter { it.verdi }
