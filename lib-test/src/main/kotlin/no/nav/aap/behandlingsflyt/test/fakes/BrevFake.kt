@@ -35,6 +35,7 @@ import java.util.*
 class BrevFake : FakeServer() {
     private val brevStore = mutableMapOf<String, BrevbestillingResponse>()
     private val faktagrunnlagPerBestilling = mutableMapOf<UUID, Set<Faktagrunnlag>>()
+    private val saksnummerMedBestillinger = mutableMapOf<String, Set<UUID>>()
     private val mutex = Any()
 
     fun hentFaktagrunnlag(referanse: UUID): Set<Faktagrunnlag> =
@@ -72,6 +73,9 @@ class BrevFake : FakeServer() {
                         Status.UNDER_ARBEID
                     }
                     synchronized(mutex) {
+                        val bestillingerForSak = saksnummerMedBestillinger[request.saksnummer] ?: emptySet()
+                        saksnummerMedBestillinger[request.saksnummer] = bestillingerForSak + brevbestillingReferanse
+
                         brevStore.put(
                             request.unikReferanse, brevbestilling(
                                 brevbestillingReferanse = brevbestillingReferanse,
@@ -158,6 +162,10 @@ class BrevFake : FakeServer() {
                     """.trimIndent()
                     synchronized(mutex) {
                         faktagrunnlagPerBestilling[brevbestillingReferanse] = request.faktagrunnlag
+
+                        val bestillingerForSak = saksnummerMedBestillinger[request.saksnummer] ?: emptySet()
+                        saksnummerMedBestillinger[request.saksnummer] = bestillingerForSak + brevbestillingReferanse
+
                         brevStore.put(
                             request.unikReferanse, brevbestilling(
                                 brevbestillingReferanse = brevbestillingReferanse,
@@ -272,6 +280,14 @@ class BrevFake : FakeServer() {
                     val req = call.receive<KanDistribuereBrevRequest>()
                     val mottakerDistStatus = req.mottakerIdentListe.map { MottakerDistStatus(it, true) }
                     call.respond(HttpStatusCode.Accepted, KanDistribuereBrevReponse(mottakerDistStatus))
+                }
+                get("/brev/sak/{saksnummer}") {
+                    val saksnummer = call.pathParameters["saksnummer"]!!
+                    val brevbestillinger = synchronized(mutex) {
+                        val bestillingerForSak = saksnummerMedBestillinger[saksnummer] ?: emptySet()
+                        brevStore.values.filter { it.referanse in bestillingerForSak }
+                    }
+                    call.respond(brevbestillinger)
                 }
             }
         }
