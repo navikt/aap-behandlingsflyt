@@ -731,7 +731,7 @@ class BrevUtlederService(
             behandlingId = behandling.id,
             stansEllerOpphørFom = nySistePeriode.tom.plusDays(1)
         )
-        if (prioriterAvslagsårsakUtvideVedtakslengde(avslagsårsaker) != Avslagsårsak.ANNEN_FULL_YTELSE) {
+        if (avslagsårsaker != setOf(Avslagsårsak.ANNEN_FULL_YTELSE)) {
             return null
         }
 
