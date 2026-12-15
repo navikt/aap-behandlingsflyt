@@ -88,6 +88,38 @@ class AvklaringsbehovRepositoryTest {
     }
 
     @Test
+    fun `leser og skriver løsningsavtrykk`() {
+        dataSource.transaction { connection ->
+            val sak = sak(connection)
+            val behandling = finnEllerOpprettBehandling(connection, sak)
+            val repository = AvklaringsbehovRepositoryImpl(connection)
+            val avklaringsbehovene = Avklaringsbehovene(repository, behandling.id)
+            avklaringsbehovene.leggTil(
+                Definisjon.AVKLAR_SYKDOM,
+                StegType.AVKLAR_SYKDOM,
+                begrunnelse = "",
+                bruker = SYSTEMBRUKER,
+                perioderVedtaketBehøverVurdering = null,
+                perioderSomIkkeErTilstrekkeligVurdert = null,
+                perioderVilkåretErRelevant = null
+            )
+            avklaringsbehovene.løsAvklaringsbehov(
+                definisjon = Definisjon.AVKLAR_SYKDOM,
+                begrunnelse = "Godkjent",
+                endretAv = Bruker("Saksbehandler"),
+                kreverToTrinn = true,
+                løsningsavtrykk = "abc123"
+            )
+
+            val historikk = repository.hentAvklaringsbehovene(behandling.id)
+                .hentBehovForDefinisjon(Definisjon.AVKLAR_SYKDOM)!!
+                .historikk
+            assertThat(historikk.map { it.status }).containsExactly(Status.OPPRETTET, Status.AVSLUTTET)
+            assertThat(historikk.map { it.løsningsavtrykk }).containsExactly(null, "abc123")
+        }
+    }
+
+    @Test
     fun `løs avklaringsbehov skal avslutte avklaringsbehovet`() {
         dataSource.transaction { connection ->
             val sak = sak(connection)

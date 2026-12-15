@@ -16,6 +16,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingReferanseService
 import no.nav.aap.behandlingsflyt.tilgang.kanSaksbehandle
@@ -58,7 +59,12 @@ fun NormalOpenAPIRoute.fatteVedtakGrunnlagApi(
                     val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
                     val flyt = behandling.flyt()
 
-                    val vurderinger = beslutterVurdering(avklaringsbehovene, flyt)
+                    val vurderinger = beslutterVurdering(
+                        avklaringsbehovene,
+                        flyt,
+                        behandling.id,
+                        VurderingEndretService(repositoryProvider)
+                    )
                     val historikk = utledHistorikk(avklaringsbehovene)
 
                     val beslutter = historikk
@@ -172,23 +178,23 @@ private fun utledEndringerSidenSist(
 
 private fun beslutterVurdering(
     avklaringsbehovene: Avklaringsbehovene,
-    flyt: BehandlingFlyt
+    flyt: BehandlingFlyt,
+    behandlingId: BehandlingId,
+    vurderingEndretService: VurderingEndretService
 ): List<TotrinnsVurderingResponse> {
     return avklaringsbehovene
         .avklaringsbehovSomKreverToTrinn()
         .sortedWith(compareBy(flyt.stegComparator) { it.løsesISteg() })
-        .map { tilTotrinnsVurderingResponse(it) }
+        .map { tilTotrinnsVurderingResponse(it, behandlingId, vurderingEndretService) }
 }
 
-private fun tilTotrinnsVurderingResponse(it: Avklaringsbehov): TotrinnsVurderingResponse {
+private fun tilTotrinnsVurderingResponse(
+    it: Avklaringsbehov,
+    behandlingId: BehandlingId,
+    vurderingEndretService: VurderingEndretService
+): TotrinnsVurderingResponse {
     return if (it.erTotrinnsVurdert() || it.harVærtSendtTilbakeFraBeslutterTidligere()) {
-        val sisteVurdering =
-            it.aktivHistorikk.lastOrNull {
-                it.status in setOf(
-                    Status.SENDT_TILBAKE_FRA_BESLUTTER,
-                    Status.TOTRINNS_VURDERT
-                )
-            }
+        val sisteVurdering = it.sisteBeslutterVurdering()
 
         val godkjent = it.status() == Status.TOTRINNS_VURDERT
 
@@ -196,7 +202,7 @@ private fun tilTotrinnsVurderingResponse(it: Avklaringsbehov): TotrinnsVurdering
             definisjon = it.definisjon.kode,
             godkjent = godkjent,
             begrunnelse = sisteVurdering?.begrunnelse,
-            endretSidenSist = null, // brukes foreløpig bare i KS-vurderinger
+            endretSidenSist = vurderingEndretService.endretSidenSisteBeslutterVurdering(behandlingId, it),
             grunner = sisteVurdering?.årsakTilRetur.orEmpty(),
         )
     } else {

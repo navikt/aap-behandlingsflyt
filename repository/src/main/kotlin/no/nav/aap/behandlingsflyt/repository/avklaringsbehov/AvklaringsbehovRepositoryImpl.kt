@@ -159,8 +159,8 @@ class AvklaringsbehovRepositoryImpl(private val connection: DBConnection) : Avkl
         endring: Endring
     ) {
         val query = """
-            INSERT INTO AVKLARINGSBEHOV_ENDRING (avklaringsbehov_id, status, begrunnelse, frist, opprettet_av, opprettet_tid, venteaarsak, perioder_ugyldig_vurdering, perioder_krever_vurdering, perioder_kan_vurderes, grad_behov) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO AVKLARINGSBEHOV_ENDRING (avklaringsbehov_id, status, begrunnelse, frist, opprettet_av, opprettet_tid, venteaarsak, perioder_ugyldig_vurdering, perioder_krever_vurdering, perioder_kan_vurderes, grad_behov, losningsavtrykk) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent()
 
         val opprettetAv = endring.endretAv
@@ -178,6 +178,7 @@ class AvklaringsbehovRepositoryImpl(private val connection: DBConnection) : Avkl
                 setPeriodeArray(9, endring.perioderVedtaketBehøverVurdering?.toList())
                 setPeriodeArray(10, endring.perioderVilkåretErRelevant?.toList())
                 setEnumName(11, endring.gradBehov)
+                setString(12, endring.løsningsavtrykk)
             }
         }
         val queryPeriode = """
@@ -215,6 +216,7 @@ class AvklaringsbehovRepositoryImpl(private val connection: DBConnection) : Avkl
                 ae.perioder_krever_vurdering AS endring_perioder_krever_vurdering,
                 ae.perioder_kan_vurderes as endring_perioder_kan_vurderes,
                 ae.grad_behov as endring_grad_behov,
+                ae.losningsavtrykk AS endring_losningsavtrykk,
                 aea.endring_id AS retur_endring_id,
                 aea.aarsak_til_retur AS retur_aarsak,
                 aea.aarsak_til_retur_fritekst AS retur_aarsak_fritekst
@@ -261,6 +263,7 @@ class AvklaringsbehovRepositoryImpl(private val connection: DBConnection) : Avkl
                 ae.perioder_krever_vurdering AS endring_perioder_krever_vurdering,
                 ae.perioder_kan_vurderes AS endring_perioder_kan_vurderes,
                 ae.grad_behov AS endring_grad_behov,
+                ae.losningsavtrykk AS endring_losningsavtrykk,
                 aea.endring_id AS retur_endring_id,
                 aea.aarsak_til_retur AS retur_aarsak,
                 aea.aarsak_til_retur_fritekst AS retur_aarsak_fritekst
@@ -346,7 +349,8 @@ class AvklaringsbehovRepositoryImpl(private val connection: DBConnection) : Avkl
                     ?.toSet(),
                 perioderKanVurderes = row.getPeriodeArrayOrNull("endring_perioder_kan_vurderes")
                     ?.toSet(),
-                gradBehov = row.getEnumOrNull<GradBehov>("endring_grad_behov")
+                gradBehov = row.getEnumOrNull<GradBehov>("endring_grad_behov"),
+                løsningsavtrykk = row.getStringOrNull("endring_losningsavtrykk")
             )
         }
 
@@ -384,7 +388,8 @@ class AvklaringsbehovRepositoryImpl(private val connection: DBConnection) : Avkl
             perioderSomIkkeErTilstrekkeligVurdert = endring.perioderSomIkkeErTilstrekkeligVurdert,
             perioderVedtaketBehøverVurdering = endring.perioderVedtaketBehøverVurdering,
             perioderVilkåretErRelevant = endring.perioderKanVurderes,
-            gradBehov = endring.gradBehov
+            gradBehov = endring.gradBehov,
+            løsningsavtrykk = endring.løsningsavtrykk
         )
     }
 
@@ -408,7 +413,8 @@ class AvklaringsbehovRepositoryImpl(private val connection: DBConnection) : Avkl
         val perioderSomIkkeErTilstrekkeligVurdert: Set<Periode>?,
         val perioderVedtaketBehøverVurdering: Set<Periode>?,
         val perioderKanVurderes: Set<Periode>?,
-        val gradBehov: GradBehov?
+        val gradBehov: GradBehov?,
+        val løsningsavtrykk: String?
     )
 
     internal data class ÅrsakInternal(val endringId: Long, val årsak: ÅrsakTilReturKode, val årsakFritekst: String?)

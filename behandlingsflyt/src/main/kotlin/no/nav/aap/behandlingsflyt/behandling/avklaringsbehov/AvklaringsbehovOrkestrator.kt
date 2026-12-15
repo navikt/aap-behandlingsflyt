@@ -69,7 +69,8 @@ class AvklaringsbehovOrkestrator(
             avklaringsbehovLøsning.definisjon(),
             løsningsResultat.begrunnelse,
             bruker,
-            løsningsResultat.kreverToTrinn
+            løsningsResultat.kreverToTrinn,
+            Løsningsavtrykk.av(avklaringsbehovLøsning)
         )
         log.info("Løste avklaringsbehov[$definisjon] på behandling[${behandling.referanse}]")
 

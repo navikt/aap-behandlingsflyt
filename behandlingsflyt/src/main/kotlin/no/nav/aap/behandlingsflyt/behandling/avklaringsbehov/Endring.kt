@@ -32,7 +32,12 @@ data class Endring(
      * men som ikke nødvendigvis må vurderes i dette vedtaket
      */
     val perioderVilkåretErRelevant: Set<Periode>? = null,
-    val gradBehov: GradBehov? = null
+    val gradBehov: GradBehov? = null,
+    /**
+     * Avtrykk av løsningen saksbehandler sendte inn; se [Løsningsavtrykk]. Er null for endringer som ikke er
+     * en løsning, og for løsninger fra før avtrykket ble innført.
+     */
+    val løsningsavtrykk: String? = null
 ) : Comparable<Endring> {
 
     override fun compareTo(other: Endring): Int {

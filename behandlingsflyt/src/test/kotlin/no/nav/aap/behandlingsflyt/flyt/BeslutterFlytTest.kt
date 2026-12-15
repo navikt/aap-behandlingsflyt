@@ -1,5 +1,7 @@
 package no.nav.aap.behandlingsflyt.flyt
 
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovRepository
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.VurderingEndretService
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.AvklarSamordningGraderingLøsning
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.AvklarSykdomLøsning
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.FastsettBeregningstidspunktLøsning
@@ -16,7 +18,10 @@ import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
+import no.nav.aap.behandlingsflyt.repository.postgresRepositoryRegistry
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
+import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.verdityper.dokument.JournalpostId
@@ -284,6 +289,103 @@ class BeslutterFlytTest(val unleashGateway: KClass<UnleashGateway>) : AbstraktFl
 
         behandling.medKontekst {
             assertThat(this.behandling.aktivtSteg()).isEqualTo(StegType.AVKLAR_SYKDOM)
+        }
+    }
+
+    @Test
+    fun `endretSidenSist er false når saksbehandler sender inn samme løsning etter retur`() {
+        val behandling = sendTilBeslutterOgReturnerSamordning(gradering = 50)
+
+        behandling.løsAvklaringsBehov(samordningLøsning(gradering = 50))
+
+        assertThat(endretSidenSist(behandling, Definisjon.AVKLAR_SAMORDNING_GRADERING)).isFalse()
+    }
+
+    @Test
+    fun `endretSidenSist er true når saksbehandler endrer løsningen etter retur`() {
+        val behandling = sendTilBeslutterOgReturnerSamordning(gradering = 50)
+
+        behandling.løsAvklaringsBehov(samordningLøsning(gradering = 70))
+
+        assertThat(endretSidenSist(behandling, Definisjon.AVKLAR_SAMORDNING_GRADERING)).isTrue()
+    }
+
+    @Test
+    fun `endretSidenSist er true når sykdomsvurdering endres etter retur`() {
+        val fom = LocalDate.now()
+        val (_, behandling) = sendInnFørsteSøknad(mottattTidspunkt = fom.atStartOfDay())
+
+        behandling.løsSykdom(fom)
+            .løsBistand(fom)
+            .løsRefusjonskrav()
+            .løsSykdomsvurderingBrev()
+            .bekreftVurderinger()
+            .kvalitetssikre()
+            .løsBeregningstidspunkt()
+            .løsOppholdskrav(fom)
+            .løsAndreStatligeYtelser()
+            .løsAvklaringsBehov(ForeslåVedtakLøsning())
+            .beslutterGodkjennerIkke(underkjennVurderinger = listOf(Definisjon.AVKLAR_SYKDOM))
+            .løsAvklaringsBehov(
+                AvklarSykdomLøsning(
+                    løsningerForPerioder = listOf(
+                        SykdomsvurderingLøsningDto(
+                            begrunnelse = "Endret begrunnelse etter retur",
+                            dokumenterBruktIVurdering = listOf(JournalpostId("1231o9024")),
+                            harSkadeSykdomEllerLyte = true,
+                            erSkadeSykdomEllerLyteVesentligdel = true,
+                            erNedsettelseIArbeidsevneMerEnnHalvparten = true,
+                            erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = null,
+                            harNedsattArbeidsevne = ArbeidsevneNedsattValg.JA,
+                            yrkesskadeBegrunnelse = null,
+                            fom = fom,
+                            tom = null
+                        )
+                    )
+                )
+            )
+            .let { assertThat(endretSidenSist(it, Definisjon.AVKLAR_SYKDOM)).isTrue() }
+    }
+
+    private fun sendTilBeslutterOgReturnerSamordning(gradering: Int): Behandling {
+        val fom = LocalDate.now()
+        val (_, behandling) = sendInnFørsteSøknad(mottattTidspunkt = fom.atStartOfDay())
+
+        return behandling.løsSykdom(fom)
+            .løsBistand(fom)
+            .løsRefusjonskrav()
+            .løsSykdomsvurderingBrev()
+            .bekreftVurderinger()
+            .kvalitetssikre()
+            .løsBeregningstidspunkt()
+            .løsOppholdskrav(fom)
+            .løsAvklaringsBehov(samordningLøsning(gradering))
+            .løsAndreStatligeYtelser()
+            .løsAvklaringsBehov(ForeslåVedtakLøsning())
+            .beslutterGodkjennerIkke(underkjennVurderinger = listOf(Definisjon.AVKLAR_SAMORDNING_GRADERING))
+    }
+
+    private fun samordningLøsning(gradering: Int) = AvklarSamordningGraderingLøsning(
+        VurderingerForSamordning(
+            begrunnelse = "Sykepengervurdering",
+            vurderteSamordningerData = listOf(
+                SamordningVurderingData(
+                    ytelseType = Ytelse.SYKEPENGER,
+                    periode = Periode(fom = LocalDate.now(), tom = LocalDate.now().plusDays(5)),
+                    gradering = gradering,
+                    manuell = true
+                )
+            ),
+        )
+    )
+
+    private fun endretSidenSist(behandling: Behandling, definisjon: Definisjon): Boolean? {
+        return dataSource.transaction(readOnly = true) { connection ->
+            val repositoryProvider = postgresRepositoryRegistry.provider(connection)
+            val avklaringsbehov = repositoryProvider.provide<AvklaringsbehovRepository>()
+                .hentAvklaringsbehovene(behandling.id)
+                .hentBehovForDefinisjon(definisjon)!!
+            VurderingEndretService(repositoryProvider).endretSidenSisteBeslutterVurdering(behandling.id, avklaringsbehov)
         }
     }
 

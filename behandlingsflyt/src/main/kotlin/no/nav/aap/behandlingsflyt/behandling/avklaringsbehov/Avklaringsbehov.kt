@@ -227,19 +227,36 @@ class Avklaringsbehov(
         return definisjon.skalLøsesISteg(stegType, funnetISteg) && måLøses()
     }
 
-    internal fun løs(begrunnelse: String, endretAv: Bruker) {
-        løs(begrunnelse, endretAv, definisjon.kreverToTrinn)
+    internal fun løs(begrunnelse: String, endretAv: Bruker, løsningsavtrykk: String? = null) {
+        løs(begrunnelse, endretAv, definisjon.kreverToTrinn, løsningsavtrykk)
     }
 
-    internal fun løs(begrunnelse: String, endretAv: Bruker, kreverToTrinn: Boolean) {
+    internal fun løs(
+        begrunnelse: String,
+        endretAv: Bruker,
+        kreverToTrinn: Boolean,
+        løsningsavtrykk: String? = null
+    ) {
         if (this.kreverToTrinn != true) {
             this.kreverToTrinn = kreverToTrinn
         }
         historikk.add(
             Endring(
-                status = Status.AVSLUTTET, begrunnelse = begrunnelse, endretAv = endretAv
+                status = Status.AVSLUTTET,
+                begrunnelse = begrunnelse,
+                endretAv = endretAv,
+                løsningsavtrykk = løsningsavtrykk
             )
         )
+    }
+
+    /**
+     * Siste vurdering fra beslutter (godkjenning eller retur) i aktiv historikk.
+     */
+    fun sisteBeslutterVurdering(): Endring? {
+        return aktivHistorikk.lastOrNull {
+            it.status == Status.SENDT_TILBAKE_FRA_BESLUTTER || it.status == Status.TOTRINNS_VURDERT
+        }
     }
 
     internal fun avbryt() {

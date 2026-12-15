@@ -27,6 +27,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.erFunksjone
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrevRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.lookup.repository.RepositoryProvider
 import java.time.LocalDateTime
@@ -110,6 +111,28 @@ class VurderingEndretService(
         val sjekk = sjekker[avklaringsbehov.definisjon]
             ?: return null
         return sjekk.harEndring(behandlingId, tidspunkt)
+    }
+
+    /**
+     * Er vurderingen endret siden beslutter sist returnerte eller godkjente den?
+     * Returnerer null når det ikke kan avgjøres, for eksempel når ingen beslutter har vurdert ennå,
+     * eller når løsningen er fra før [Løsningsavtrykk] ble lagret.
+     */
+    fun endretSidenSisteBeslutterVurdering(behandlingId: BehandlingId, avklaringsbehov: Avklaringsbehov): Boolean? {
+        val beslutterVurdering = avklaringsbehov.sisteBeslutterVurdering() ?: return null
+
+        if (avklaringsbehov.definisjon in sjekker) {
+            return endretSidenTidspunkt(behandlingId, avklaringsbehov, beslutterVurdering.tidsstempel)
+        }
+
+        val løsninger = avklaringsbehov.aktivHistorikk.filter {
+            it.status == Status.AVSLUTTET && it.løsningsavtrykk != null
+        }
+        val avtrykkVedBeslutterVurdering = løsninger
+            .lastOrNull { it.tidsstempel <= beslutterVurdering.tidsstempel }
+            ?.løsningsavtrykk
+            ?: return null
+        return løsninger.last().løsningsavtrykk != avtrykkVedBeslutterVurdering
     }
 }
 

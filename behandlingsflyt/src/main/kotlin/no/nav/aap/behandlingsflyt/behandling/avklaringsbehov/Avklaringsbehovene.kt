@@ -27,13 +27,19 @@ class Avklaringsbehovene(
         definisjon: Definisjon,
         begrunnelse: String,
         endretAv: Bruker,
-        kreverToTrinn: Boolean? = null
+        kreverToTrinn: Boolean? = null,
+        løsningsavtrykk: String? = null
     ) {
         val avklaringsbehov = alle().single { it.definisjon == definisjon }
         if (kreverToTrinn == null) {
-            avklaringsbehov.løs(begrunnelse, endretAv = endretAv)
+            avklaringsbehov.løs(begrunnelse, endretAv = endretAv, løsningsavtrykk = løsningsavtrykk)
         } else {
-            avklaringsbehov.løs(begrunnelse = begrunnelse, endretAv = endretAv, kreverToTrinn = kreverToTrinn)
+            avklaringsbehov.løs(
+                begrunnelse = begrunnelse,
+                endretAv = endretAv,
+                kreverToTrinn = kreverToTrinn,
+                løsningsavtrykk = løsningsavtrykk
+            )
             repository.kreverToTrinn(avklaringsbehov.id, kreverToTrinn)
         }
         repository.endre(avklaringsbehov.id, avklaringsbehov.historikk.last())
