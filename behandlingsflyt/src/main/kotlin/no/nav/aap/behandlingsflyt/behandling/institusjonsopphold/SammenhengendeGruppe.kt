@@ -9,6 +9,9 @@ data class SammenhengendeGruppe<T>(val elementer: List<T>, val periode: Periode)
 
 typealias SammenhengendeOppholdGruppe = SammenhengendeGruppe<Segment<Institusjon>>
 
+internal fun oppholdErSammenhengende(periode: Periode, nesteFom: LocalDate): Boolean =
+    !nesteFom.isAfter(periode.tom) || nesteFom.minusDays(1) == periode.tom
+
 fun <T> grupperSammenhengende(
     elementer: List<T>,
     fom: (T) -> LocalDate,
