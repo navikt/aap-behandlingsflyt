@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * Regler for manuell kravvurdering. Forkortelsene K1–K6 og A1–A2 brukes i KDoc, tester og kommentarer.
+ * Regler for manuell kravvurdering. Forkortelsene K1–K7 og A1–A2 brukes i KDoc, tester og kommentarer.
  *
  * | Regel | Innhold                                                                                      | Metode                                  |
  * |-------|----------------------------------------------------------------------------------------------|-----------------------------------------|
@@ -20,6 +20,7 @@ import java.time.format.DateTimeFormatter
  * | K4    | Krav krysser ikke hverandre: tidligere søknadsdato gir tidligere `muligRettFra`              | [validerKravKrysserIkke]                |
  * | K5    | `muligRettFra` er aldri senere enn søknadsdato                                               | [validerRelevantKrav]                   |
  * | K6    | Migrert krav og søknadskrav gjelder ikke samtidig                                            | [validerIkkeBådeMigrertKravOgSøknadKrav]|
+ * | K7    | Endret søknadsdato (§ 22-13 femte ledd) er strengt før mottatt dato                          | [validerRelevantKrav]                   |
  * | A1    | Maks ett relevant krav uten avslag etter § 11-27                                             | [validerAvslag11_27MotKrav]             |
  * | A2    | Et slikt krav er kravet med senest søknadsdato                                               | [validerAvslag11_27MotKrav]             |
  *
@@ -27,21 +28,41 @@ import java.time.format.DateTimeFormatter
  * Kravløseren sjekker ikke antall ikke-avslåtte krav (A1–A2): det gjøres i steget for § 11-27.
  */
 object KravValidering {
-    fun erKravVurderingTilstrekkeligVurdert(søknaderIBehandling: Set<MottattDokument>, kravVurderinger: Set<KravVurdering>): Boolean {
+    fun erKravVurderingTilstrekkeligVurdert(
+        søknaderIBehandling: Set<MottattDokument>,
+        kravVurderinger: Set<KravVurdering>
+    ): Boolean {
         val erAlleSøknaderIBehandlingVurdert =
             søknaderIBehandling.all { søknad -> kravVurderinger.any { it.forJournalpostId(søknad.referanse.asJournalpostId) } }
 
         return erAlleSøknaderIBehandlingVurdert
     }
 
-    /** K5: `muligRettFra` er aldri senere enn søknadsdato. Sjekker også at søknadsdato stemmer med mottatt dato. */
+    /**
+     * K5: `muligRettFra` er aldri senere enn søknadsdato.
+     * K7: Søknadsdato endret etter § 22-13 femte ledd er strengt før mottatt dato. Gjelder bare når søknaden finnes.
+     * Sjekker også at søknadsdato stemmer med mottatt dato når årsaken er [SøknadsdatoÅrsak.SøknadMottatt].
+     */
     fun validerRelevantKrav(
         vurdering: RelevantSøknadKrav,
         søknadForVurdering: MottattDokument?
     ) {
         if (søknadForVurdering != null) {
-            if (vurdering.søknadsdato.årsak == SøknadsdatoÅrsak.SøknadMottatt && søknadForVurdering.mottattTidspunkt.toLocalDate() != vurdering.søknadsdato.dato) {
-                throw UgyldigForespørselException("Søknadsdato for krav må være lik mottatt dato for den digitaliserte søknaden.")
+            val mottattDato = søknadForVurdering.mottattTidspunkt.toLocalDate()
+            val søknadsdato = vurdering.søknadsdato
+            when (søknadsdato.årsak) {
+                SøknadsdatoÅrsak.SøknadMottatt -> if (mottattDato != søknadsdato.dato) {
+                    throw UgyldigForespørselException("Datoen er ulik datoen søknaden ble mottatt.")
+                }
+
+                SøknadsdatoÅrsak.BrukerHarSøktTidligere, SøknadsdatoÅrsak.FeilregistrertSøknadsdato -> if (!søknadsdato.dato.isBefore(
+                        mottattDato
+                    )
+                ) {
+                    throw UgyldigForespørselException(
+                        "Søknadsdatoen ved § 22-13 5. ledd må være før datoen journalposten ble mottatt (${mottattDato.norsk()})."
+                    )
+                }
             }
         }
         val overstyrMuligRettFra = vurdering.overstyrMuligRettFra
@@ -69,7 +90,7 @@ object KravValidering {
         }
 
         // TODO: Midlertidig fordi vi kun støtter å migrere 1 type kvote enn så lenge
-        if(vurdering.rettighetstype != MigrertRettighetstype.ORDINÆR) {
+        if (vurdering.rettighetstype != MigrertRettighetstype.ORDINÆR) {
             throw UgyldigForespørselException("Kelvin støtter kun å migrere rettighetstype ORDINÆR.")
         }
     }

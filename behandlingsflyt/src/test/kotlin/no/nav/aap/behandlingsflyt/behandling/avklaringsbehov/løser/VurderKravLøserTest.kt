@@ -760,14 +760,34 @@ class VurderKravLøserTest {
         assertThat(exception.message).isEqualTo("Søknaden med tidligst søknadsdato kan ikke være en tilleggsopplysning.")
     }
 
+    @Test
+    fun `K7 løseren avviser BrukerHarSøktTidligere med dato lik mottatt dato`() {
+        val sak = opprettInMemorySak()
+        val behandlingId = BehandlingId(Random.nextLong())
+        InMemoryMottattDokumentRepository.lagre(
+            mottattDokument(behandlingId, sak.id, "K7A", (10 februar 2026).atStartOfDay())
+        )
+
+        val exception = assertThrows<UgyldigForespørselException> {
+            løser.løs(
+                kontekst(sak.id, behandlingId),
+                VurderKravLøsning(setOf(relevantDto("K7A", 10 februar 2026, årsak = SøknadsdatoÅrsak.BrukerHarSøktTidligere)))
+            )
+        }
+
+        assertThat(exception.message)
+            .isEqualTo("Søknadsdatoen ved § 22-13 5. ledd må være før datoen journalposten ble mottatt (10.02.2026).")
+    }
+
     private fun relevantDto(
         journalpostId: String,
         søknadsdato: LocalDate,
         overstyrMuligRettFra: OverstyrMuligRettFra? = null,
+        årsak: SøknadsdatoÅrsak = SøknadsdatoÅrsak.SøknadMottatt,
     ) = RelevantKravLøsningDto(
         journalpostId = JournalpostId(journalpostId),
         begrunnelse = "Test",
-        søknadsdato = Søknadsdato(søknadsdato, SøknadsdatoÅrsak.SøknadMottatt, "Test"),
+        søknadsdato = Søknadsdato(søknadsdato, årsak, "Test"),
         overstyrMuligRettFra = overstyrMuligRettFra,
     )
 
