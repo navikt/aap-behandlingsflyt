@@ -27,35 +27,24 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.erFunksjone
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrevRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
 import no.nav.aap.behandlingsflyt.faktagrunnlag.HistoriskGrunnlag
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.lookup.repository.RepositoryProvider
 import java.time.LocalDateTime
 
-class VurderingEndretService(
-    private val sykdomsvurderingForBrevRepository: SykdomsvurderingForBrevRepository,
-    private val sykdomRepository: SykdomRepository,
-    private val bistandRepository: BistandRepository,
-    private val meldepliktRepository: MeldepliktRepository,
-    private val arbeidsopptrappingRepository: ArbeidsopptrappingRepository,
-    private val overgangUføreRepository: OvergangUføreRepository,
-    private val etableringEgenVirksomhetRepository: EtableringEgenVirksomhetRepository,
-    private val arbeidsevneRepository: ArbeidsevneRepository,
-    private val overgangArbeidRepository: OvergangArbeidRepository
-) {
-    constructor(repositoryProvider: RepositoryProvider) : this(
-        sykdomsvurderingForBrevRepository = repositoryProvider.provide(),
-        sykdomRepository = repositoryProvider.provide(),
-        bistandRepository = repositoryProvider.provide(),
-        meldepliktRepository = repositoryProvider.provide(),
-        arbeidsopptrappingRepository = repositoryProvider.provide(),
-        overgangUføreRepository = repositoryProvider.provide(),
-        etableringEgenVirksomhetRepository = repositoryProvider.provide(),
-        arbeidsevneRepository = repositoryProvider.provide(),
-        overgangArbeidRepository = repositoryProvider.provide()
-    )
+class VurderingEndretService(repositoryProvider: RepositoryProvider) {
+    private val sykdomsvurderingForBrevRepository = repositoryProvider.provide<SykdomsvurderingForBrevRepository>()
+    private val sykdomRepository = repositoryProvider.provide<SykdomRepository>()
+    private val bistandRepository = repositoryProvider.provide<BistandRepository>()
+    private val meldepliktRepository = repositoryProvider.provide<MeldepliktRepository>()
+    private val arbeidsopptrappingRepository = repositoryProvider.provide<ArbeidsopptrappingRepository>()
+    private val overgangUføreRepository = repositoryProvider.provide<OvergangUføreRepository>()
+    private val etableringEgenVirksomhetRepository = repositoryProvider.provide<EtableringEgenVirksomhetRepository>()
+    private val arbeidsevneRepository = repositoryProvider.provide<ArbeidsevneRepository>()
+    private val overgangArbeidRepository = repositoryProvider.provide<OvergangArbeidRepository>()
 
-    private val sjekker: Map<Definisjon, EndretSjekk<*>> = mapOf(
+    private val kvalitetssikringssjekker: Map<Definisjon, EndretSjekk<*>> = mapOf(
         Definisjon.AVKLAR_SYKDOM to EndretSjekk(
             hentPåTidspunkt = sykdomRepository::hentSykdomsvurderingerPåTidspunkt,
             hentNåværende = { sykdomRepository.hentHvisEksisterer(it)?.sykdomsvurderinger },
@@ -103,14 +92,36 @@ class VurderingEndretService(
         )
     )
 
+    private val øvrigeSjekker by lazy {
+        samordningOgBeregningSjekker(repositoryProvider) + vilkårSjekker(repositoryProvider) +
+                kravKlageOgAktivitetspliktSjekker(repositoryProvider) +
+                barnOgInstitusjonSjekker(repositoryProvider)
+    }
+
     fun endretSidenTidspunkt(
         behandlingId: BehandlingId,
         avklaringsbehov: Avklaringsbehov,
         tidspunkt: LocalDateTime
+    ): Boolean? = kvalitetssikringssjekker[avklaringsbehov.definisjon]?.harEndring(behandlingId, tidspunkt)
+
+    fun endretSidenSisteBeslutterrunde(
+        behandlingId: BehandlingId,
+        avklaringsbehov: Avklaringsbehov,
+        sisteBeslutterrunde: LocalDateTime?
     ): Boolean? {
-        val sjekk = sjekker[avklaringsbehov.definisjon]
-            ?: return null
-        return sjekk.harEndring(behandlingId, tidspunkt)
+        if (sisteBeslutterrunde == null) return null
+
+        val definisjon = avklaringsbehov.definisjon
+        val sjekk = kvalitetssikringssjekker[definisjon] ?: øvrigeSjekker[definisjon] ?: return null
+        // Et nytilkommet behov kan ha arvet faglig identisk grunnlag fra forrige behandling.
+        val varLøstVedForrigeRunde = avklaringsbehov.historikk
+            .filter { it.tidsstempel <= sisteBeslutterrunde }
+            .takeLastWhile { it.status != Status.AVBRUTT }
+            .any { it.status == Status.AVSLUTTET }
+        if (!varLøstVedForrigeRunde && avklaringsbehov.aktivHistorikk.any { it.status == Status.AVSLUTTET }) {
+            return true
+        }
+        return sjekk.harEndring(behandlingId, sisteBeslutterrunde)
     }
 }
 

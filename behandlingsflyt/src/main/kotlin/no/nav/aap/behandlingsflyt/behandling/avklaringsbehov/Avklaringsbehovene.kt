@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov
 
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
+import no.nav.aap.behandlingsflyt.erSystembruker
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.ÅrsakTilSettPåVent
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.GradBehov
@@ -421,6 +422,13 @@ class Avklaringsbehovene(
                 Status.SENDT_TILBAKE_FRA_KVALITETSSIKRER
             )
         }?.maxByOrNull { it.tidsstempel }
+    }
+
+    /** Ved delvis retur får bare de returnerte behovene beslutterstatus, men hele runden er vurdert. */
+    fun tidspunktForSisteBeslutterrunde(): LocalDateTime? {
+        return hentBehovForDefinisjon(Definisjon.FATTE_VEDTAK)?.historikk
+            ?.lastOrNull { it.status == Status.AVSLUTTET && !it.endretAv.erSystembruker() }
+            ?.tidsstempel
     }
 
     fun hentNyesteBeslutningGittDefinisjon(definisjon: Definisjon): Endring? {
