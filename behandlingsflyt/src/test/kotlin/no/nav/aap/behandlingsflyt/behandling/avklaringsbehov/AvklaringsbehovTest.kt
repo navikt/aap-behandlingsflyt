@@ -237,6 +237,20 @@ class AvklaringsbehovTest {
     }
 
     @Test
+    fun `bare manuelle løsninger etter tidspunktet og i aktiv historikk teller`() {
+        val behov = Avklaringsbehov(
+            id = 1, definisjon = Definisjon.AVKLAR_SYKDOM, funnetISteg = StegType.AVKLAR_SYKDOM, kreverToTrinn = true
+        )
+        behov.løs("Oppfylt", Bruker("Z123456"))
+        val løst = behov.sistAvsluttet()
+        assertThat(behov.erManueltLøst(etter = løst)).isFalse()
+        assertThat(behov.erManueltLøst(etter = løst.minusNanos(1))).isTrue()
+
+        behov.avbryt()
+        assertThat(behov.erManueltLøst(etter = løst.minusNanos(1))).isFalse()
+    }
+
+    @Test
     fun `behov avsluttet av systemet regnes ikke som manuelt løst`() {
         assertThat(behovAvsluttetAv(Definisjon.AVKLAR_SYKDOM, SYSTEMBRUKER).erManueltLøst()).isFalse()
     }
