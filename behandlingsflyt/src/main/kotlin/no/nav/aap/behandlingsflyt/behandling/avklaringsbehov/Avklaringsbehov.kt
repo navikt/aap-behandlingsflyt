@@ -274,9 +274,10 @@ class Avklaringsbehov(
         return aktivHistorikk.any { it.status == Status.AVSLUTTET }
     }
 
-    fun erManueltLøst(): Boolean {
-        return !definisjon.erVentebehov() &&
-                aktivHistorikk.any { it.status == Status.AVSLUTTET && !it.endretAv.erSystembruker() }
+    fun erManueltLøst(etter: LocalDateTime? = null): Boolean {
+        return !definisjon.erVentebehov() && aktivHistorikk.any {
+            it.status == Status.AVSLUTTET && !it.endretAv.erSystembruker() && (etter == null || it.tidsstempel > etter)
+        }
     }
 
     fun sistAvsluttet(): LocalDateTime {

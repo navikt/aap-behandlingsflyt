@@ -61,8 +61,9 @@ fun NormalOpenAPIRoute.fatteVedtakGrunnlagApi(
                     val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
                     val flyt = behandling.flyt()
 
-                    val vurderinger = beslutterVurdering(avklaringsbehovene, flyt)
                     val historikk = utledHistorikk(avklaringsbehovene)
+                    val sisteBeslutterrunde = historikk.lastOrNull { it.erManuellBeslutning() }?.tidspunkt
+                    val vurderinger = beslutterVurdering(avklaringsbehovene, flyt, sisteBeslutterrunde)
 
                     val beslutter = historikk
                         .filter { it.aksjon == Aksjon.FATTET_VEDTAK }
@@ -175,15 +176,19 @@ private fun utledEndringerSidenSist(
 
 private fun beslutterVurdering(
     avklaringsbehovene: Avklaringsbehovene,
-    flyt: BehandlingFlyt
+    flyt: BehandlingFlyt,
+    sisteBeslutterrunde: LocalDateTime?
 ): List<TotrinnsVurderingResponse> {
     return avklaringsbehovene
         .avklaringsbehovSomKreverToTrinn()
         .sortedWith(compareBy(flyt.stegComparator) { it.løsesISteg() })
-        .map { tilTotrinnsVurderingResponse(it) }
+        .map { behov ->
+            val endretSidenSist = sisteBeslutterrunde?.let { behov.erManueltLøst(etter = it) }
+            tilTotrinnsVurderingResponse(behov, endretSidenSist)
+        }
 }
 
-private fun tilTotrinnsVurderingResponse(it: Avklaringsbehov): TotrinnsVurderingResponse {
+private fun tilTotrinnsVurderingResponse(it: Avklaringsbehov, endretSidenSist: Boolean?): TotrinnsVurderingResponse {
     return if (it.erTotrinnsVurdert() || it.harVærtSendtTilbakeFraBeslutterTidligere()) {
         val sisteVurdering =
             it.aktivHistorikk.lastOrNull {
@@ -199,16 +204,16 @@ private fun tilTotrinnsVurderingResponse(it: Avklaringsbehov): TotrinnsVurdering
             definisjon = it.definisjon.kode,
             godkjent = godkjent,
             begrunnelse = sisteVurdering?.begrunnelse,
-            endretSidenSist = null, // brukes foreløpig bare i KS-vurderinger
+            endretSidenSist = endretSidenSist,
             grunner = sisteVurdering?.årsakTilRetur.orEmpty(),
         )
     } else {
         TotrinnsVurderingResponse(
-            it.definisjon.kode,
-            null,
-            null,
-            null,
-            emptyList()
+            definisjon = it.definisjon.kode,
+            godkjent = null,
+            begrunnelse = null,
+            endretSidenSist = endretSidenSist,
+            grunner = emptyList()
         )
     }
 }
