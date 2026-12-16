@@ -100,7 +100,7 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                     ?.manuelleInntekter.orEmpty().map {
                         Oppsummeringsvurdering(
                             it.månedsPeriode ?: Periode(it.år.atDay(1), it.år.atMonth(12).atEndOfMonth()),
-                            VurderingStatus.OVERSKREVET, it.begrunnelse, it.vurdertAv, it.opprettet.tilInstant(),
+                            null, it.begrunnelse, it.vurdertAv, it.opprettet.tilInstant(),
                             gruppe = it.år, innhold = it.tilInnhold()
                         )
                     }

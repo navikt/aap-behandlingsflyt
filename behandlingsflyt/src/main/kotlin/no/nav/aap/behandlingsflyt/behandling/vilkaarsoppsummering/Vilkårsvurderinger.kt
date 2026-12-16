@@ -101,7 +101,7 @@ internal class Vilkårsvurderinger(
 
             Definisjon.FASTSETT_ARBEIDSEVNE ->
                 repositories.provide<ArbeidsevneRepository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
-                    .map { it.tilOppsummering(VurderingStatus.OVERSKREVET, it.begrunnelse, it.tilInnhold()) }
+                    .map { it.tilOppsummering(null, it.begrunnelse, it.tilInnhold()) }
 
             Definisjon.ARBEIDSOPPTRAPPING ->
                 repositories.provide<ArbeidsopptrappingRepository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
