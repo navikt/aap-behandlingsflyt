@@ -7,12 +7,14 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.Ident
 import no.nav.aap.brev.kontrakt.Brev
 import no.nav.aap.brev.kontrakt.BrevbestillingResponse
 import no.nav.aap.brev.kontrakt.BrevdataDto
+import no.nav.aap.brev.kontrakt.ForenkletBrevbestillingResponse
 import no.nav.aap.brev.kontrakt.MottakerDistStatus
 import no.nav.aap.brev.kontrakt.MottakerDto
 import no.nav.aap.brev.kontrakt.Signatur
 import no.nav.aap.brev.kontrakt.SignaturGrunnlag
 import no.nav.aap.brev.kontrakt.Vedlegg
 import no.nav.aap.komponenter.gateway.Gateway
+import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.OidcToken
 import java.io.InputStream
 
 interface BrevbestillingGateway : Gateway {
@@ -34,6 +36,8 @@ interface BrevbestillingGateway : Gateway {
     fun oppdaterMottakere(referanse: BrevbestillingReferanse, mottaker: MottakerDto, kopimottaker: MottakerDto? = null)
 
     fun hent(bestillingReferanse: BrevbestillingReferanse): BrevbestillingResponse
+
+    fun hentBrevForSak(saksnummer: Saksnummer, brukertoken: OidcToken): List<ForenkletBrevbestillingResponse>
 
     fun oppdater(bestillingReferanse: BrevbestillingReferanse, brev: Brev)
 
