@@ -493,7 +493,9 @@ class ForeslåVedtakApiTest : BaseApiTest() {
                 foreslaaVedtakApi(
                     MockDataSource(),
                     inMemoryRepositoryRegistry,
-                    createGatewayProvider { }
+                    createGatewayProvider {
+                        register<no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash>()
+                    }
                 )
             }
             val response =
