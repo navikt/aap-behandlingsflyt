@@ -52,6 +52,7 @@ class ForutgåendeMedlemskapRettighetsperiodeFlytTest :
             .løsSykdomsvurderingBrev()
             .bekreftVurderinger()
             .løsBeregningstidspunkt()
+            .løsFastsettManuellInntekt()
             .løsOppholdskrav(nyStartDato)
             .løsAndreStatligeYtelser()
 
