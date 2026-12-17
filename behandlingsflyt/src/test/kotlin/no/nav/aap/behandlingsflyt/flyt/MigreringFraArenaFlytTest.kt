@@ -92,9 +92,7 @@ class MigreringFraArenaFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleas
             .løsLovvalg(startDato, medlem = true)
             .løsSykdom(startDato, erOppfylt = true)
             .løsBistand(startDato, erOppfylt = true)
-            .løsRefusjonskrav()
             .bekreftVurderinger()
-            .kvalitetssikre()
             .løsBeregningstidspunkt(startDato)
             .løsFastsettManuellInntekt()
             .løsForutgåendeMedlemskap(startDato)
@@ -225,9 +223,7 @@ class MigreringFraArenaFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleas
             .løsLovvalg(startDato, medlem = true)
             .løsSykdom(startDato, erOppfylt = true)
             .løsBistand(startDato, erOppfylt = true)
-            .løsRefusjonskrav()
             .bekreftVurderinger()
-            .kvalitetssikre()
             .løsBeregningstidspunkt(startDato)
             .løsFastsettManuellInntekt()
             .løsForutgåendeMedlemskap(startDato)
@@ -281,7 +277,7 @@ class MigreringFraArenaFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleas
                 val sykdomRepository: SykdomRepository = repositoryProvider.provide()
                 val vurderinger = sykdomRepository.hentHvisEksisterer(behandling.id)?.sykdomsvurderinger
 
-                assertThat(behandling.aktivtSteg()).isEqualTo(StegType.REFUSJON_KRAV)
+                assertThat(behandling.aktivtSteg()).isEqualTo(StegType.FASTSETT_BEREGNINGSTIDSPUNKT)
 
                 assertThat(vurderinger).hasSize(1)
                 val vurdering = vurderinger!!.single()
@@ -371,9 +367,7 @@ class MigreringFraArenaFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleas
             .løsLovvalg(startDato, medlem = true)
             .løsSykdom(startDato, erOppfylt = true)
             .løsBistand(startDato, erOppfylt = true)
-            .løsRefusjonskrav()
             .bekreftVurderinger()
-            .kvalitetssikre()
             .løsBeregningstidspunkt(startDato)
             .løsFastsettManuellInntekt()
             .løsForutgåendeMedlemskap(startDato)
@@ -424,9 +418,7 @@ class MigreringFraArenaFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleas
             .løsLovvalg(startDato, medlem = true)
             .løsSykdom(startDato, erOppfylt = true)
             .løsBistand(startDato, erOppfylt = true)
-            .løsRefusjonskrav()
             .bekreftVurderinger()
-            .kvalitetssikre()
             .løsBeregningstidspunkt(startDato)
             .løsFastsettManuellInntekt()
             .medKontekst {
@@ -476,9 +468,7 @@ class MigreringFraArenaFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleas
             .løsLovvalg(startDato, medlem = true)
             .løsSykdom(startDato, erOppfylt = true)
             .løsBistand(startDato, erOppfylt = true)
-            .løsRefusjonskrav()
             .bekreftVurderinger()
-            .kvalitetssikre()
             .løsBeregningstidspunkt(startDato)
             .løsFastsettManuellInntekt()
             .løsForutgåendeMedlemskap(startDato)
@@ -531,9 +521,7 @@ class MigreringFraArenaFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnleas
             .løsLovvalg(startDato, medlem = true)
             .løsSykdom(startDato, erOppfylt = true)
             .løsBistand(startDato, erOppfylt = true)
-            .løsRefusjonskrav()
             .bekreftVurderinger()
-            .kvalitetssikre()
             .medKontekst {
                 val vurdering = repositoryProvider.provide<BeregningVurderingRepository>()
                     .hentHvisEksisterer(behandling.id)!!.tidspunktVurdering!!

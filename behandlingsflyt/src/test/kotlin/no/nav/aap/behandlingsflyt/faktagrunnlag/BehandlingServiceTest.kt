@@ -120,14 +120,20 @@ class BehandlingServiceTest {
     }
 
     @Test
-    fun `migreringsbehandling skal vises som revurdering`() {
+    fun `behandling opprettet ved Arena-migrering er faktisk en revurdering`() {
         val behandlingService = BehandlingService(inMemoryRepositoryProvider, gatewayProvider)
-        val migrering = opprettRevurderingEtterAvslag(
-            ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA,
-            Vurderingsbehov.MIGRERING_FRA_ARENA
+        val sak = opprettInMemorySak(1 januar 2020)
+        val migrering = behandlingService.finnEllerOpprettOrdinærBehandling(
+            sak.id,
+            VurderingsbehovOgÅrsak(
+                listOf(VurderingsbehovMedPeriode(Vurderingsbehov.MIGRERING_FRA_ARENA)),
+                ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA
+            )
         )
 
-        assertThat(behandlingService.utledFaktiskBehandlingstype(migrering)).isEqualTo(TypeBehandling.Revurdering)
+        assertThat(behandlingService.utledFaktiskBehandlingstype(migrering.id)).isEqualTo(TypeBehandling.Revurdering)
+        assertThat(behandlingService.utledFaktiskBehandlingstyper(listOf(migrering)))
+            .containsExactlyEntriesOf(mapOf(migrering.id to TypeBehandling.Revurdering))
     }
 
     @Test
