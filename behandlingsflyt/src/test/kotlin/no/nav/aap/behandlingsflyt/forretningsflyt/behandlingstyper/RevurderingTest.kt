@@ -43,6 +43,16 @@ class RevurderingTest {
         }
     }
 
+    /**
+     * Flytter saksbehandler beregningstidspunktet til et annet år, må inntekt for de nye årene kontrolleres på nytt.
+     * Uten disse vurderingsbehovene hopper ManglendeLigningGrunnlagSteg over kontrollen.
+     */
+    @Test
+    fun `ManglendeLigningGrunnlagSteg er relevant for VURDER_RETTIGHETSPERIODE og VURDER_KRAV`() {
+        assertThat(Revurdering.flyt().vurderingsbehovRelevantForSteg(StegType.MANGLENDE_LIGNING))
+            .contains(Vurderingsbehov.VURDER_RETTIGHETSPERIODE, Vurderingsbehov.VURDER_KRAV)
+    }
+
     @Test
     fun `RettighetsperiodeSteg er ikke relevant for VURDER_KRAV`() {
         assertThat(Revurdering.flyt().vurderingsbehovRelevantForSteg(StegType.VURDER_RETTIGHETSPERIODE))
