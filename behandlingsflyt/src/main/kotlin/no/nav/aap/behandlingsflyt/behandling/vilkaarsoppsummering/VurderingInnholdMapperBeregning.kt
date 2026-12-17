@@ -1,5 +1,6 @@
 package no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering
 
+import no.nav.aap.behandlingsflyt.behandling.vilkår.inntektsbortfall.InntektsbortfallKanBehandlesAutomatisk
 import no.nav.aap.barnetillegg.BarnIdentifikator
 import no.nav.aap.barnetillegg.VurdertBarn.ForeldreansvarVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.Yrkesskader
@@ -42,7 +43,17 @@ internal fun YrkesskadeBeløpVurdering.tilInnhold(registrerte: Yrkesskader?) = Y
 internal fun ManuellInntektVurdering.tilInnhold() =
     ManuellInntektInnhold(begrunnelse, år.value, belop?.verdi, eøsBeløp?.verdi, ferdigLignetPGI?.verdi)
 
-internal fun InntektsbortfallVurdering.tilInnhold() = InntektsbortfallInnhold(begrunnelse, rettTilUttak)
+internal fun InntektsbortfallVurdering.tilInnhold(grunnlag: InntektsbortfallKanBehandlesAutomatisk?) =
+    InntektsbortfallInnhold(
+        begrunnelse, rettTilUttak,
+        grunnlag?.let {
+            InntektsbortfallGrunnlagInnhold(
+                it.under62ÅrVedSøknadstidspunkt.alder, it.under62ÅrVedSøknadstidspunkt.resultat,
+                it.inntektSiste3ÅrOver3G.gverdi.verdi(), it.inntektSiste3ÅrOver3G.resultat,
+                it.inntektSisteÅrOver1G.gverdi.verdi(), it.inntektSisteÅrOver1G.resultat,
+            )
+        }
+    )
 
 internal fun ForeldreansvarVurdering.tilInnhold(barn: BarnIdentifikator, erFolkeregisterbarn: Boolean) = when (barn) {
     is BarnIdentifikator.BarnIdent -> BarnetilleggInnhold(

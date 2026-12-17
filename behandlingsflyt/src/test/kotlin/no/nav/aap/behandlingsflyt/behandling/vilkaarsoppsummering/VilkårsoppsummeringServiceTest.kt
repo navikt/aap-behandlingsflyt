@@ -377,8 +377,26 @@ class VilkårsoppsummeringServiceTest {
         val periode = service.utled(behandling).single().vurderinger.single()
         assertThat(periode.status).isEqualTo(VurderingStatus.VEDTAKSPERIODE_MANUELL)
         assertThat(periode.innhold.tekst()).isEqualTo("Vedtak til og med 30.06.2026.\n\nManuell vedtakslengde")
-        assertThat(periode.fom).isNull()
-        assertThat(periode.tom).isNull()
+        assertThat(periode.fom).isEqualTo(1 januar 2026)
+        assertThat(periode.tom).isEqualTo(30 juni 2026)
+    }
+
+    @Test
+    fun `vedtakslengde viser ikke automatisk vedtaksperiode`() {
+        val behandling = nyBehandling()
+        opprettBehov(behandling, Definisjon.AVKLAR_VEDTAKSLENGDE)
+        val automatisk = VedtakslengdeVurdering(
+            sluttdato = 31 desember 2026,
+            utvidetMed = ÅrMedHverdager.FØRSTE_ÅR,
+            årsaker = listOf(VedtakslengdeÅrsak.AUTOMATISK),
+            vurdertAv = SYSTEMBRUKER,
+            vurdertIBehandling = behandling.id,
+            opprettet = tidspunkt,
+            begrunnelse = "Automatisk"
+        )
+        InMemoryVedtakslengdeRepository.lagre(behandling.id, listOf(automatisk))
+
+        assertThat(service.utled(behandling).flatMap { it.vurderinger }).isEmpty()
     }
 
     @Test
@@ -731,6 +749,7 @@ private fun VurderingInnhold.tekst(): String = when (this) {
     is OvergangUføreInnhold -> begrunnelse
     is YrkesskadeInnhold -> begrunnelse
     is FritakMeldepliktInnhold -> begrunnelse
+    is MeldepliktOverstyringInnhold -> begrunnelse
     is ArbeidsevneInnhold -> begrunnelse
     is BeregningstidspunktInnhold -> slåSammen(begrunnelse, ytterligereNedsattBegrunnelse)
     is YrkesskadeinntektInnhold -> begrunnelse
