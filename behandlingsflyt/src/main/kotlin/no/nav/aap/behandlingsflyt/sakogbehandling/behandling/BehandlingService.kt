@@ -141,6 +141,12 @@ class BehandlingService(
     }
 
     private fun utledTypeForRevurdering(behandling: Behandling, harRett: Boolean): TypeBehandling {
+        val erMigrering = behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA
+        if (erMigrering) {
+            // De migrerte sakene er løpende saker.
+            return TypeBehandling.Revurdering
+        }
+
         val erAktuellVurderingtype = prioritertType(
             vurderingTyper = behandling.vurderingsbehov().map { vurderingsbehovTilType(it.type) }.toSet(),
             typeBehandling = behandling.typeBehandling()

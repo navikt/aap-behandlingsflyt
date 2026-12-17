@@ -52,11 +52,11 @@ class MeldeperiodeRepositoryImpl(private val connection: DBConnection) : Meldepe
             }
         }
 
-        val insertNewMeldeperiode_Grunnlag = """
+        val insertNewMeldeperiodeGrunnlag = """
             INSERT INTO MELDEPERIODE_GRUNNLAG (behandling_id, aktiv)
             VALUES (?, true)
         """.trimIndent()
-        val key = connection.executeReturnKey(insertNewMeldeperiode_Grunnlag) {
+        val key = connection.executeReturnKey(insertNewMeldeperiodeGrunnlag) {
             setParams {
                 setLong(1, behandlingId.toLong())
             }

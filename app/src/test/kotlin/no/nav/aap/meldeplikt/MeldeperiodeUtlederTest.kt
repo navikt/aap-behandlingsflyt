@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 
 class MeldeperiodeUtlederTest {
     @Test
-    fun `første meldeperiode er siste fastsatt dag pluss n x 14 dager før før aktuellTidsperiode`() {
+    fun `første meldeperiode er siste fastsatt dag pluss n x 14 dager før aktuellTidsperiode`() {
         val res = MeldeperiodeUtleder.utledMeldeperiode(22 juni 2026, Periode(23 juni 2026, 24 juli 2026))
 
         assertThat(res.first().fom).isEqualTo(22 juni 2026)
