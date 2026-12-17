@@ -13,12 +13,14 @@ import no.nav.aap.brev.kontrakt.Brevtype
 import no.nav.aap.brev.kontrakt.MottakerDistStatus
 import no.nav.aap.brev.kontrakt.MottakerDto
 import no.nav.aap.brev.kontrakt.BrevdataDto
+import no.nav.aap.brev.kontrakt.ForenkletBrevbestillingResponse
 import no.nav.aap.brev.kontrakt.Signatur
 import no.nav.aap.brev.kontrakt.SignaturGrunnlag
 import no.nav.aap.brev.kontrakt.Språk
 import no.nav.aap.brev.kontrakt.Status
 import no.nav.aap.brev.kontrakt.Vedlegg
 import no.nav.aap.komponenter.gateway.Factory
+import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.OidcToken
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.time.LocalDateTime
@@ -27,6 +29,7 @@ import java.util.*
 class FakeBrevbestillingGateway : BrevbestillingGateway {
     private val bestillinger = mutableMapOf<Pair<BehandlingReferanse, String>, BrevbestillingReferanse>()
     private val brevbestillinger = mutableMapOf<BrevbestillingReferanse, BrevbestillingResponse>()
+    private val saksnummerPerBrev = mutableMapOf<BrevbestillingReferanse, Saksnummer>()
 
     override fun bestillBrev(
         saksnummer: Saksnummer,
@@ -42,6 +45,7 @@ class FakeBrevbestillingGateway : BrevbestillingGateway {
         return bestillinger.getOrPut(behandlingReferanse to unikReferanse) {
             BrevbestillingReferanse(UUID.randomUUID())
                 .also {
+                    saksnummerPerBrev[it] = saksnummer
                     brevbestillinger[it] = BrevbestillingResponse(
                         referanse = it.brevbestillingReferanse,
                         brev = null,
@@ -57,6 +61,16 @@ class FakeBrevbestillingGateway : BrevbestillingGateway {
                 }
         }
     }
+
+    override fun hentBrevForSak(saksnummer: Saksnummer, brukertoken: OidcToken): List<ForenkletBrevbestillingResponse> =
+        saksnummerPerBrev
+            .filterValues { it == saksnummer }
+            .keys
+            .map { referanse ->
+                val brev = hent(referanse)
+                ForenkletBrevbestillingResponse(brev.referanse, brev.opprettet, brev.brevtype, brev.status)
+            }
+            .sortedByDescending { it.opprettet }
 
     override fun ferdigstill(referanse: BrevbestillingReferanse, signaturer: List<SignaturGrunnlag>, mottakere: List<MottakerDto>): Boolean {
         brevbestillinger[referanse] = hent(referanse).copy(status = Status.FERDIGSTILT)

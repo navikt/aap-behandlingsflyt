@@ -12,8 +12,6 @@ import no.nav.aap.komponenter.httpklient.httpclient.request.GetRequest
 import no.nav.aap.komponenter.httpklient.httpclient.request.PostRequest
 import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.azurecc.AzureM2MTokenProvider
 import no.nav.aap.komponenter.json.DefaultJsonMapper
-import no.nav.aap.utbetal.migrering.ErMigrertRequestDto
-import no.nav.aap.utbetal.migrering.ErMigrertResponseDto
 import no.nav.aap.utbetal.simulering.UtbetalingOgSimuleringDto
 import no.nav.aap.utbetal.simuleringv2.SimuleringsresponseDto
 import no.nav.aap.utbetal.tilkjentytelse.TilkjentYtelseDto

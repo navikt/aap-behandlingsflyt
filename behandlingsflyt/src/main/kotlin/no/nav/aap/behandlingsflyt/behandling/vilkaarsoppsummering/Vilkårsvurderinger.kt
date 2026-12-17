@@ -10,6 +10,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsopptrapping
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.tilNyttFormat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.OvergangUføreRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerErstatningRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrevRepository
@@ -17,6 +18,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedt
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.komponenter.repository.RepositoryProvider
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Tid
@@ -99,7 +101,7 @@ internal class Vilkårsvurderinger(
 
             Definisjon.FASTSETT_ARBEIDSEVNE ->
                 repositories.provide<ArbeidsevneRepository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
-                    .map { it.tilOppsummering(VurderingStatus.OVERSKREVET, it.begrunnelse, it.tilInnhold()) }
+                    .map { it.tilOppsummering(null, it.begrunnelse, it.tilInnhold()) }
 
             Definisjon.ARBEIDSOPPTRAPPING ->
                 repositories.provide<ArbeidsopptrappingRepository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
@@ -118,7 +120,7 @@ internal class Vilkårsvurderinger(
                         it.tilOppsummering(oppfylt(it.evaluerVirksomhetVurdering()), it.begrunnelse, it.tilInnhold())
                     }
 
-            Definisjon.AVKLAR_VEDTAKSLENGDE -> vedtakslengde(id)
+            Definisjon.AVKLAR_VEDTAKSLENGDE -> vedtakslengde(behandling)
 
             Definisjon.SKRIV_SYKDOMSVURDERING_BREV ->
                 listOfNotNull(repositories.provide<SykdomsvurderingForBrevRepository>().hent(id))
@@ -141,31 +143,42 @@ internal class Vilkårsvurderinger(
                     it.erOppfyltForOrdinærEllerYrkesskadeSettBortIfraÅrsakssammenheng() ->
                         VurderingStatus.OPPFYLT_VED_ARSAKSSAMMENHENG
                     it.erIkkeOppfylt() -> VurderingStatus.IKKE_OPPFYLT
-                    // Student og sykepengeerstatning vurderes videre i egne steg.
+                    // § 11-5 er ikke oppfylt når brukeren skal vurderes for sykepengeerstatning (§ 11-13).
+                    it.harNedsattArbeidsevne == ArbeidsevneNedsattValg.JA_FORBIGÅENDE_PROBLEMER ->
+                        VurderingStatus.IKKE_OPPFYLT
+                    // Student vurderes videre i eget steg.
                     else -> null
                 },
-                slåSammen(it.begrunnelse, it.yrkesskadeBegrunnelse), // TODO Thao: Test denne om det ser riktig ut.
+                slåSammen(it.begrunnelse, it.yrkesskadeBegrunnelse),
                 it.tilInnhold()
             )
         }
 
-    private fun vedtakslengde(id: BehandlingId): List<Oppsummeringsvurdering> =
-        repositories.provide<VedtakslengdeRepository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
-            .groupBy { it.vurdertIBehandling }.values.map { vurderinger ->
-                val vurdering = vurderinger.filter { it.vurdertManuelt }.maxByOrNull { it.opprettet }
-                    ?: vurderinger.maxBy { it.opprettet }
-                val sluttdato = vurdering.sluttdato.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))
-                Oppsummeringsvurdering(
-                    periode = null,
-                    status = if (vurdering.vurdertManuelt) VurderingStatus.VEDTAKSPERIODE_MANUELL
-                    else VurderingStatus.VEDTAKSPERIODE_AUTOMATISK,
-                    begrunnelse = slåSammen("Vedtak til og med $sluttdato.", vurdering.begrunnelse),
-                    bruker = vurdering.vurdertAv,
-                    opprettet = vurdering.opprettet,
-                    vurdertIBehandling = vurdering.vurdertIBehandling,
-                    innhold = vurdering.tilInnhold()
-                )
-            }
+    private fun vedtakslengde(behandling: Behandling): List<Oppsummeringsvurdering> {
+        val grunnlag = repositories.provide<VedtakslengdeRepository>().hentHvisEksisterer(behandling.id)
+            ?: return emptyList()
+        val rettighetsperiodeFom = repositories.provide<SakRepository>().hent(behandling.sakId).rettighetsperiode.fom
+        // Samme periodeutledning som i vedtakslengdesteget: fom er forrige sluttdato + 1 dag.
+        val perioder = grunnlag.gjeldendeVurderinger(rettighetsperiodeFom).segmenter()
+            .associate { it.verdi.vurdertIBehandling to it.periode }
+        return grunnlag.vurderinger.groupBy { it.vurdertIBehandling }.values.mapNotNull { vurderinger ->
+            val vurdering = vurderinger.filter { it.vurdertManuelt }.maxByOrNull { it.opprettet }
+                ?: vurderinger.maxByOrNull { it.opprettet }
+                ?: return@mapNotNull null
+            val sluttdato = vurdering.sluttdato.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))
+            val fom = perioder[vurdering.vurdertIBehandling]?.fom
+            Oppsummeringsvurdering(
+                periode = fom?.let { Periode(minOf(it, vurdering.sluttdato), vurdering.sluttdato) },
+                status = if (vurdering.vurdertManuelt) VurderingStatus.VEDTAKSPERIODE_MANUELL
+                else VurderingStatus.VEDTAKSPERIODE_AUTOMATISK,
+                begrunnelse = slåSammen("Vedtak til og med $sluttdato.", vurdering.begrunnelse),
+                bruker = vurdering.vurdertAv,
+                opprettet = vurdering.opprettet,
+                vurdertIBehandling = vurdering.vurdertIBehandling,
+                innhold = vurdering.tilInnhold()
+            )
+        }
+    }
 }
 
 internal fun PeriodisertVurdering.tilOppsummering(

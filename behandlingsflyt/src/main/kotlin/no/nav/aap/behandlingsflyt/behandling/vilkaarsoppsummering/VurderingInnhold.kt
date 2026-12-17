@@ -14,6 +14,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.Ufø
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerGrunn
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.meldeplikt.MeldepliktOverstyringStatus
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -130,6 +131,13 @@ data class FritakMeldepliktInnhold(
     override fun toString() = "FritakMeldepliktInnhold"
 }
 
+data class MeldepliktOverstyringInnhold(
+    val begrunnelse: String,
+    val status: MeldepliktOverstyringStatus,
+) : VurderingInnhold {
+    override fun toString() = "MeldepliktOverstyringInnhold"
+}
+
 data class ArbeidsopptrappingInnhold(
     val begrunnelse: String,
     val reellMulighetTilOpptrapping: Boolean,
@@ -202,8 +210,12 @@ data class ManuellInntektInnhold(
 data class BarnetilleggInnhold(
     val begrunnelse: String,
     val harForeldreAnsvar: Boolean,
-    /** Besvares bare når brukeren har oppgitt fosterforelder-relasjon til barnet. */
     val erFosterforelder: Boolean?,
+    val ident: String?,
+    val navn: String?,
+    val fødselsdato: LocalDate?,
+    /** Barnet finnes i folkeregisteret. Ellers er det oppgitt i søknaden eller lagt til av saksbehandler. */
+    val erFolkeregisterbarn: Boolean,
 ) : VurderingInnhold {
     override fun toString() = "BarnetilleggInnhold"
 }
@@ -215,11 +227,25 @@ data class SoningInnhold(
     override fun toString() = "SoningInnhold"
 }
 
+data class HelseinstitusjonDelperiodeInnhold(
+    val institusjonsnavn: String,
+    val fom: LocalDate,
+    val tom: LocalDate,
+)
+
+/** Sammenhengende opphold vurderingen gjelder for, slik det vises i institusjonsopphold-steget. */
+data class HelseinstitusjonOppholdInnhold(
+    val oppholdFra: LocalDate,
+    val avsluttetDato: LocalDate,
+    val delperioder: List<HelseinstitusjonDelperiodeInnhold>,
+)
+
 data class HelseinstitusjonInnhold(
     val begrunnelse: String,
     val faarFriKostOgLosji: Boolean,
     val forsoergerEktefelle: Boolean?,
     val harFasteUtgifter: Boolean?,
+    val opphold: HelseinstitusjonOppholdInnhold? = null,
 ) : VurderingInnhold {
     override fun toString() = "HelseinstitusjonInnhold"
 }
@@ -337,9 +363,19 @@ data class RefusjonskravInnhold(
     override fun toString() = "RefusjonskravInnhold"
 }
 
+data class InntektsbortfallGrunnlagInnhold(
+    val alder: Int,
+    val under62ÅrVedSøknadstidspunkt: Boolean,
+    val inntektSiste3ÅrGverdi: BigDecimal,
+    val inntektSiste3ÅrOver3G: Boolean,
+    val inntektSisteÅrGverdi: BigDecimal,
+    val inntektSisteÅrOver1G: Boolean,
+)
+
 data class InntektsbortfallInnhold(
     val begrunnelse: String,
     val rettTilUttak: Boolean,
+    val grunnlag: InntektsbortfallGrunnlagInnhold? = null,
 ) : VurderingInnhold {
     override fun toString() = "InntektsbortfallInnhold"
 }

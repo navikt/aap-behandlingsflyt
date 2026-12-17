@@ -7,10 +7,11 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import no.nav.aap.behandlingsflyt.BaseApiTest
-import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.fatteVedtakGrunnlagApi
+import no.nav.aap.behandlingsflyt.behandling.fattevedtak.fatteVedtakGrunnlagApi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrev
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
+import no.nav.aap.behandlingsflyt.integrasjon.ident.PdlPersoninfoBulkGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NomInfoGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NorgGateway
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
@@ -126,7 +127,7 @@ class VilkårsoppsummeringApiTest : BaseApiTest() {
     }
 
     @Test
-    fun `tom oppsummering returnerer 200 og tom kortliste med lesetilgang uten saksbehandlingsrett`() {
+    fun `tom oppsummering returnerer 200 og tom liste med avklaringsbehov med lesetilgang uten saksbehandlingsrett`() {
         val (_, behandling) = opprettInMemorySakOgBehandling()
         medLesetilgang(behandling.referanse.referanse, true) {
             TestDataSource().use { dataSource ->
@@ -151,7 +152,7 @@ class VilkårsoppsummeringApiTest : BaseApiTest() {
     }
 
     @Test
-    fun `returnerer tom kortliste når feature toggle er skrudd av`() {
+    fun `returnerer tom liste med avklaringsbehov når feature toggle er skrudd av`() {
         val (_, behandling) = opprettInMemorySakOgBehandling()
         val definisjon = Definisjon.SKRIV_SYKDOMSVURDERING_BREV
         val behovene = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandling.id)
@@ -241,6 +242,7 @@ private fun gatewayProvider(påskrudd: Boolean = true) = createGatewayProvider {
     if (påskrudd) register<PåskruddVilkårsoppsummering>() else register<AlleAvskruddUnleash>()
     register<NomInfoGateway>()
     register<NorgGateway>()
+    register<PdlPersoninfoBulkGateway>()
 }
 
 private fun medLesetilgang(referanse: UUID, tilgang: Boolean, test: () -> Unit) {

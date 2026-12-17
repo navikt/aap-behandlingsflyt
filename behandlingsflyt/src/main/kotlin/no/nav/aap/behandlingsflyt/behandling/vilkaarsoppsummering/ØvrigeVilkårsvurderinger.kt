@@ -1,5 +1,12 @@
 package no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering
 
+import no.nav.aap.behandlingsflyt.behandling.beregning.Beregning
+import no.nav.aap.behandlingsflyt.behandling.beregning.BeregningService
+import no.nav.aap.behandlingsflyt.behandling.vilkår.inntektsbortfall.InntektsbortfallKanBehandlesAutomatisk
+import no.nav.aap.behandlingsflyt.behandling.vilkår.inntektsbortfall.InntektsbortfallVurderingService
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.InntektGrunnlagRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.PersonopplysningRepository
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.barnetillegg.BarnRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.YrkesskadeRepository
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovRepository
@@ -37,6 +44,20 @@ import no.nav.aap.meldeplikt.MeldepliktOverstyringStatus
 import no.nav.aap.meldeplikt.OverstyringMeldepliktRepository
 
 internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryProvider) {
+    private fun inntektsbortfallGrunnlag(behandling: Behandling): InntektsbortfallKanBehandlesAutomatisk? {
+        val id = behandling.id
+        val fødselsdato = repositories.provide<PersonopplysningRepository>()
+            .hentBrukerPersonOpplysningHvisEksisterer(id)?.fødselsdato ?: return null
+        val inntekter = Beregning.kombinerInntektOgManuellInntekt(
+            repositories.provide<InntektGrunnlagRepository>().hentHvisEksisterer(id)?.inntekter.orEmpty(),
+            repositories.provide<ManuellInntektGrunnlagRepository>().hentHvisEksisterer(id)?.manuelleInntekter.orEmpty()
+        )
+        return InntektsbortfallVurderingService(
+            BeregningService(repositories).utledRelevanteBeregningsÅr(id),
+            repositories.provide<SakRepository>().hent(behandling.sakId).rettighetsperiode
+        ).vurderInntektsbortfall(fødselsdato, inntekter)
+    }
+
     @Suppress("DEPRECATION")
     fun hent(definisjon: Definisjon, behandling: Behandling): List<Oppsummeringsvurdering> {
         val id = behandling.id
@@ -79,7 +100,7 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                     ?.manuelleInntekter.orEmpty().map {
                         Oppsummeringsvurdering(
                             it.månedsPeriode ?: Periode(it.år.atDay(1), it.år.atMonth(12).atEndOfMonth()),
-                            VurderingStatus.OVERSKREVET, it.begrunnelse, it.vurdertAv, it.opprettet.tilInstant(),
+                            null, it.begrunnelse, it.vurdertAv, it.opprettet.tilInstant(),
                             gruppe = it.år, innhold = it.tilInnhold()
                         )
                     }
@@ -87,8 +108,8 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
             Definisjon.VURDER_INNTEKTSBORTFALL ->
                 listOfNotNull(repositories.provide<InntektsbortfallRepository>().hentHvisEksisterer(id)).map {
                     Oppsummeringsvurdering(
-                        null, oppfylt(it.rettTilUttak), it.begrunnelse, it.vurdertAv,
-                        it.opprettetTid.tilInstant(), it.vurdertIBehandling, innhold = it.tilInnhold()
+                        null, null, it.begrunnelse, it.vurdertAv,
+                        it.opprettetTid.tilInstant(), it.vurdertIBehandling, innhold = it.tilInnhold(inntektsbortfallGrunnlag(behandling))
                     )
                 }
 
@@ -160,7 +181,8 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                                 oppfylt(it.meldepliktOverstyringStatus != MeldepliktOverstyringStatus.IKKE_MELDT_SEG),
                                 it.begrunnelse, vurdering.vurdertAv, vurdering.opprettetTid?.tilInstant(),
                                 vurdertIBehandling =
-                                    if (vurdering.vurdertIBehandling == behandling.referanse) id else null
+                                    if (vurdering.vurdertIBehandling == behandling.referanse) id else null,
+                                innhold = it.tilInnhold()
                             )
                         }
                     }
@@ -174,19 +196,22 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
         return when (definisjon) {
             Definisjon.AVKLAR_HELSEINSTITUSJON ->
                 repositories.provide<InstitusjonsoppholdRepository>().hentHvisEksisterer(id)
-                    ?.helseoppholdvurderinger?.vurderinger.orEmpty().map {
-                        Oppsummeringsvurdering(
-                            it.periode,
-                            when {
-                                it.erHistoriskUtenReduksjonsberegning ->
-                                    VurderingStatus.HISTORISK_UTEN_REDUKSJONSBEREGNING
-                                it.giReduksjon() -> VurderingStatus.REDUKSJON
-                                else -> VurderingStatus.IKKE_REDUKSJON
-                            },
-                            it.begrunnelse, it.vurdertAv, it.vurdertTidspunkt?.tilInstant(), it.vurdertIBehandling,
-                            innhold = it.tilInnhold()
-                        )
-                    }
+                    ?.let { grunnlag ->
+                        val oppholdsgrupper = grunnlag.helseoppholdsgrupper()
+                        grunnlag.helseoppholdvurderinger?.vurderinger.orEmpty().map {
+                            Oppsummeringsvurdering(
+                                it.periode,
+                                when {
+                                    it.erHistoriskUtenReduksjonsberegning ->
+                                        VurderingStatus.HISTORISK_UTEN_REDUKSJONSBEREGNING
+                                    it.giReduksjon() -> VurderingStatus.REDUKSJON
+                                    else -> VurderingStatus.IKKE_REDUKSJON
+                                },
+                                it.begrunnelse, it.vurdertAv, it.vurdertTidspunkt?.tilInstant(), it.vurdertIBehandling,
+                                innhold = it.tilInnhold(oppholdsgrupper)
+                            )
+                        }
+                    }.orEmpty()
 
             Definisjon.AVKLAR_SONINGSFORRHOLD ->
                 repositories.provide<InstitusjonsoppholdRepository>().hentHvisEksisterer(id)
@@ -196,19 +221,25 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                             Oppsummeringsvurdering(
                                 it.periode, if (it.verdi.skalOpphøre) VurderingStatus.STANS else VurderingStatus.IKKE_STANS,
                                 it.verdi.begrunnelse,
-                                grunnlag.vurdertAv, grunnlag.vurdertTidspunkt.tilInstant(), innhold = it.verdi
+                                grunnlag.vurdertAv, grunnlag.vurdertTidspunkt.tilInstant(), innhold = it.verdi,
+                                felleSignatur = true
                             )
                         }
                     }.orEmpty()
 
             Definisjon.AVKLAR_BARNETILLEGG ->
-                repositories.provide<BarnRepository>().hentVurderteBarnHvisEksisterer(id)?.let { vurderte ->
+                repositories.provide<BarnRepository>().let { barnRepository ->
+                    val registerbarn = barnRepository.hentHvisEksisterer(id)?.registerbarn?.barn.orEmpty()
+                    barnRepository.hentVurderteBarnHvisEksisterer(id)?.let { vurderte -> vurderte to registerbarn }
+                }?.let { (vurderte, registerbarn) ->
                     vurderte.barn.flatMap { barn ->
                         barn.tilTidslinje().segmenter().map {
                             Oppsummeringsvurdering(
                                 it.periode, oppfylt(it.verdi.harForeldreAnsvar), it.verdi.begrunnelse,
-                                vurderte.vurdertAv, vurderte.vurdertTidspunkt.tilInstant(), gruppe = barn.ident,
-                                innhold = it.verdi.tilInnhold()
+                                vurderte.vurdertAv, vurderte.vurdertTidspunkt.tilInstant(),
+                                gruppe = barn.ident.hentIdent() ?: barn.ident,
+                                innhold = it.verdi.tilInnhold(barn.ident, registerbarn.any { rb -> rb.ident.er(barn.ident) }),
+                                felleSignatur = true
                             )
                         }
                     }
@@ -383,6 +414,3 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
         }
     }
 }
-
-private fun reduksjon(reduseres: Boolean): VurderingStatus =
-    if (reduseres) VurderingStatus.REDUKSJON else VurderingStatus.IKKE_REDUKSJON

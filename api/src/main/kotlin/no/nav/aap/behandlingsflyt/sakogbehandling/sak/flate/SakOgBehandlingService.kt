@@ -45,10 +45,14 @@ class SakOgBehandlingService(
         virkningstidspunktService = VirkningstidspunktService(repositoryProvider, gatewayProvider),
     )
 
+    /** Returnerer saker fra eldste til nyeste, slik at Postmottak kan beholde siste rad per saksnummer. */
     fun finnsSaksInfoTilPostmottak(ident: Ident): List<SaksInfoTilPostmottak> {
         val person = personRepository.finn(ident) ?: return emptyList()
 
-        return sakRepository.finnSakerFor(person.id).map { sak ->
+        val saker = sakRepository.finnSakerFor(person.id)
+            .sortedWith(compareBy<Sak> { it.opprettetTidspunkt }.thenBy { it.id.toLong() })
+
+        return saker.map { sak ->
             val finnesÅpenBehandling = behandlingService.finnÅpenYtelsesbehandling(sak.id) !== null
             val gjeldendeBehandling = behandlingService.finnGjeldendeYtelsesbehandling(sak.id)
 

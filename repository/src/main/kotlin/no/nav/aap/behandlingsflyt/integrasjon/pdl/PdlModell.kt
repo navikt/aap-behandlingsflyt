@@ -61,7 +61,8 @@ data class PdlNavnDataBolk(
 )
 
 data class PdlPersonBolk(
-    val navn: List<PdlNavn>?
+    val navn: List<PdlNavn>?,
+    val foedselsdato: List<PdlFoedsel>? = null
 )
 
 data class PdlNavn(

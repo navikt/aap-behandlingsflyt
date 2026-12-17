@@ -101,6 +101,8 @@ object FakeServers : AutoCloseable {
 
     fun hentOversendteKabalHjemler(kildeReferanse: String): List<String>? = kabal.oversendteHjemler[kildeReferanse]
 
+    fun hentFaktagrunnlagForBrev(referanse: UUID) = brev.hentFaktagrunnlag(referanse)
+
     fun start(testPersonService: TestPersonService = FakePersoner) {
         if (!started.compareAndSet(false, true)) {
             return
@@ -162,6 +164,11 @@ object FakeServers : AutoCloseable {
         // Tilgang
         if (System.getenv("INTEGRASJON_TILGANG_URL").isNullOrEmpty()) {
             System.setProperty("INTEGRASJON_TILGANG_URL", "http://localhost:${tilgang.port()}")
+            System.setProperty("AAP_SAKSBEHANDLER_NASJONAL", "saksbehandler-rolle")
+            System.setProperty("AAP_SAKSBEHANDLER_OPPFOLGING", "veileder-rolle")
+            System.setProperty("AAP_KVALITETSSIKRER", "kvalitetssikrer-rolle")
+            System.setProperty("AAP_BESLUTTER", "beslutter-rolle")
+            System.setProperty("AAP_LES", "les-rolle")
         }
         System.setProperty("INTEGRASJON_TILGANG_SCOPE", "scope")
 
