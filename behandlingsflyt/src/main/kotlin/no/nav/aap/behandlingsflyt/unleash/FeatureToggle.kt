@@ -18,7 +18,6 @@ enum class BehandlingsflytFeature(
     MigrerStansOgOpphor,
     GReguleringUtplukkJobb,
     BackfillStansOpphor,
-    VentStatusForTilbakekrevingIBehandlingsflyt,
     IkkeSjekkInformasjonskravLovvalgMedlemsskapGrunnlag,
     SynkroniserArenaMeldeperiodesyklus,
     HandtereMaksdatoForKantTilKant,

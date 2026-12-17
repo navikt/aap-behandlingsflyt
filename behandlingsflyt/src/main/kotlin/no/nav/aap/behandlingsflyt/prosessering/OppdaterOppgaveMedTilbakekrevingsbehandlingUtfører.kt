@@ -8,8 +8,6 @@ import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.TilbakekrevingsbehandlingOppdatertHendelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
-import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
-import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryProvider
 import no.nav.aap.motor.JobbInput
@@ -22,7 +20,6 @@ class OppdaterOppgaveMedTilbakekrevingsbehandlingUtfører(
     val oppgaveStyringGateway: OppgavestyringGateway,
     val statistikkGateway: StatistikkGateway,
     val tilbakekrevingsbehandlingRepository: TilbakekrevingRepository,
-    val unleashGateway: UnleashGateway,
     val sakRepository: SakRepository
 
 ) : JobbUtfører {
@@ -45,8 +42,8 @@ class OppdaterOppgaveMedTilbakekrevingsbehandlingUtfører(
             sakOpprettet = tilbakekrevingsbehandling.sakOpprettet,
             totaltFeilutbetaltBeløp = tilbakekrevingsbehandling.totaltFeilutbetaltBeløp.verdi,
             saksbehandlingURL = tilbakekrevingsbehandling.saksbehandlingURL.toString(),
-            gjenopptas = if (unleashGateway.isEnabled(BehandlingsflytFeature.VentStatusForTilbakekrevingIBehandlingsflyt)) tilbakekrevingsbehandling.gjenopptas else null,
-            venteGrunn = if (unleashGateway.isEnabled(BehandlingsflytFeature.VentStatusForTilbakekrevingIBehandlingsflyt)) tilbakekrevingsbehandling.venteGrunn else null,
+            gjenopptas = tilbakekrevingsbehandling.gjenopptas,
+            venteGrunn = tilbakekrevingsbehandling.venteGrunn,
         )
 
         log.info("Kaller oppgavestyring for å varsle om oppdatering av tilbakekrevingsbehandling for sak: ${sak.saksnummer}")
@@ -60,7 +57,6 @@ class OppdaterOppgaveMedTilbakekrevingsbehandlingUtfører(
             return OppdaterOppgaveMedTilbakekrevingsbehandlingUtfører(
                 oppgaveStyringGateway = gatewayProvider.provide<OppgavestyringGateway>(),
                 tilbakekrevingsbehandlingRepository = repositoryProvider.provide<TilbakekrevingRepository>(),
-                unleashGateway = gatewayProvider.provide<UnleashGateway>(),
                 statistikkGateway = gatewayProvider.provide<StatistikkGateway>(),
                 sakRepository = repositoryProvider.provide<SakRepository>(),
             )

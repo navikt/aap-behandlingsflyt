@@ -18,8 +18,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersonId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
-import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
-import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Beløp
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
@@ -52,23 +50,6 @@ class OppdaterOppgaveMedTilbakekrevingsbehandlingUtførerTest {
     }
 
     @Test
-    fun `tilbakekrevingshendelse inkluderer ikke vente-info når toggle er av`() {
-        val gjenopptas = LocalDate.now().plusMonths(2)
-        val behandlingPåVent = stubTilbakekrevingsbehandling().copy(
-            venteGrunn = TilbakekrevingVenteGrunn.AVVENTER_BRUKERUTTALELSE,
-            gjenopptas = gjenopptas,
-        )
-        val hendelse = slot<TilbakekrevingsbehandlingOppdatertHendelse>()
-        every { oppgavestyringGateway.varsleTilbakekrevingHendelse(capture(hendelse)) } returns Unit
-        every { tilbakekrevingRepository.hent(behandlingId) } returns behandlingPåVent
-
-        utfør(ventStatusTogglePå = false)
-
-        assertThat(hendelse.captured.gjenopptas).isNull()
-        assertThat(hendelse.captured.venteGrunn).isNull()
-    }
-
-    @Test
     fun `tilbakekrevingshendelse inkluderer ikke vente-info når behandlingen ikke er på vent`() {
         val behandlingIkkePåVent = stubTilbakekrevingsbehandling().copy(
             venteGrunn = null,
@@ -78,14 +59,14 @@ class OppdaterOppgaveMedTilbakekrevingsbehandlingUtførerTest {
         every { oppgavestyringGateway.varsleTilbakekrevingHendelse(capture(hendelse)) } returns Unit
         every { tilbakekrevingRepository.hent(behandlingId) } returns behandlingIkkePåVent
 
-        utfør(ventStatusTogglePå = true)
+        utfør()
 
         assertThat(hendelse.captured.gjenopptas).isNull()
         assertThat(hendelse.captured.venteGrunn).isNull()
     }
 
     @Test
-    fun `tilbakekrevingshendelse inkluderer vente-info når behandlingen er på vent og toggle er på`() {
+    fun `tilbakekrevingshendelse inkluderer vente-info når behandlingen er på vent`() {
         val gjenopptas = LocalDate.now().plusMonths(2)
         val behandlingPåVent = stubTilbakekrevingsbehandling().copy(
             venteGrunn = TilbakekrevingVenteGrunn.AVVENTER_BRUKERUTTALELSE,
@@ -95,22 +76,17 @@ class OppdaterOppgaveMedTilbakekrevingsbehandlingUtførerTest {
         every { oppgavestyringGateway.varsleTilbakekrevingHendelse(capture(hendelse)) } returns Unit
         every { tilbakekrevingRepository.hent(behandlingId) } returns behandlingPåVent
 
-        utfør(ventStatusTogglePå = true)
+        utfør()
 
         assertThat(hendelse.captured.gjenopptas).isEqualTo(gjenopptas)
         assertThat(hendelse.captured.venteGrunn).isEqualTo(TilbakekrevingVenteGrunn.AVVENTER_BRUKERUTTALELSE)
     }
 
-    private fun utfør(ventStatusTogglePå: Boolean) {
-        val unleashGateway = mockk<UnleashGateway>(relaxed = true)
-        every {
-            unleashGateway.isEnabled(BehandlingsflytFeature.VentStatusForTilbakekrevingIBehandlingsflyt)
-        } returns ventStatusTogglePå
+    private fun utfør() {
         val utfører = OppdaterOppgaveMedTilbakekrevingsbehandlingUtfører(
             oppgaveStyringGateway = oppgavestyringGateway,
             statistikkGateway = statistikkGateway,
             tilbakekrevingsbehandlingRepository = tilbakekrevingRepository,
-            unleashGateway = unleashGateway,
             sakRepository = sakRepository,
         )
         val jobbInput = JobbInput(OppdaterOppgaveMedTilbakekrevingsbehandlingUtfører)
