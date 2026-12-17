@@ -12,12 +12,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * Prod kjører i dag uten [BehandlingsflytFeature.ForutgaaendeMedlemskapFraDelvurderinger]. Da er forutgående
- * medlemskap automatisk oppfylt for hele den utvidede rettighetsperioden så lenge registerdata dekker den, og steget
- * åpner ikke noe behov. Vilkåret bygges likevel bare fra den manuelle vurderingen, som starter ved opprinnelig fom.
- * Perioden før blir stående som IKKE_VURDERT, og flyten stopper ikke.
- *
- * Med togglen på flettes automatisk og manuell tidslinje, og perioden før blir automatisk oppfylt.
+ * Uten [BehandlingsflytFeature.ForutgaaendeMedlemskapFraDelvurderinger] blir perioden før opprinnelig start stående som
+ * IKKE_VURDERT når den manuelle vurderingen overstyrer en automatisk oppfylt periode.
  */
 class ForutgåendeMedlemskapRettighetsperiodeFlytTest :
     AbstraktFlytOrkestratorTest(ForutgåendeMedlemskapFraDelvurderingerUnleash::class) {
@@ -61,7 +57,6 @@ class ForutgåendeMedlemskapRettighetsperiodeFlytTest :
 
         val medlemskap = hentVilkårsresultat(revurdering.id).finnVilkår(Vilkårtype.MEDLEMSKAP).vilkårsperioder()
         revurdering.medKontekst {
-            // Enten stopper flyten på forutgående medlemskap, eller så er hele den utvidede perioden vurdert og oppfylt.
             val stopperPåForutgående =
                 avklaringsbehovSomMåLøses.any { it.definisjon == Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP }
             val heleperiodenOppfylt = medlemskap.minOf { it.periode.fom } == nyStartDato && medlemskap.all { it.erOppfylt() }
