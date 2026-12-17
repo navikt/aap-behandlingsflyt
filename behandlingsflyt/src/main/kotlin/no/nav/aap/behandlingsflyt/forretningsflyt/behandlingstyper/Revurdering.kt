@@ -317,6 +317,7 @@ object Revurdering : BehandlingType {
                     Vurderingsbehov.REVURDER_BEREGNING,
                     Vurderingsbehov.REVURDER_YRKESSKADE,
                     Vurderingsbehov.VURDER_RETTIGHETSPERIODE,
+                    Vurderingsbehov.VURDER_KRAV,
                     Vurderingsbehov.HELHETLIG_VURDERING,
                     Vurderingsbehov.LOVVALG_OG_MEDLEMSKAP,
                 )
@@ -348,6 +349,7 @@ object Revurdering : BehandlingType {
                     Vurderingsbehov.MOTTATT_SØKNAD,
                     Vurderingsbehov.MIGRERING_FRA_ARENA,
                     Vurderingsbehov.VURDER_RETTIGHETSPERIODE,
+                    Vurderingsbehov.VURDER_KRAV,
                     Vurderingsbehov.HELHETLIG_VURDERING,
                     Vurderingsbehov.REVURDER_INNTEKTSBORTFALL,
                 )
@@ -388,6 +390,7 @@ object Revurdering : BehandlingType {
                     Vurderingsbehov.DØDSFALL_BARN,
                     Vurderingsbehov.HELHETLIG_VURDERING,
                     Vurderingsbehov.VURDER_RETTIGHETSPERIODE,
+                    Vurderingsbehov.VURDER_KRAV,
                 )
             )
             .medSteg(
@@ -409,6 +412,7 @@ object Revurdering : BehandlingType {
                     Vurderingsbehov.REVURDER_SAMORDNING_ANDRE_FOLKETRYGDYTELSER,
                     Vurderingsbehov.FERIE_I_SYKEPENGEPERIODE,
                     Vurderingsbehov.VURDER_RETTIGHETSPERIODE,
+                    Vurderingsbehov.VURDER_KRAV,
                     Vurderingsbehov.HELHETLIG_VURDERING,
                 ),
             )
@@ -446,6 +450,7 @@ object Revurdering : BehandlingType {
                     Vurderingsbehov.SAMORDNING_OG_AVREGNING,
                     Vurderingsbehov.REVURDER_SAMORDNING_ANDRE_STATLIGE_YTELSER,
                     Vurderingsbehov.VURDER_RETTIGHETSPERIODE,
+                    Vurderingsbehov.VURDER_KRAV,
                     Vurderingsbehov.HELHETLIG_VURDERING,
                     Vurderingsbehov.LOVVALG_OG_MEDLEMSKAP,
                 )
