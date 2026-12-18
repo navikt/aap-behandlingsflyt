@@ -1,6 +1,9 @@
 package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser
 
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.vedtak.TotrinnsVurdering
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.vedtak.ÅrsakTilReturKode
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.ÅrsakTilRetur
+import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.FatteVedtakLøsning
 import no.nav.aap.behandlingsflyt.help.avklaringsbehovKontekst
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySak
@@ -89,6 +92,112 @@ class FatteVedtakLøserTest {
         assertThat(avklaringsbehovRepository.hentAvklaringsbehovene(behandling.id).måLøses().first().definisjon).isEqualTo(
             Definisjon.AVKLAR_SONINGSFORRHOLD
         )
+    }
+
+    @Test
+    fun `Skal beholde godkjenninger når beslutter samtidig returnerer en annen vurdering`() {
+        val (_, behandling) = opprettPersonBehandlingOgSak()
+        val repository = InMemoryAvklaringsbehovRepository
+        val godkjenteBehov = listOf(
+            Definisjon.AVKLAR_SYKDOM,
+            Definisjon.AVKLAR_BISTANDSBEHOV,
+            Definisjon.FASTSETT_BEREGNINGSTIDSPUNKT
+        )
+        val returnertBehov = Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP
+        val alleBehov = godkjenteBehov + returnertBehov
+        val løser = opprettLøser()
+
+        alleBehov.forEach { opprettOgLøs(behandling, it) }
+
+        // Første runde: de tre underkjennes og løses på nytt
+        løser.løs(
+            avklaringsbehovKontekst { this.behandling = behandling },
+            FatteVedtakLøsning(
+                vurderinger = godkjenteBehov.map { vurdering(it, godkjent = false) } + vurdering(returnertBehov, true),
+                behovstype = AvklaringsbehovKode.`5099`
+            )
+        )
+        godkjenteBehov.forEach { opprettOgLøs(behandling, it) }
+
+        // Andre runde: de tre godkjennes, det siste underkjennes
+        løser.løs(
+            avklaringsbehovKontekst { this.behandling = behandling },
+            FatteVedtakLøsning(
+                vurderinger = godkjenteBehov.map { vurdering(it, godkjent = true) } +
+                        vurdering(returnertBehov, godkjent = false),
+                behovstype = AvklaringsbehovKode.`5099`
+            )
+        )
+
+        val avklaringsbehovene = repository.hentAvklaringsbehovene(behandling.id)
+        godkjenteBehov.forEach {
+            assertThat(avklaringsbehovene.hentBehovForDefinisjon(it)!!.erTotrinnsVurdert()).isTrue()
+        }
+        val returnert = avklaringsbehovene.hentBehovForDefinisjon(returnertBehov)!!
+        assertThat(returnert.status()).isEqualTo(Status.SENDT_TILBAKE_FRA_BESLUTTER)
+        assertThat(returnert.årsakTilRetur().single().årsak).isEqualTo(ÅrsakTilReturKode.MANGELFULL_BEGRUNNELSE)
+        assertThat(avklaringsbehovene.måLøses().map { it.definisjon }).containsExactly(returnertBehov)
+
+        // Endrer saksbehandler en godkjent vurdering, må beslutter vurdere den på nytt
+        avklaringsbehovene.løsAvklaringsbehov(Definisjon.AVKLAR_SYKDOM, "endret", Bruker("saksbehandler"))
+        val endret = repository.hentAvklaringsbehovene(behandling.id).hentBehovForDefinisjon(Definisjon.AVKLAR_SYKDOM)!!
+        assertThat(endret.erTotrinnsVurdert()).isFalse()
+        assertThat(endret.status()).isEqualTo(Status.AVSLUTTET)
+    }
+
+    @Test
+    fun `Skal tillate delvis innsending uten godkjent-verdi på alle vurderinger`() {
+        val (_, behandling) = opprettPersonBehandlingOgSak()
+        val repository = InMemoryAvklaringsbehovRepository
+        listOf(Definisjon.AVKLAR_SYKDOM, Definisjon.AVKLAR_BISTANDSBEHOV).forEach { opprettOgLøs(behandling, it) }
+
+        opprettLøser().løs(
+            avklaringsbehovKontekst { this.behandling = behandling },
+            FatteVedtakLøsning(
+                vurderinger = listOf(
+                    vurdering(Definisjon.AVKLAR_SYKDOM, godkjent = true),
+                    TotrinnsVurdering(
+                        definisjon = Definisjon.AVKLAR_BISTANDSBEHOV.kode,
+                        godkjent = null,
+                        begrunnelse = null,
+                        grunner = null
+                    )
+                ),
+                behovstype = AvklaringsbehovKode.`5099`
+            )
+        )
+
+        val avklaringsbehovene = repository.hentAvklaringsbehovene(behandling.id)
+        assertThat(avklaringsbehovene.hentBehovForDefinisjon(Definisjon.AVKLAR_SYKDOM)!!.erTotrinnsVurdert()).isTrue()
+        assertThat(avklaringsbehovene.hentBehovForDefinisjon(Definisjon.AVKLAR_BISTANDSBEHOV)!!.status())
+            .isEqualTo(Status.AVSLUTTET)
+    }
+
+    private fun vurdering(definisjon: Definisjon, godkjent: Boolean) = TotrinnsVurdering(
+        definisjon = definisjon.kode,
+        godkjent = godkjent,
+        begrunnelse = if (godkjent) null else "mangler",
+        grunner = if (godkjent) null else listOf(ÅrsakTilRetur(ÅrsakTilReturKode.MANGELFULL_BEGRUNNELSE, null)),
+    )
+
+    private fun opprettLøser(): FatteVedtakLøser = MockDataSource().transaction {
+        FatteVedtakLøser(repositoryRegistry.provider(it), createGatewayProvider { register<AlleAvskruddUnleash>() })
+    }
+
+    private fun opprettOgLøs(behandling: Behandling, definisjon: Definisjon) {
+        val repository = InMemoryAvklaringsbehovRepository
+        if (repository.hentAvklaringsbehovene(behandling.id).hentBehovForDefinisjon(definisjon) == null) {
+            repository.opprett(
+                behandling.id, definisjon = definisjon,
+                funnetISteg = definisjon.løsesISteg,
+                frist = null,
+                begrunnelse = "ddd",
+                grunn = null,
+                endretAv = Bruker("Fredrik")
+            )
+        }
+        repository.hentAvklaringsbehovene(behandling.id)
+            .løsAvklaringsbehov(definisjon, "løst", Bruker("saksbehandler"))
     }
 
     private fun opprettPersonBehandlingOgSak(): Pair<Sak, Behandling> {

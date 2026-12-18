@@ -3,7 +3,6 @@ package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKontekst
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
-import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.vedtak.TotrinnsVurdering
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.FatteVedtakLøsning
 import no.nav.aap.behandlingsflyt.exception.KanIkkeVurdereEgneVurderingerException
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
@@ -34,28 +33,16 @@ class FatteVedtakLøser(
         relevanteVurderinger.all { it.valider() }
         validerAvklaringsbehovOppMotBruker(avklaringsbehovene, kontekst.bruker)
 
-        if (skalSendesTilbake(relevanteVurderinger)) {
-            val vurderingerSomErSendtTilbake = løsning.vurderinger
-                .filter { it.godkjent == false }
-
-            vurderingerSomErSendtTilbake.forEach { vurdering ->
-                avklaringsbehovene.vurderTotrinn(
-                    definisjon = Definisjon.forKode(vurdering.definisjon),
-                    begrunnelse = vurdering.begrunnelse(),
-                    godkjent = vurdering.godkjent!!,
-                    årsakTilRetur = vurdering.grunner.orEmpty(),
-                    vurdertAv = kontekst.bruker
-                )
-            }
-        } else {
-            relevanteVurderinger.forEach { vurdering ->
-                avklaringsbehovene.vurderTotrinn(
-                    definisjon = Definisjon.forKode(vurdering.definisjon),
-                    godkjent = vurdering.godkjent!!,
-                    begrunnelse = vurdering.begrunnelse(),
-                    vurdertAv = kontekst.bruker
-                )
-            }
+        // Godkjenninger lagres også ved retur, ellers står tidligere underkjente behov igjen som åpne.
+        // Delvis innsending er lov: vurderinger uten godkjent-verdi hoppes over.
+        relevanteVurderinger.filter { it.godkjent != null }.forEach { vurdering ->
+            avklaringsbehovene.vurderTotrinn(
+                definisjon = Definisjon.forKode(vurdering.definisjon),
+                godkjent = vurdering.godkjent!!,
+                begrunnelse = vurdering.begrunnelse(),
+                årsakTilRetur = if (vurdering.godkjent == false) vurdering.grunner.orEmpty() else emptyList(),
+                vurdertAv = kontekst.bruker
+            )
         }
         val sammenstiltBegrunnelse = sammenstillBegrunnelse(løsning)
 
@@ -70,12 +57,8 @@ class FatteVedtakLøser(
         }
     }
 
-    private fun skalSendesTilbake(vurderinger: List<TotrinnsVurdering>): Boolean {
-        return vurderinger.any { it.godkjent == false }
-    }
-
     private fun sammenstillBegrunnelse(løsning: FatteVedtakLøsning): String {
-        return løsning.vurderinger.joinToString("\\n") { it.begrunnelse() }
+        return løsning.vurderinger.filter { it.godkjent != null }.joinToString("\\n") { it.begrunnelse() }
     }
 
     override fun forBehov(): Definisjon {
