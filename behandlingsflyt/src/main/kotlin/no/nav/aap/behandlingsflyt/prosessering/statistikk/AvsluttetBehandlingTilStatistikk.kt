@@ -421,7 +421,6 @@ class AvsluttetBehandlingTilStatistikk(
                 grunnlag = grunnlag1119dto(grunnlag.underliggende()),
                 grunnlagYtterligereNedsatt = grunnlag1119dto(grunnlag.underliggendeYtterligereNedsatt()),
                 uføreYtterligereNedsattArbeidsevneÅr = grunnlag.uføreYtterligereNedsattArbeidsevneÅr().value,
-                uføregrad = grunnlag.uføregrader().maxBy { it.virkningstidspunkt }.uføregrad.prosentverdi(),
                 uføregrader = grunnlag.uføregrader().map { Uføre(it.uføregrad.prosentverdi(), it.virkningstidspunkt) },
                 uføreInntekterFraForegåendeÅr = grunnlag.uføreInntekterFraForegåendeÅr()
                     .associate { it.år.value.toString() to it.inntektIKroner.verdi().toDouble() }),
