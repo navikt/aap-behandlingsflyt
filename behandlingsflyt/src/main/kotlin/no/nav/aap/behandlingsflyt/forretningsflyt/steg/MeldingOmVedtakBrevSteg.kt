@@ -212,7 +212,8 @@ class MeldingOmVedtakBrevSteg(
             "B156492",
             "S154973",
             "S154176",
-            "Z990265"
+            "Z990265",
+            "G173313"
         )
         val brevtyperSomSkalBrukeBrevbygger = listOf(TypeBrev.VEDTAK_INNVILGELSE)
         return typeBrev in brevtyperSomSkalBrukeBrevbygger && (bruker.ident in brukereSomSkalBrukeBrevbygger || Miljø.erDev())
