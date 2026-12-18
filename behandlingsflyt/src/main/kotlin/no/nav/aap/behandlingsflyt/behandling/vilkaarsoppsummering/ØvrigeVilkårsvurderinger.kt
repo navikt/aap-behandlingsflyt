@@ -8,6 +8,9 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.InntektGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.PersonopplysningRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.barnetillegg.BarnRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Repository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_9Repository
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.YrkesskadeRepository
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovRepository
 import no.nav.aap.behandlingsflyt.behandling.avslag11_27.Avslag11_27Repository
@@ -255,14 +258,18 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
 
             Definisjon.VURDER_FORMKRAV ->
                 listOfNotNull(repositories.provide<FormkravRepository>().hentHvisEksisterer(id)?.vurdering).map {
-                    Oppsummeringsvurdering(null, oppfylt(it.erOppfylt()), it.begrunnelse, it.vurdertAv, it.opprettet)
+                    Oppsummeringsvurdering(
+                        null, oppfylt(it.erOppfylt()), it.begrunnelse, it.vurdertAv, it.opprettet,
+                        innhold = it.tilInnhold()
+                    )
                 }
 
             Definisjon.VURDER_KLAGE_KONTOR ->
                 listOfNotNull(repositories.provide<KlagebehandlingKontorRepository>().hentHvisEksisterer(id)?.vurdering)
                     .map {
                         Oppsummeringsvurdering(
-                            null, null, slåSammen(it.begrunnelse, it.notat), it.vurdertAv, it.opprettet
+                            null, null, slåSammen(it.begrunnelse, it.notat), it.vurdertAv, it.opprettet,
+                            innhold = it.tilInnhold()
                         )
                     }
 
@@ -270,13 +277,41 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                 listOfNotNull(repositories.provide<KlagebehandlingNayRepository>().hentHvisEksisterer(id)?.vurdering)
                     .map {
                         Oppsummeringsvurdering(
-                            null, null, slåSammen(it.begrunnelse, it.notat), it.vurdertAv, it.opprettet
+                            null, null, slåSammen(it.begrunnelse, it.notat), it.vurdertAv, it.opprettet,
+                            innhold = it.tilInnhold()
                         )
                     }
+
+            Definisjon.VURDER_BRUDD_11_7, Definisjon.VURDER_BRUDD_11_9 -> aktivitetsplikt(definisjon, id)
 
             else -> error("[Utviklerfeil] Mangler oppsummering for avklaringsbehov ${definisjon.kode}")
         }
     }
+
+    private fun aktivitetsplikt(definisjon: Definisjon, id: BehandlingId): List<Oppsummeringsvurdering> =
+        when (definisjon) {
+            // Vurderingen gjelder fra og med fom og til neste vurdering tar over.
+            Definisjon.VURDER_BRUDD_11_7 ->
+                repositories.provide<Aktivitetsplikt11_7Repository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
+                    .map {
+                        Oppsummeringsvurdering(
+                            Periode(it.fom, Tid.MAKS), oppfylt(it.erOppfylt), it.begrunnelse, it.vurdertAv,
+                            it.opprettet, it.vurdertIBehandling, innhold = it.tilInnhold()
+                        )
+                    }
+
+            // Hvert brudd gjelder én dato og vurderes uavhengig av de andre.
+            Definisjon.VURDER_BRUDD_11_9 ->
+                repositories.provide<Aktivitetsplikt11_9Repository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
+                    .map {
+                        Oppsummeringsvurdering(
+                            Periode(it.dato, it.dato), null, it.begrunnelse, it.vurdertAv, it.opprettet,
+                            it.vurdertIBehandling, innhold = it.tilInnhold()
+                        )
+                    }
+
+            else -> error("[Utviklerfeil] Uventet aktivitetsplikt ${definisjon.kode}")
+        }
 
     private fun samordning(definisjon: Definisjon, behandling: Behandling): List<Oppsummeringsvurdering> {
         val id = behandling.id

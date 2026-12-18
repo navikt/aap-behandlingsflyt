@@ -86,11 +86,12 @@ internal fun oppfylt(oppfylt: Boolean): VurderingStatus =
 internal fun slåSammen(vararg tekster: String?): String =
     tekster.filterNotNull().filter { it.isNotBlank() }.joinToString("\n\n")
 
-/** Aktivitetsplikt hører til egne behandlinger uten Foreslå vedtak. Krav og klage vises ikke i oppsummeringen. */
-private val ikkeIOppsummering = setOf(
-    Definisjon.VURDER_BRUDD_11_7, Definisjon.EFFEKTUER_11_7, Definisjon.VURDER_BRUDD_11_9,
-    Definisjon.VURDER_KRAV, Definisjon.VURDER_FORMKRAV, Definisjon.VURDER_KLAGE_KONTOR, Definisjon.VURDER_KLAGE_NAY,
-)
+/**
+ * Krav vises ikke i oppsummeringen. Effektuer 11-7 er utfaset: steget oppretter ikke lenger behovet, og vurderingen
+ * lagres ikke noe sted, så det finnes ingenting å vise for gamle behandlinger heller.
+ */
+@Suppress("DEPRECATION")
+private val ikkeIOppsummering = setOf(Definisjon.EFFEKTUER_11_7, Definisjon.VURDER_KRAV)
 
 class VilkårsoppsummeringService(private val repositoryProvider: RepositoryProvider) {
     private val behandlingRepository = repositoryProvider.provide<BehandlingRepository>()
