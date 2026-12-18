@@ -81,4 +81,22 @@ class GjenståendeSykedagerTest {
             GjenståendeSykedager(grunnlag, 5, null).utledMaksdato()
         ).isNull()
     }
+
+    @ParameterizedTest
+    @EnumSource(GjenståendeSykedagerGrunnlag::class)
+    fun `bruker maksdato fra sykepengetjenesten direkte når den er satt`(grunnlag: GjenståendeSykedagerGrunnlag) {
+        val sykedager = GjenståendeSykedager(grunnlag, 5, 1 januar 2026, maksdato = 20 januar 2026)
+
+        assertThat(sykedager.utledMaksdato()).isEqualTo(20 januar 2026)
+    }
+
+    @Test
+    fun `bruker maksdato selv om dager og dato mangler`() {
+        val sykedager = GjenståendeSykedager(
+            GjenståendeSykedagerGrunnlag.VEDTAK_I_NY_LØSNING,
+            maksdato = 20 januar 2026
+        )
+
+        assertThat(sykedager.utledMaksdato()).isEqualTo(20 januar 2026)
+    }
 }

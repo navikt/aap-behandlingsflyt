@@ -18,7 +18,7 @@ class GjenståendeSykedagerRepositoryImpl(private val dbConnection: DBConnection
     override fun hentHvisEksisterer(behandlingId: BehandlingId): GjenståendeSykedager? {
         return dbConnection.queryFirstOrNull(
             """
-            SELECT gs.grunnlag, gs.gjenstaaende_dager, gs.vurdert_til_og_med
+            SELECT gs.grunnlag, gs.gjenstaaende_dager, gs.vurdert_til_og_med, gs.maksdato
             FROM gjenstaaende_sykedager_grunnlag gsg
                      JOIN gjenstaaende_sykedager gs ON gs.id = gsg.gjenstaaende_sykedager_id
             WHERE gsg.behandling_id = ? AND gsg.aktiv = TRUE
@@ -30,6 +30,7 @@ class GjenståendeSykedagerRepositoryImpl(private val dbConnection: DBConnection
                     grunnlag = row.getEnum("grunnlag"),
                     gjenståendeDager = row.getIntOrNull("gjenstaaende_dager"),
                     vurdertTilOgMed = row.getLocalDateOrNull("vurdert_til_og_med"),
+                    maksdato = row.getLocalDateOrNull("maksdato"),
                 )
             }
         }
@@ -46,15 +47,16 @@ class GjenståendeSykedagerRepositoryImpl(private val dbConnection: DBConnection
 
         val sykedagerId = dbConnection.executeReturnKey(
             """
-            INSERT INTO gjenstaaende_sykedager (grunnlag, gjenstaaende_dager, vurdert_til_og_med, opprettet_tid)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO gjenstaaende_sykedager (grunnlag, gjenstaaende_dager, vurdert_til_og_med, maksdato, opprettet_tid)
+            VALUES (?, ?, ?, ?, ?)
             """.trimIndent()
         ) {
             setParams {
                 setEnumName(1, gjenståendeSykedager.grunnlag)
                 setInt(2, gjenståendeSykedager.gjenståendeDager)
                 setLocalDate(3, gjenståendeSykedager.vurdertTilOgMed)
-                setInstant(4, Instant.now())
+                setLocalDate(4, gjenståendeSykedager.maksdato)
+                setInstant(5, Instant.now())
             }
         }
 

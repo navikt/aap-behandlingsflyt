@@ -5,6 +5,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.ytelsevu
 import no.nav.aap.behandlingsflyt.help.finnEllerOpprettBehandling
 import no.nav.aap.behandlingsflyt.help.sak
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import no.nav.aap.behandlingsflyt.test.februar
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.dbtest.TestDataSource
@@ -34,6 +35,7 @@ class GjenståendeSykedagerRepositoryImplTest {
         grunnlag = GjenståendeSykedagerGrunnlag.VEDTAK_I_NY_LØSNING,
         gjenståendeDager = 42,
         vurdertTilOgMed = 1 januar 2026,
+        maksdato = 27 februar 2026,
     )
 
     @Test
