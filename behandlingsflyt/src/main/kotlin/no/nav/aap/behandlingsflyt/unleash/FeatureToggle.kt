@@ -59,6 +59,9 @@ enum class BehandlingsflytFeature(
 
     // -- Forutgående medlemskap
     ForutgaaendeMedlemskapFraDelvurderinger,
+
+    // -- Meldeplikt
+    MeldepliktFraVedtakshistorikk,
     ;
 
     override fun key(): String = name

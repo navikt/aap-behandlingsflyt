@@ -10,6 +10,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.lookup.repository.RepositoryProvider
+import no.nav.aap.meldeplikt.VedtakMedRett
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -34,6 +35,39 @@ class VedtakService(
             .sortedBy { it.vedtakstidspunkt }
             .firstOrNull { underveisRepository.hentHvisEksisterer(it.id)?.harRett() == true }
             ?.vedtakstidspunkt
+    }
+
+    /**
+     * Fattede vedtak i saken med periodene brukeren fikk rett i, brukt til å avgjøre hvilke meldeperioder
+     * brukeren kunne melde seg for.
+     *
+     * Bare behandlinger som endret periodene med rett, regnes som vedtak om rett. Mange behandlinger fattes uten
+     * å være reelle vedtak om rett (meldekort, G-regulering m.m.), og hvilke det er, kan ikke leses sikkert ut av
+     * vurderingsbehov eller avklaringsbehov. Automatisk utvidet vedtakslengde endrer rett uten manuell behandling
+     * og må telles. En behandling som ikke endrer rett, kan uansett ikke endre meldeplikten.
+     */
+    fun vedtakshistorikkForMeldeplikt(sak: Sak): List<VedtakMedRett> {
+        val behandlinger = behandlingRepository.hentAlleMedVedtakFor(sak.id, TypeBehandling.ytelseBehandlingstyper())
+        val underveisgrunnlag = underveisRepository.hentBulk(behandlinger.map { it.id })
+        return behandlinger
+            .sortedBy { it.vedtakstidspunkt }
+            .map { behandling ->
+                VedtakMedRett(
+                    vedtakstidspunkt = behandling.vedtakstidspunkt,
+                    perioderMedRett = underveisgrunnlag[behandling.id]
+                        ?.somTidslinje()
+                        ?.mapValue { it.rettighetsType != null }
+                        ?.filter { it.verdi }
+                        ?.komprimer()
+                        ?.segmenter()
+                        ?.map { it.periode }
+                        .orEmpty(),
+                )
+            }
+            .fold(emptyList()) { vedtakSomEndretRett, vedtak ->
+                val gjeldendeRett = vedtakSomEndretRett.lastOrNull()?.perioderMedRett.orEmpty()
+                if (vedtak.perioderMedRett == gjeldendeRett) vedtakSomEndretRett else vedtakSomEndretRett + vedtak
+            }
     }
 
     fun hentVedtak(behandlingId: BehandlingId): Vedtak? {

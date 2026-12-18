@@ -28,7 +28,6 @@ class Underveisperiode(
     val brukerAvKvoter: Set<Kvote>,
     val meldepliktStatus: MeldepliktStatus?,
     val meldepliktGradering: Prosent?,
-    private val backFillStansOpphorEnabled: Boolean = false,
     val meldedato: LocalDate? = null,
 ) : Comparable<Underveisperiode> {
     init {
@@ -40,16 +39,8 @@ class Underveisperiode(
 
     /** Tidligere lagret [UnderveisService][no.nav.aap.behandlingsflyt.behandling.underveis.UnderveisService] ned [rettighetsType] også for perioder uten rett til AAP.
      * Nå lagrer den kun ned hvis medlemmet faktisk har rett på AAP. Denne getteren gjør at vi ikke trenger å ta hensyn til den forskjellen. */
-    val rettighetsType: RettighetsType? = when (backFillStansOpphorEnabled) {
-        true ->
-            if (utfall == Utfall.OPPFYLT || avslagsårsak?.konsekvens == Konsekvens.REDUKSJON)
-                rettighetsType
-            else
-                null
-
-        false ->
-            if (utfall == Utfall.OPPFYLT) rettighetsType else null
-    }
+    val rettighetsType: RettighetsType? =
+        if (utfall == Utfall.OPPFYLT || avslagsårsak?.konsekvens == Konsekvens.REDUKSJON) rettighetsType else null
 
     override fun compareTo(other: Underveisperiode): Int {
         return periode.compareTo(other.periode)
@@ -71,7 +62,6 @@ class Underveisperiode(
         brukerAvKvoter = brukerAvKvoter,
         meldepliktStatus = meldepliktStatus,
         meldepliktGradering = meldepliktGradering,
-        backFillStansOpphorEnabled = backFillStansOpphorEnabled,
         meldedato = meldedato,
     )
 

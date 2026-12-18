@@ -27,6 +27,7 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryTrukketSøknadRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryUnderveisRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVedtakRepository
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.behandlingsflyt.test.inmemoryservice.InMemoryBehandlingService
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Dagsatser
@@ -52,7 +53,7 @@ class MeldeperiodeTilMeldekortBackendJobbUtførerUtførTest {
     private val utfører = MeldeperiodeTilMeldekortBackendJobbUtfører(
         sakService, InMemoryBehandlingService, meldekortGateway, InMemoryBehandlingRepository,
         InMemoryMeldeperiodeRepository, InMemoryUnderveisRepository, InMemoryMeldepliktRepository,
-        trukketSøknadService, vedtakService
+        trukketSøknadService, vedtakService, AlleAvskruddUnleash
     )
 
     init {

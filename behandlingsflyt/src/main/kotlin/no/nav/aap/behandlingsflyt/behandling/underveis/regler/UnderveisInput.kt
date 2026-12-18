@@ -9,6 +9,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.arbeid.Meldekort
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsevne.ArbeidsevneGrunnlag
 import no.nav.aap.meldeplikt.MeldepliktGrunnlag
 import no.nav.aap.meldeplikt.OverstyringMeldepliktGrunnlag
+import no.nav.aap.meldeplikt.VedtakMedRett
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.verdityper.dokument.JournalpostId
 import java.time.LocalDate
@@ -28,4 +29,11 @@ data class UnderveisInput(
     val meldeperioder: List<Periode>,
     val vedtaksdatoFørstegangsbehandling: LocalDate?,
     val rettighetstypeGrunnlag: RettighetstypeGrunnlag?,
+    /** `null` når meldeplikt ikke skal vurderes ut fra vedtakshistorikken (toggle av). */
+    val vedtakshistorikk: List<VedtakMedRett>? = null,
+    /**
+     * Datoen behandlingen som vurderes, regnes som vedtatt. Den er ikke med i [vedtakshistorikk] før vedtaket er
+     * fattet, men styrer meldeplikten for meldeperioder som starter etter denne datoen.
+     */
+    val antattVedtaksdato: LocalDate? = null,
 ) : Faktagrunnlag

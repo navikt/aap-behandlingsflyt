@@ -1,5 +1,6 @@
 package no.nav.aap.behandlingsflyt.behandling.underveis
 
+import no.nav.aap.behandlingsflyt.Klokke
 import no.nav.aap.behandlingsflyt.behandling.institusjonsopphold.InstitusjonsoppholdUtlederService
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.VirkningstidspunktService
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.AapEtterRegel
@@ -35,8 +36,11 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.tidslinje.JoinStyle
+import no.nav.aap.komponenter.tidslinje.Segment
 import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.tidslinje.orEmpty
 import no.nav.aap.komponenter.tidslinje.tidslinjeOf
@@ -65,6 +69,7 @@ class UnderveisService(
     private val rettighetstypeRepository: RettighetstypeRepository,
     private val virkningstidspunktService: VirkningstidspunktService,
     private val kvoteService: KvoteService,
+    private val unleashGateway: UnleashGateway,
 ) {
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         sakService = SakService(repositoryProvider, gatewayProvider),
@@ -82,7 +87,8 @@ class UnderveisService(
         behandlingRepository = repositoryProvider.provide(),
         rettighetstypeRepository = repositoryProvider.provide(),
         virkningstidspunktService = VirkningstidspunktService(repositoryProvider, gatewayProvider),
-        kvoteService = KvoteService(repositoryProvider, gatewayProvider)
+        kvoteService = KvoteService(repositoryProvider, gatewayProvider),
+        unleashGateway = gatewayProvider.provide(),
     )
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -151,6 +157,7 @@ class UnderveisService(
         val input = genererInput(behandlingId)
 
         val vurderRegler = vurderRegler(input)
+        loggMeldeperioderEndretAvVedtakshistorikk(behandlingId, input, vurderRegler)
         underveisRepository.lagre(
             behandlingId,
             tilUnderveisperioder(vurderRegler),
@@ -159,8 +166,34 @@ class UnderveisService(
         return vurderRegler
     }
 
+    private fun loggMeldeperioderEndretAvVedtakshistorikk(
+        behandlingId: BehandlingId,
+        input: UnderveisInput,
+        vurdering: Tidslinje<Vurdering>,
+    ) {
+        if (input.vedtakshistorikk == null) return
+        val utenVedtakshistorikk = vurderRegler(input.copy(vedtakshistorikk = null))
+        val antallEndrede = vurdering.kombiner(
+            utenVedtakshistorikk,
+            JoinStyle.INNER_JOIN { periode, ny, gammel ->
+                val nyStatus = ny.verdi.meldepliktVurdering?.status
+                val gammelStatus = gammel.verdi.meldepliktVurdering?.status
+                if (nyStatus != gammelStatus) Segment(periode, ny.verdi.meldeperiode()) else null
+            }
+        )
+            .segmenter()
+            .map { it.verdi }
+            .distinct()
+            .size
+        if (antallEndrede > 0) {
+            log.info("Vedtakshistorikken endret meldepliktvurderingen i $antallEndrede meldeperioder for behandling $behandlingId")
+        }
+    }
+
     private fun genererInput(behandlingId: BehandlingId): UnderveisInput {
         val sak = sakService.hentSakFor(behandlingId)
+        val meldepliktFraVedtakshistorikk =
+            unleashGateway.isEnabled(BehandlingsflytFeature.MeldepliktFraVedtakshistorikk)
         val vilkårsresultat = vilkårsresultatRepository.hent(behandlingId)
 
         val meldekortGrunnlag = meldekortRepository.hentHvisEksisterer(behandlingId)
@@ -203,6 +236,12 @@ class UnderveisService(
             meldeperioder = meldeperioder,
             vedtaksdatoFørstegangsbehandling = vedtakService.vedtakstidspunktFørsteInnvilgelse(sak)?.toLocalDate(),
             rettighetstypeGrunnlag = rettighetstypeGrunnlag,
+            vedtakshistorikk = if (meldepliktFraVedtakshistorikk) {
+                vedtakService.vedtakshistorikkForMeldeplikt(sak)
+            } else {
+                null
+            },
+            antattVedtaksdato = if (meldepliktFraVedtakshistorikk) LocalDate.now(Klokke.gjeldende) else null,
         )
     }
 

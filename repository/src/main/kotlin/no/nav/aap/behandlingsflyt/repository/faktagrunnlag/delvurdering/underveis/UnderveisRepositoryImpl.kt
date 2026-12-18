@@ -48,14 +48,12 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
             ORDER BY up.periode
         """.trimIndent()
 
-        val backfillStansOpphorEnabled = UnleashGatewayImpl.isEnabled(BehandlingsflytFeature.BackfillStansOpphor)
-
         val rows = connection.queryList(query) {
             setParams {
                 setLong(1, behandlingId.toLong())
             }
             setRowMapper { row ->
-                row.getLong("grunnlag_id") to mapPeriode(row, backfillStansOpphorEnabled)
+                row.getLong("grunnlag_id") to mapPeriode(row)
             }
         }
 
@@ -79,15 +77,13 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
             ORDER BY ug.behandling_id, up.periode
         """.trimIndent()
 
-        val backfillStansOpphorEnabled = UnleashGatewayImpl.isEnabled(BehandlingsflytFeature.BackfillStansOpphor)
-
         val rows = connection.queryList(query) {
             setParams {
                 setLongArray(1, behandlingIds.map { it.toLong() })
             }
             setRowMapper { row ->
                 BehandlingId(row.getLong("behandling_id")) to
-                        (row.getLong("grunnlag_id") to mapPeriode(row, backfillStansOpphorEnabled))
+                        (row.getLong("grunnlag_id") to mapPeriode(row))
             }
         }
 
@@ -100,7 +96,7 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
             }
     }
 
-    private fun mapPeriode(it: Row, backfillStansOpphorEnabled: Boolean): Underveisperiode? {
+    private fun mapPeriode(it: Row): Underveisperiode? {
         if (it.getStringOrNull("utfall") == null) return null
 
         val antallTimer = it.getBigDecimal("timer_arbeid")
@@ -132,7 +128,6 @@ class UnderveisRepositoryImpl(private val connection: DBConnection) : UnderveisR
             institusjonsoppholdReduksjon = Prosent(it.getInt("institusjonsoppholdreduksjon")),
             meldepliktStatus = it.getEnumOrNull("meldeplikt_status"),
             meldepliktGradering = it.getIntOrNull("meldeplikt_gradering")?.let { Prosent(it) },
-            backFillStansOpphorEnabled = backfillStansOpphorEnabled,
             meldedato = it.getLocalDateOrNull("meldedato"),
         )
     }

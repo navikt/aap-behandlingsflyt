@@ -5,7 +5,9 @@ import no.nav.aap.behandlingsflyt.behandling.rettighetstype.vurderRettighetstype
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.Avslag
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.Hverdager
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.Kvote
+import no.nav.aap.meldeplikt.MeldepliktStatus
 import no.nav.aap.meldeplikt.MeldepliktVurdering
+import no.nav.aap.meldeplikt.VedtakMedRett
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.Oppfylt
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.VarighetVurdering
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.tomUnderveisInput
@@ -23,9 +25,13 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
 import no.nav.aap.behandlingsflyt.help.assertTidslinje
 import no.nav.aap.behandlingsflyt.help.genererVilkårsresultat
+import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.februar
 import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.behandlingsflyt.test.november
+import no.nav.aap.behandlingsflyt.test.september
 import no.nav.aap.komponenter.type.Periode
+import no.nav.aap.komponenter.verdityper.Prosent
 import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.verdityper.dokument.JournalpostId
 import org.assertj.core.api.Assertions.assertThat
@@ -54,6 +60,39 @@ class UnderveisServiceTest {
 
         assertThat(meldtePerioder).isNotEmpty()
         assertThat(meldtePerioder.map { it.meldedato }).containsOnly(23 januar 2025)
+    }
+
+    @Test
+    fun `meldeperiode bruker ikke kunne melde seg for etter revurdering tilbake i tid gir ikke trekk`() {
+        val rettighetsperiode = Periode(16 november 2026, 27 desember 2026)
+        val opprinneligFørsteMeldeperiode = Periode(30 november 2026, 13 desember 2026)
+        val input = tomUnderveisInput(
+            rettighetsperiode = rettighetsperiode,
+            vilkårsresultat = genererVilkårsresultat(rettighetsperiode),
+            vedtaksdatoFørstegangsbehandling = 1 september 2026,
+            innsendingsTidspunkt = mapOf(14 desember 2026 to JournalpostId("1")),
+        )
+        val vedtakshistorikk = listOf(
+            VedtakMedRett(
+                (1 september 2026).atStartOfDay(),
+                listOf(Periode(30 november 2026, 27 desember 2026))
+            ),
+            VedtakMedRett((15 desember 2026).atStartOfDay(), listOf(rettighetsperiode)),
+        )
+
+        val uten = UnderveisService.tilUnderveisperioder(UnderveisService.vurderRegler(input))
+            .filter { it.meldePeriode == opprinneligFørsteMeldeperiode }
+        val med = UnderveisService.tilUnderveisperioder(
+            UnderveisService.vurderRegler(input.copy(vedtakshistorikk = vedtakshistorikk))
+        ).filter { it.meldePeriode == opprinneligFørsteMeldeperiode }
+
+        assertThat(uten).isNotEmpty
+        assertThat(uten.map { it.meldepliktStatus }).containsOnly(MeldepliktStatus.IKKE_MELDT_SEG)
+        assertThat(uten.map { it.meldepliktGradering }).doesNotContain(Prosent.`0_PROSENT`)
+
+        assertThat(med).isNotEmpty
+        assertThat(med.map { it.meldepliktStatus }).containsOnly(MeldepliktStatus.FØRSTE_MELDEPERIODE_MED_RETT)
+        assertThat(med.map { it.meldepliktGradering }).containsOnly(Prosent.`0_PROSENT`)
     }
 
     @Test
