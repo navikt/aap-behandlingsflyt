@@ -47,7 +47,6 @@ enum class BehandlingsflytFeature(
     BosattStatsborgerskapGjennomslipp,
     KanVurdereRefusjonIRevurdering,
     KunEnAktivKlagebehandling,
-    KlagePaaTilbakekreving,
     DatadelingBehandlingVisning,
     OvergangUfoereBrevbygger,
     BackfillRedusertDagsats,
