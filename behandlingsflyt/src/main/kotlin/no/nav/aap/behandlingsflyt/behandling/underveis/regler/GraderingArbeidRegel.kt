@@ -37,7 +37,7 @@ private const val ANTALL_TIMER_I_ARBEIDSUKE = 37.5
 
 private val HVERDAGER_I_FULL_MELDEPERIODE = BigDecimal(10)
 
-private val ANTALL_TIMER_I_MELDEPERIODE =
+val ANTALL_TIMER_I_MELDEPERIODE =
     BigDecimal(ANTALL_TIMER_I_ARBEIDSUKE).multiply(BigDecimal.TWO)
 
 /** § 11-23. Reduksjon ved delvis nedsatt arbeidsevne

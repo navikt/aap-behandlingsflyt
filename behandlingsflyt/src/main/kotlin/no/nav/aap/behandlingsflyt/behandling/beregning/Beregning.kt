@@ -6,7 +6,6 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.InntektPerÅr
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.uføre.Uføre
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.uføre.tilTidslinje
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.Yrkesskader
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ManuellInntektVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.YrkesskadeBeløpVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Yrkesskadevurdering
@@ -173,26 +172,6 @@ class Beregning(
         ): Set<Year> {
             val datoerForInnhenting = setOfNotNull(nedsettelsesDato, ytterligereNedsattArbeidsevneDato)
             return datoerForInnhenting.flatMap(::treÅrForutFor).toSortedSet()
-        }
-
-        /**
-         * Returnerer en mengde av de tre foregående årene fra nedsettelsesdatoen og
-         * dato for ytterligere nedsatt arbeidsevne.
-         *
-         * Dersom nedsettelsesdato ikke er satt, returneres en tom mengde.
-         */
-        fun utledAlleRelevanteÅr(beregningGrunnlag: BeregningGrunnlag?): Set<Year> {
-            val nedsettelsesDato =
-                beregningGrunnlag?.tidspunktVurdering?.nedsattArbeidsevneEllerStudieevneDato ?: return emptySet()
-            val ytterligereNedsattArbeidsevneDato =
-                beregningGrunnlag.tidspunktVurdering.ytterligereNedsattArbeidsevneDato
-
-            return utledAlleRelevanteÅr(nedsettelsesDato, ytterligereNedsattArbeidsevneDato)
-        }
-
-        fun utledRelevanteYtterligereNedsattÅr(beregningGrunnlag: BeregningGrunnlag?): Set<Year> {
-            return beregningGrunnlag?.tidspunktVurdering?.ytterligereNedsattArbeidsevneDato?.let(::treÅrForutFor)
-                .orEmpty()
         }
 
         fun treÅrForutFor(nedsettelsesdato: LocalDate): SortedSet<Year> {

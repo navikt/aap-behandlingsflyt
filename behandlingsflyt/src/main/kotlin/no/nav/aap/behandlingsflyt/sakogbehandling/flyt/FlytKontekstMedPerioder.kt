@@ -20,15 +20,13 @@ data class FlytKontekstMedPerioder(
     val rettighetsperiode: Periode,
     val vurderingsbehovRelevanteForStegMedPerioder: Set<VurderingsbehovMedPeriode>
 ) {
-
     val vurderingsbehovRelevanteForSteg: Set<Vurderingsbehov>
         get() {
             return vurderingsbehovRelevanteForStegMedPerioder.map { it.type }.toSet()
         }
 
     fun erFørstegangsbehandlingEllerRevurdering(): Boolean {
-        // Migrering skal i stor grad behandles som en førstegangsbehandling, så ting som er releavnt for førstegangsbehandling er og relevant for migreringssaker
-        return vurderingType in setOf(VurderingType.FØRSTEGANGSBEHANDLING, VurderingType.REVURDERING, VurderingType.MIGERING_FRA_ARENA)
+        return vurderingType.erFørstegangsbehandlingEllerRevurdering()
     }
 
     fun erMigreringFraArena(): Boolean {

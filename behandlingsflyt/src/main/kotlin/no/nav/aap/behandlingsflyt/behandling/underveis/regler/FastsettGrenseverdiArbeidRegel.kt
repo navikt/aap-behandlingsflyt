@@ -9,13 +9,13 @@ import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.verdityper.Prosent
 
 // § 11-23 fjerde ledd
-private const val HØYESTE_GRADERING_NORMAL = 60
+val HØYESTE_GRADERING_NORMAL = Prosent(60)
 
 // § 11-23 fjerde ledd
-private const val HØYESTE_GRADERING_YRKESSKADE = 70
+private val HØYESTE_GRADERING_YRKESSKADE = Prosent(70)
 
 // § 11-23 sjette ledd
-private const val HØYESTE_GRADERING_OPPTRAPPING = 80
+private val HØYESTE_GRADERING_OPPTRAPPING = Prosent(80)
 
 class FastsettGrenseverdiArbeidRegel: UnderveisRegel {
     override fun vurder(
@@ -31,15 +31,15 @@ class FastsettGrenseverdiArbeidRegel: UnderveisRegel {
         resultat: Tidslinje<Vurdering>
     ): Tidslinje<Prosent> {
         val opptrappingTidslinje =
-            Tidslinje(input.opptrappingPerioder.map { Segment(it, Prosent(HØYESTE_GRADERING_OPPTRAPPING)) })
+            Tidslinje(input.opptrappingPerioder.map { Segment(it, HØYESTE_GRADERING_OPPTRAPPING) })
 
         val harYrkesskade = input.vilkårsresultat.finnVilkår(Vilkårtype.SYKDOMSVILKÅRET).vilkårsperioder()
             .any { it.utfall == Utfall.OPPFYLT && it.innvilgelsesårsak == Innvilgelsesårsak.YRKESSKADE_ÅRSAKSSAMMENHENG }
 
         val øvreGrenseNormalt = if (harYrkesskade) {
-            Prosent(HØYESTE_GRADERING_YRKESSKADE)
+            HØYESTE_GRADERING_YRKESSKADE
         } else {
-            Prosent(HØYESTE_GRADERING_NORMAL)
+            HØYESTE_GRADERING_NORMAL
         }
         return resultat.mapValue { øvreGrenseNormalt }
             .kombiner(opptrappingTidslinje, StandardSammenslåere.prioriterHøyreSideCrossJoin())

@@ -4,6 +4,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovMedPeriode
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.VurderingType
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
@@ -33,6 +34,12 @@ class FlytKontekstMedPerioderBuilder {
             behandlingType = value?.typeBehandling() ?: behandlingType
             forrigeBehandlingId = value?.forrigeBehandlingId
             vurderingsbehovRelevanteForStegMedPerioder = value?.vurderingsbehov()?.toSet()
+            vurderingType = when {
+                value?.forrigeBehandlingId == null -> VurderingType.FØRSTEGANGSBEHANDLING
+                value.årsakTilOpprettelse == ÅrsakTilOpprettelse.SØKNAD -> VurderingType.FØRSTEGANGSBEHANDLING
+                value.årsakTilOpprettelse == ÅrsakTilOpprettelse.MELDEKORT -> VurderingType.MELDEKORT
+                else -> vurderingType ?: VurderingType.REVURDERING
+            }
             field = value
         }
 

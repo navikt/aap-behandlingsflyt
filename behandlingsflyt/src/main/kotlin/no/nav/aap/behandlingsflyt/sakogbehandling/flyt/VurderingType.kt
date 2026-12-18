@@ -12,5 +12,18 @@ enum class VurderingType {
     EFFEKTUER_AKTIVITETSPLIKT_11_9,
     G_REGULERING,
     MIGERING_FRA_ARENA,
-    IKKE_RELEVANT
+    IKKE_RELEVANT;
+
+    fun erFørstegangsbehandlingEllerRevurdering(): Boolean =
+        this in ansesSomFørstegangsbehandlingEllerRevurdering
+
+    companion object {
+        val ansesSomFørstegangsbehandlingEllerRevurdering = arrayOf(
+            FØRSTEGANGSBEHANDLING,
+            REVURDERING,
+            // Migrering skal i stor grad behandles som en førstegangsbehandling, så ting som er releavnt for førstegangsbehandling er og relevant for migreringssaker
+            MIGERING_FRA_ARENA
+        )
+    }
 }
+
