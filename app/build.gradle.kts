@@ -10,6 +10,7 @@ application {
     mainClass.set("no.nav.aap.behandlingsflyt.AppKt")
 }
 
+@Suppress("UnstableApiUsage")
 val deploymentCommit = providers.environmentVariable("GIT_COMMIT")
     .filter { it.isNotBlank() }
     .orElse(providers.environmentVariable("GITHUB_SHA").filter { it.isNotBlank() })
@@ -67,9 +68,14 @@ tasks {
     }
 }
 
+val composeUp = tasks.register<Exec>("composeUp") {
+    description = "docker-compose up -d"
+    commandLine("docker-compose", "up", "-d")
+}
+
 tasks.register<JavaExec>("runTestApp") {
     group = "application"
-    description = "Kjør TestApp,."
+    description = "Kjør TestApp med testcontainers."
     workingDir(rootDir)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("no.nav.aap.behandlingsflyt.TestAppKt")
@@ -77,7 +83,8 @@ tasks.register<JavaExec>("runTestApp") {
 
 tasks.register<JavaExec>("runTestAppIntegrated") {
     group = "application"
-    description = "Kjør TestApp mot Oppgave, Brev osv. Forventer at db kjører på port 5438, og apper på respektive porter."
+    description =
+        "Kjør TestApp mot Oppgave, Brev osv. Forventer at db kjører på port 5438, og apper på respektive porter."
     workingDir(rootDir)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("no.nav.aap.behandlingsflyt.TestAppKt")
@@ -87,11 +94,13 @@ tasks.register<JavaExec>("runTestAppIntegrated") {
     environment("NAIS_DATABASE_BEHANDLINGSFLYT_BEHANDLINGSFLYT_PASSWORD", "")
     environment("INTEGRASJON_OPPGAVESTYRING_URL", "http://localhost:8084")
     environment("INTEGRASJON_BREV_URL", "http://localhost:8082")
+    dependsOn(composeUp)
 }
 
 tasks.register<JavaExec>("runTestAppMotOppgaveOgPostmottak") {
     group = "application"
-    description = "Kjør TestApp mot Oppgave og Postmottak. Forventer at db kjører på port 5438, og oppgave-app på port 8084."
+    description =
+        "Kjør TestApp mot Oppgave og Postmottak. Forventer at db kjører på port 5438, og oppgave-app på port 8084."
     workingDir(rootDir)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("no.nav.aap.behandlingsflyt.TestAppKt")
@@ -100,6 +109,7 @@ tasks.register<JavaExec>("runTestAppMotOppgaveOgPostmottak") {
     environment("NAIS_DATABASE_BEHANDLINGSFLYT_BEHANDLINGSFLYT_USERNAME", "postgres")
     environment("NAIS_DATABASE_BEHANDLINGSFLYT_BEHANDLINGSFLYT_PASSWORD", "")
     environment("INTEGRASJON_OPPGAVESTYRING_URL", "http://localhost:8084")
+    dependsOn(composeUp)
 }
 
 tasks.register<JavaExec>("genererOpenApiJson") {
