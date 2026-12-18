@@ -84,7 +84,6 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.HandtereMaksdatoForKantTilKant to true,
         BehandlingsflytFeature.NykantIkantForvaltningsmelding to true,
         BehandlingsflytFeature.MaksdatoSykepenger to true,
-        BehandlingsflytFeature.ForvaltningsmeldingBrevbygger to true,
         BehandlingsflytFeature.BarnetilleggSatsendring to true,
 
         // --- Krav ---

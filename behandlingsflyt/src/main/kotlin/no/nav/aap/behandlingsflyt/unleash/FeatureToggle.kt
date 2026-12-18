@@ -23,7 +23,6 @@ enum class BehandlingsflytFeature(
     HandtereMaksdatoForKantTilKant,
     NykantIkantForvaltningsmelding,
     MaksdatoSykepenger,
-    ForvaltningsmeldingBrevbygger,
     BarnetilleggSatsendring,
 
     // --- Krav ---
