@@ -31,6 +31,7 @@ import no.nav.aap.brev.kontrakt.Tekstbolk
 import no.nav.aap.komponenter.json.DefaultJsonMapper
 import java.time.LocalDateTime
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 
 class BrevFake : FakeServer() {
     private val brevStore = mutableMapOf<String, BrevbestillingResponse>()
@@ -60,6 +61,7 @@ class BrevFake : FakeServer() {
             route("/api") {
                 post("/v2/bestill") {
                     val request = call.receive<BestillBrevV2Request>()
+                    bestillinger[request.unikReferanse] = request
                     val eksisterende = brevStore[request.unikReferanse]
                     if (eksisterende != null) {
                         call.respond(status = HttpStatusCode.Conflict, BestillBrevResponse(eksisterende.referanse))
@@ -109,6 +111,7 @@ class BrevFake : FakeServer() {
                 }
                 post("/v3/bestill") {
                     val request = call.receive<BestillBrevV2Request>()
+                    bestillinger[request.unikReferanse] = request
                     val eksisterende = brevStore[request.unikReferanse]
                     if (eksisterende != null) {
                         call.respond(status = HttpStatusCode.Conflict, BestillBrevResponse(eksisterende.referanse))
