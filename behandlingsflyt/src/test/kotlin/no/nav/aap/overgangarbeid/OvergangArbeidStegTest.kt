@@ -6,6 +6,7 @@ import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovServ
 import no.nav.aap.behandlingsflyt.behandling.vilkår.TidligereVurderinger
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.RettighetsType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårService
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.uføre.Uføre
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
@@ -26,6 +27,7 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryUføreRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.tidslinje.tidslinjeOf
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
@@ -38,6 +40,28 @@ import java.time.LocalDate
 class OvergangArbeidStegTest {
     private val gatewayProvider = createGatewayProvider {
         register<AlleAvskruddUnleash>()
+    }
+
+    @Test
+    fun `Overgang arbeid er ikke relevant ved annen rettighetstype, avslag eller manglende behandlingsgrunnlag`() {
+        val data = OvergangArbeidTestdata()
+        val utfall = listOf(
+            TidligereVurderinger.PotensieltOppfylt(RettighetsType.VURDERES_FOR_UFØRETRYGD),
+            TidligereVurderinger.UunngåeligAvslag(Vilkårtype.ALDERSVILKÅRET),
+            TidligereVurderinger.IkkeBehandlingsgrunnlag
+        )
+
+        utfall.forEach { nåværendeUtfall ->
+            val relevans = OvergangArbeidValidering.nårVilkårKanVurderes(
+                rettighetsperiode = data.rettighetsperiode,
+                behandlingsUtfall = data.utfall(nåværendeUtfall),
+                sykdomTidslinje = data.sykdomstidslinje(),
+                uføregradTidslinje = Tidslinje.empty()
+            )
+
+            assertThat(relevans.segment(data.overgangArbeidFraDato)?.verdi)
+                .describedAs("$nåværendeUtfall").isFalse()
+        }
     }
 
     @Test
