@@ -91,10 +91,9 @@ Alternativt, for å unngå å starte IntelliJ, gå i rotmappen og kjør:
 ./gradlew runTestApp
 ```
 
-Alternativt, for å kjøre mot oppgave:
+Alternativt, for å kjøre mot oppgave (se `./gradlew tasks` for alle tasks -- `runTestAppMotOppgave` kjører `docker-compose up -d` først):
 
 ```shell
-docker-compose up -d
 ./gradlew runTestAppMotOppgave 
 ```
 
