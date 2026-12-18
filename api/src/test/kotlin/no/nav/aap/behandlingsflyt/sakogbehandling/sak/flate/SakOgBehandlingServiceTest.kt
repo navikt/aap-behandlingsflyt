@@ -108,6 +108,105 @@ class SakOgBehandlingServiceTest {
     }
 
     @Test
+    fun `sak uten førstegangsbehandling har null søknadstrekkstatus`() {
+        val sak = dataSource.transaction { connection ->
+            opprettSak(connection, LocalDate.now())
+        }
+
+        val result = dataSource.transaction(readOnly = true) { connection ->
+            SakOgBehandlingService(
+                postgresRepositoryRegistry.provider(connection),
+                createGatewayProvider { register<AlleAvskruddUnleash>() }
+            ).finnSakOgBehandlinger(sak.saksnummer)
+        }
+
+        assertThat(result.søknadErTrukket).isNull()
+    }
+
+    @Test
+    fun `førstegangsbehandling uten trekkvurdering er ikke trukket`() {
+        val sak = dataSource.transaction { connection ->
+            opprettSak(connection, LocalDate.now())
+        }
+        dataSource.transaction { connection ->
+            finnEllerOpprettBehandling(connection, sak)
+        }
+
+        val result = dataSource.transaction(readOnly = true) { connection ->
+            SakOgBehandlingService(
+                postgresRepositoryRegistry.provider(connection),
+                createGatewayProvider { register<AlleAvskruddUnleash>() }
+            ).finnSakOgBehandlinger(sak.saksnummer)
+        }
+
+        assertThat(result.søknadErTrukket).isFalse()
+    }
+
+    @Test
+    fun `førstegangsbehandling med trekkvurdering som ikke skal trekkes er ikke trukket`() {
+        val sak = dataSource.transaction { connection ->
+            opprettSak(connection, LocalDate.now())
+        }
+        val behandling = dataSource.transaction { connection ->
+            finnEllerOpprettBehandling(connection, sak)
+        }
+        dataSource.transaction { connection ->
+            TrukketSøknadRepositoryImpl(connection).lagreTrukketSøknadVurdering(
+                behandlingId = behandling.id,
+                vurdering = TrukketSøknadVurdering(
+                    journalpostId = JournalpostId("123"),
+                    begrunnelse = "Søker ombestemte seg",
+                    skalTrekkes = false,
+                    vurdertAv = Bruker("Z999999"),
+                    vurdert = Instant.now(),
+                    aarsak = AarsakTilTrekkSoknad.BRUKER_ONSKER_IKKE_SOKE_LENGER
+                )
+            )
+        }
+
+        val result = dataSource.transaction(readOnly = true) { connection ->
+            SakOgBehandlingService(
+                postgresRepositoryRegistry.provider(connection),
+                createGatewayProvider { register<AlleAvskruddUnleash>() }
+            ).finnSakOgBehandlinger(sak.saksnummer)
+        }
+
+        assertThat(result.søknadErTrukket).isFalse()
+    }
+
+    @Test
+    fun `førstegangsbehandling med trekkvurdering som skal trekkes er trukket`() {
+        val sak = dataSource.transaction { connection ->
+            opprettSak(connection, LocalDate.now())
+        }
+        val behandling = dataSource.transaction { connection ->
+            finnEllerOpprettBehandling(connection, sak)
+        }
+        dataSource.transaction { connection ->
+            TrukketSøknadRepositoryImpl(connection).lagreTrukketSøknadVurdering(
+                behandlingId = behandling.id,
+                vurdering = TrukketSøknadVurdering(
+                    journalpostId = JournalpostId("123"),
+                    begrunnelse = "Søker trekker søknaden",
+                    skalTrekkes = true,
+                    vurdertAv = Bruker("Z999999"),
+                    vurdert = Instant.now(),
+                    aarsak = AarsakTilTrekkSoknad.BRUKER_ONSKER_IKKE_SOKE_LENGER
+                )
+            )
+        }
+
+        val result = dataSource.transaction(readOnly = true) { connection ->
+            SakOgBehandlingService(
+                postgresRepositoryRegistry.provider(connection),
+                createGatewayProvider { register<AlleAvskruddUnleash>() }
+            ).finnSakOgBehandlinger(sak.saksnummer)
+        }
+
+        assertThat(result.søknadErTrukket).isTrue()
+    }
+
+    @Test
     fun `person har sak med behandling der søknad er trukket - returnerer TRUKKET`() {
         val sak = dataSource.transaction { connection ->
             opprettSak(connection, LocalDate.now())

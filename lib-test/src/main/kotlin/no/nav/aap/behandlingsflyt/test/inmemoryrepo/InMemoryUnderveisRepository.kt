@@ -36,6 +36,15 @@ object InMemoryUnderveisRepository : UnderveisRepository {
         return synchronized(lock) { grunnlag.filterKeys { it in behandlingIds } }
     }
 
+    override fun harRett(behandlingId: BehandlingId): Boolean {
+        return hentHvisEksisterer(behandlingId)?.perioder?.any { it.rettighetsType != null } ?: false
+    }
+
+    override fun harRettForBehandlinger(behandlingIds: List<BehandlingId>): Map<BehandlingId, Boolean> {
+        return hentBulk(behandlingIds)
+            .mapValues { (_, underveisGrunnlag) -> underveisGrunnlag.perioder.any { it.rettighetsType != null } }
+    }
+
     override fun lagre(behandlingId: BehandlingId, underveisperioder: List<Underveisperiode>, input: Faktagrunnlag) {
         synchronized(lock) {
             grunnlag[behandlingId] = UnderveisGrunnlag(
