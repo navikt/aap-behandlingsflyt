@@ -40,6 +40,10 @@ class EtableringEgenVirksomhetSteg(
             ),
             nårVurderingErRelevant = ::nårVurderingErRelevant,
             nårVurderingErGyldig = { tilstrekkeligVurdert(kontekst) },
+            gjeldendeVurderinger = {
+                etableringEgenVirksomhetRepository.hentHvisEksisterer(kontekst.behandlingId)
+                    ?.gjeldendeVurderingerSomTidslinje()
+            },
             kontekst = kontekst,
             tilbakestillGrunnlag = {
                 val vedtatteVurderinger = kontekst.forrigeBehandlingId

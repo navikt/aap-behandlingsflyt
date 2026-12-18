@@ -27,7 +27,7 @@ object InMemoryKlagebehandlingKontorRepository : KlagebehandlingKontorRepository
         fraBehandling: BehandlingId,
         tilBehandling: BehandlingId
     ) {
-        TODO("Not yet implemented")
+        // Gjør ingen ting, som postgres
     }
 
     override fun slett(behandlingId: BehandlingId) {

@@ -18,16 +18,15 @@ enum class BehandlingsflytFeature(
     MigrerStansOgOpphor,
     GReguleringUtplukkJobb,
     BackfillStansOpphor,
-    VentStatusForTilbakekrevingIBehandlingsflyt,
     IkkeSjekkInformasjonskravLovvalgMedlemsskapGrunnlag,
     SynkroniserArenaMeldeperiodesyklus,
     HandtereMaksdatoForKantTilKant,
     NykantIkantForvaltningsmelding,
     MaksdatoSykepenger,
     ForvaltningsmeldingBrevbygger,
+    BarnetilleggSatsendring,
 
     // --- Krav ---
-    BackfillKrav,
     KravSteg, // Visning
     KravManuellVurdering,
     NyttKravPeriodiserteAvklaringsbehov,
@@ -45,7 +44,6 @@ enum class BehandlingsflytFeature(
     MigrererBeregningstidspunktFraArenaAutomatisk,
 
     // ------
-    Avslag11_27,
     BosattStatsborgerskapGjennomslipp,
     KanVurdereRefusjonIRevurdering,
     KunEnAktivKlagebehandling,
@@ -53,10 +51,13 @@ enum class BehandlingsflytFeature(
     DatadelingBehandlingVisning,
     OvergangUfoereBrevbygger,
     BackfillRedusertDagsats,
-    VedtaksperiodeBeslutter,
+    VilkaarsoppsummeringForeslaaVedtak,
 
     // -- Lovvalg
     HentInnLovvalgRegisterdataForNyesteAktuelleKrav,
+
+    // -- Forutgående medlemskap
+    ForutgaaendeMedlemskapFraDelvurderinger,
     ;
 
     override fun key(): String = name

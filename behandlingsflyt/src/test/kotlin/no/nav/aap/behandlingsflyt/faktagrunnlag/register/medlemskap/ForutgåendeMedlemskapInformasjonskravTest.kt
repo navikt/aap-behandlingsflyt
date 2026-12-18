@@ -53,7 +53,7 @@ class ForutgåendeMedlemskapInformasjonskravTest {
 
         assertThat(resultat).isEqualTo(Informasjonskrav.Endret.ENDRET)
         val inntekter = InMemoryForutgåendeMedlemskapRepository.hentHvisEksisterer(behandling.id)
-            ?.inntekterINorgeGrunnlag.orEmpty()
+            ?.registerGrunnlag?.inntekterINorgeGrunnlag?.alleInntekter().orEmpty()
         assertThat(inntekter.map { it.beloep }).containsExactly(20_000.0)
     }
 
@@ -88,10 +88,6 @@ class ForutgåendeMedlemskapInformasjonskravTest {
             this.behandling = behandling
             this.rettighetsperiode = sak.rettighetsperiode
         }
-        return informasjonskrav.oppdater(
-            ForutgåendeMedlemskapInformasjonskrav.MedlemsskapInput(sak),
-            registerdata,
-            kontekst
-        )
+        return informasjonskrav.oppdater(informasjonskrav.klargjør(kontekst), registerdata, kontekst)
     }
 }

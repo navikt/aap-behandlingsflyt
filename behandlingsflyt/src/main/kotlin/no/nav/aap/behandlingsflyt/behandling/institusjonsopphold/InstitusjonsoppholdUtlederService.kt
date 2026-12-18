@@ -390,7 +390,7 @@ class InstitusjonsoppholdUtlederService(
             originaleOppholdSegmenter,
             fom = { it.periode.fom },
             tom = { it.periode.tom },
-            erSammenhengende = { sistePeriode, nesteFom -> !nesteFom.isAfter(sistePeriode.tom.plusDays(1)) }
+            erSammenhengende = ::oppholdErSammenhengende
         ).sortedBy { it.periode.fom }
 
         val oppholdUtenBarnetileggMinDato = oppholdUtenBarnetillegg.takeIf { it.isNotEmpty() }?.minDato()
@@ -582,20 +582,17 @@ class InstitusjonsoppholdUtlederService(
     }
 }
 
-private val SEGMENT_ER_SAMMENHENGENDE: (Periode, LocalDate) -> Boolean =
-    { periode, nesteFom -> !nesteFom.isAfter(periode.tom.plusDays(1)) }
-
 fun finnRelevanteOppholdSegmenter(
     segmenter: List<Segment<Institusjon>>,
     periode: Periode
 ): List<Segment<Institusjon>> {
     return finnRelevanteInnenforPeriode(
-        segmenter, periode, { it.periode.fom }, { it.periode.tom }, SEGMENT_ER_SAMMENHENGENDE
+        segmenter, periode, { it.periode.fom }, { it.periode.tom }, ::oppholdErSammenhengende
     )
 }
 
 fun grupperSammenhengendeOppholdSegmenter(
     segmenter: List<Segment<Institusjon>>
 ): List<SammenhengendeGruppe<Segment<Institusjon>>> {
-    return grupperSammenhengende(segmenter, { it.periode.fom }, { it.periode.tom }, SEGMENT_ER_SAMMENHENGENDE)
+    return grupperSammenhengende(segmenter, { it.periode.fom }, { it.periode.tom }, ::oppholdErSammenhengende)
 }

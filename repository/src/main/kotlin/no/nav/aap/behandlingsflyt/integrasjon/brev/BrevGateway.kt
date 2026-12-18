@@ -1,11 +1,13 @@
 package no.nav.aap.behandlingsflyt.integrasjon.brev
 
+import no.nav.aap.barnetillegg.VurderingAvForeldreAnsvar
 import no.nav.aap.behandlingsflyt.behandling.brev.Arbeidssøker
 import no.nav.aap.behandlingsflyt.behandling.brev.AvslagBrev
 import no.nav.aap.behandlingsflyt.behandling.brev.BrevBehov
+import no.nav.aap.behandlingsflyt.behandling.brev.ForholdTilAndreYtelser
 import no.nav.aap.behandlingsflyt.behandling.brev.GrunnlagBeregning
 import no.nav.aap.behandlingsflyt.behandling.brev.Innvilgelse
-import no.nav.aap.behandlingsflyt.behandling.brev.ForholdTilAndreYtelser
+import no.nav.aap.behandlingsflyt.behandling.brev.KlageOpprettholdelse
 import no.nav.aap.behandlingsflyt.behandling.brev.TilkjentYtelse
 import no.nav.aap.behandlingsflyt.behandling.brev.UtvidVedtakslengde
 import no.nav.aap.behandlingsflyt.behandling.brev.Vedtak11_18OpphørDelvisUfør
@@ -19,11 +21,8 @@ import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingRefer
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.HåndterConflictResponseHandler
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Avslagsårsak
-import no.nav.aap.barnetillegg.VurderingAvForeldreAnsvar
-import no.nav.aap.behandlingsflyt.behandling.brev.KlageOpprettholdelse
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ÅrsakBeregningstidspunkt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ÅrsakYtterligereNedsatt
-import no.nav.aap.meldeplikt.MeldepliktGrunnlag
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
 import no.nav.aap.behandlingsflyt.prometheus
@@ -37,6 +36,7 @@ import no.nav.aap.brev.kontrakt.BrevdataDto
 import no.nav.aap.brev.kontrakt.Brevtype
 import no.nav.aap.brev.kontrakt.Faktagrunnlag
 import no.nav.aap.brev.kontrakt.FerdigstillBrevRequest
+import no.nav.aap.brev.kontrakt.ForenkletBrevbestillingResponse
 import no.nav.aap.brev.kontrakt.ForhandsvisBrevRequest
 import no.nav.aap.brev.kontrakt.GjenopptaBrevbestillingRequest
 import no.nav.aap.brev.kontrakt.HentSignaturerRequest
@@ -63,12 +63,14 @@ import no.nav.aap.komponenter.httpklient.httpclient.put
 import no.nav.aap.komponenter.httpklient.httpclient.request.GetRequest
 import no.nav.aap.komponenter.httpklient.httpclient.request.PostRequest
 import no.nav.aap.komponenter.httpklient.httpclient.request.PutRequest
+import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.OidcToken
 import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.azurecc.AzureM2MTokenProvider
+import no.nav.aap.komponenter.httpklient.httpclient.tokenprovider.azurecc.AzureOBOTokenProvider
 import no.nav.aap.komponenter.json.DefaultJsonMapper
+import no.nav.aap.meldeplikt.MeldepliktGrunnlag
 import org.slf4j.LoggerFactory
 import java.io.InputStream
 import java.net.URI
-import kotlin.collections.orEmpty
 
 class BrevGateway : BrevbestillingGateway {
 
@@ -91,6 +93,14 @@ class BrevGateway : BrevbestillingGateway {
         responseHandler = HåndterConflictResponseHandler(),
         prometheus = prometheus
     )
+
+    private val oboClient by lazy {
+        RestClient.withDefaultResponseHandler(
+            config = config,
+            tokenProvider = AzureOBOTokenProvider,
+            prometheus = prometheus
+        )
+    }
 
     override fun bestillBrev(
         saksnummer: Saksnummer,
@@ -196,6 +206,15 @@ class BrevGateway : BrevbestillingGateway {
         )
 
         return response
+    }
+
+    override fun hentBrevForSak(saksnummer: Saksnummer, token: OidcToken): List<ForenkletBrevbestillingResponse> {
+        val url = baseUri.resolve("/api/brev/sak/$saksnummer")
+        return requireNotNull(
+            oboClient.get(url, GetRequest(currentToken = token)) { body, _ ->
+                DefaultJsonMapper.fromJson<List<ForenkletBrevbestillingResponse>>(body)
+            }
+        )
     }
 
     override fun oppdater(bestillingReferanse: BrevbestillingReferanse, brev: Brev) {
@@ -429,6 +448,10 @@ class BrevGateway : BrevbestillingGateway {
 
             is VurderesForUføretrygd -> {
                 buildSet {
+                    if (brevBehov.erFørstegangsbehandling) {
+                        if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
+                        if (brevBehov.harPeriodeMed11_18) add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
+                    }
                     add(Faktagrunnlag.KravdatoUføretrygd(brevBehov.kravdatoUføretrygd))
                     add(Faktagrunnlag.SisteDagMedYtelse(brevBehov.sisteDagMedYtelse))
                     brevBehov.grunnlagBeregning?.let { grunnlag ->
@@ -441,6 +464,12 @@ class BrevGateway : BrevbestillingGateway {
 
             is VurderesForUføretrygdV2 -> {
                 buildSet {
+                    add(Faktagrunnlag.Førstegangsbehandling(brevBehov.erFørstegangsbehandling))
+                    add(Faktagrunnlag.FlerePerioderMed11_6Og11_18(brevBehov.harBådeOrdinærAapOgUføretrygd))
+                    if (brevBehov.erFørstegangsbehandling) {
+                        if (brevBehov.harPeriodeMed11_6) add(Faktagrunnlag.HarPeriodeMed11_6(verdi = true))
+                        if (brevBehov.harPeriodeMed11_18) add(Faktagrunnlag.HarPeriodeMed11_18(verdi = true))
+                    }
                     brevBehov.ordinærAAP?.let { ordinær ->
                         add(Faktagrunnlag.AapFomDato(ordinær.virkningstidspunkt))
                         add(Faktagrunnlag.SisteDagMedYtelse(ordinær.sisteDagMedYtelse))
@@ -507,6 +536,7 @@ class BrevGateway : BrevbestillingGateway {
                     add(
                         Faktagrunnlag.SisteDagMedYtelse(brevBehov.sisteDagMedYtelse)
                     )
+                    brevBehov.tilkjentYtelse?.let { add(tilkjentYtelseTilFaktagrunnlag(it)) }
                 }
             }
 

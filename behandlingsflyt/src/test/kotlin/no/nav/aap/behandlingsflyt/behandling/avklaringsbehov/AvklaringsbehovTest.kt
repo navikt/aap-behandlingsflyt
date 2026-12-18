@@ -1,5 +1,6 @@
 package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov
 
+import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.GradBehov
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Status
@@ -207,5 +208,55 @@ class AvklaringsbehovTest {
         )
 
         assertThat(behov.skalStoppeHer(StegType.SAMORDNING_SYKESTIPEND)).isTrue()
+    }
+
+    private fun behovAvsluttetAv(definisjon: Definisjon, bruker: Bruker) = Avklaringsbehov(
+        id = 1,
+        definisjon = definisjon,
+        funnetISteg = StegType.AVKLAR_SYKDOM,
+        kreverToTrinn = false,
+        historikk = mutableListOf(
+            Endring(
+                status = Status.OPPRETTET,
+                begrunnelse = "",
+                endretAv = SYSTEMBRUKER,
+                tidsstempel = LocalDateTime.now(),
+            ),
+            Endring(
+                status = Status.AVSLUTTET,
+                begrunnelse = "",
+                endretAv = bruker,
+                tidsstempel = LocalDateTime.now().plusMinutes(1),
+            )
+        )
+    )
+
+    @Test
+    fun `behov løst av saksbehandler regnes som manuelt løst`() {
+        assertThat(behovAvsluttetAv(Definisjon.AVKLAR_SYKDOM, Bruker("Z123456")).erManueltLøst()).isTrue()
+    }
+
+    @Test
+    fun `bare manuelle løsninger etter tidspunktet og i aktiv historikk teller`() {
+        val behov = Avklaringsbehov(
+            id = 1, definisjon = Definisjon.AVKLAR_SYKDOM, funnetISteg = StegType.AVKLAR_SYKDOM, kreverToTrinn = true
+        )
+        behov.løs("Oppfylt", Bruker("Z123456"))
+        val løst = behov.sistAvsluttet()
+        assertThat(behov.erManueltLøst(etter = løst)).isFalse()
+        assertThat(behov.erManueltLøst(etter = løst.minusNanos(1))).isTrue()
+
+        behov.avbryt()
+        assertThat(behov.erManueltLøst(etter = løst.minusNanos(1))).isFalse()
+    }
+
+    @Test
+    fun `behov avsluttet av systemet regnes ikke som manuelt løst`() {
+        assertThat(behovAvsluttetAv(Definisjon.AVKLAR_SYKDOM, SYSTEMBRUKER).erManueltLøst()).isFalse()
+    }
+
+    @Test
+    fun `ventebehov regnes ikke som manuelt løst`() {
+        assertThat(behovAvsluttetAv(Definisjon.MANUELT_SATT_PÅ_VENT, Bruker("Z123456")).erManueltLøst()).isFalse()
     }
 }

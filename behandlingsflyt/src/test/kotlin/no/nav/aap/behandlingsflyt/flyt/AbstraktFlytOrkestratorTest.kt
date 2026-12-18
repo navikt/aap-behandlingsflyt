@@ -2,6 +2,7 @@ package no.nav.aap.behandlingsflyt.flyt
 
 import no.nav.aap.barnetillegg.VurderingerForBarnetillegg
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
+import no.nav.aap.behandlingsflyt.Klokke
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehov
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovOrkestrator
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.Avklaringsbehovene
@@ -165,11 +166,13 @@ import no.nav.aap.verdityper.dokument.JournalpostId
 import no.nav.aap.verdityper.dokument.Kanal
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.provider.Arguments
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.*
@@ -219,6 +222,8 @@ open class AbstraktFlytOrkestratorTest(
 
     protected open fun unleashGateway(): KClass<out UnleashGateway> = configuredUnleashGateway
 
+    protected open fun klokke(): Clock? = null
+
     private var gatewayProviderForTest: GatewayProvider? = null
 
     protected val gatewayProvider: GatewayProvider
@@ -227,6 +232,16 @@ open class AbstraktFlytOrkestratorTest(
 
     protected fun resetGatewayProvider() {
         gatewayProviderForTest = null
+    }
+
+    @BeforeEach
+    fun beforeEachSetClock() {
+        klokke()?.let { Klokke.gjeldende = it }
+    }
+
+    @AfterEach
+    fun afterEachResetClock() {
+        Klokke.gjeldende = Clock.systemDefaultZone()
     }
 
     private var nesteJournalpostId = (300..1000000)
@@ -243,11 +258,16 @@ open class AbstraktFlytOrkestratorTest(
                 """
                 DO $$
                 DECLARE
-                    r RECORD;
+                    tabeller TEXT;
                 BEGIN
-                    FOR r IN (SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE 'flyway_%') LOOP
-                        EXECUTE 'TRUNCATE TABLE public.' || quote_ident(r.tablename) || ' RESTART IDENTITY CASCADE';
-                    END LOOP;
+                    SELECT string_agg(format('%I.%I', schemaname, tablename), ', ')
+                    INTO tabeller
+                    FROM pg_tables
+                    WHERE schemaname = 'public' AND tablename NOT LIKE 'flyway_%';
+
+                    IF tabeller IS NOT NULL THEN
+                        EXECUTE 'TRUNCATE TABLE ' || tabeller || ' RESTART IDENTITY CASCADE';
+                    END IF;
                 END;
                 $$;
             """.trimIndent()
@@ -258,6 +278,7 @@ open class AbstraktFlytOrkestratorTest(
     fun happyCaseFørstegangsbehandling(
         fom: LocalDate = LocalDate.now().minusMonths(3),
         person: TestPerson = TestPersoner.STANDARD_PERSON(),
+        erBehovForArbeidsrettetTiltak: Boolean = false,
         sendMeldekort: Boolean = true,
     ): Sak {
         // Sender inn en søknad
@@ -272,17 +293,8 @@ open class AbstraktFlytOrkestratorTest(
             assertThat(behandling.status()).isEqualTo(Status.UTREDES)
         }
             .løsSykdom(sak.rettighetsperiode.fom)
-            .løsBistand(fom = sak.rettighetsperiode.fom)
-            .løsAvklaringsBehov(
-                RefusjonkravLøsning(
-                    listOf(
-                        RefusjonkravVurderingDto(
-                            harKrav = true,
-                            navKontor = "",
-                        )
-                    )
-                )
-            )
+            .løsBistand(fom = sak.rettighetsperiode.fom, erBehovForArbeidsrettetTiltak = erBehovForArbeidsrettetTiltak)
+            .løsRefusjonskrav()
             .løsSykdomsvurderingBrev()
 
         if (sendMeldekort) {

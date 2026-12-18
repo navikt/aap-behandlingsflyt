@@ -81,6 +81,12 @@ object InMemorySakRepository : SakRepository {
         }
     }
 
+    override fun hentSaksnummer(sakId: SakId): Saksnummer {
+        synchronized(lock) {
+            return memory.getValue(sakId).saksnummer
+        }
+    }
+
     override fun hentHvisFinnes(saksnummer: Saksnummer): Sak? {
         TODO("Not yet implemented")
     }

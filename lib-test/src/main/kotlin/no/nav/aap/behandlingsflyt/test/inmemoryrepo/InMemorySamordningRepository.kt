@@ -21,7 +21,7 @@ object InMemorySamordningRepository : SamordningRepository {
     }
 
     override fun kopier(fraBehandling: BehandlingId, tilBehandling: BehandlingId) {
-        TODO("Not yet implemented")
+        grunnlag[tilBehandling] = grunnlag[fraBehandling] ?: return
     }
 
     override fun slett(behandlingId: BehandlingId) {

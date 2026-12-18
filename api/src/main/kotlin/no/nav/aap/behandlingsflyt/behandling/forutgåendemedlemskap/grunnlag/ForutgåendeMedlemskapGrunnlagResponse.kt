@@ -2,6 +2,8 @@ package no.nav.aap.behandlingsflyt.behandling.forutgåendemedlemskap.grunnlag
 
 import no.nav.aap.behandlingsflyt.PeriodiserteVurderingerDto
 import no.nav.aap.behandlingsflyt.VurderingDto
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.ForutgåendeDelvurderingerGrunnlag
+import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.KanBehandlesAutomatiskVurdering
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurderingerMetaResponse
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.ManuellVurderingForForutgåendeMedlemskap
@@ -17,8 +19,24 @@ data class PeriodisertForutgåendeMedlemskapGrunnlagResponse(
     override val kanVurderes: List<Periode>,
     override val ikkeRelevantePerioder: List<Periode>,
     override val behøverVurderinger: List<Periode>,
-    val overstyrt: Boolean = false
+    val overstyrt: Boolean = false,
+    val delvurderinger: List<ForutgåendeDelvurderingForKravResponse>
 ) : PeriodiserteVurderingerDto<PeriodisertManuellVurderingForForutgåendeMedlemskapResponse>
+
+data class ForutgåendeDelvurderingForKravResponse(
+    val relevantDato: LocalDate,
+    val delvurdering: KanBehandlesAutomatiskVurdering
+)
+
+fun ForutgåendeDelvurderingerGrunnlag.tilDelvurderingForKrav() =
+    ForutgåendeDelvurderingForKravResponse(relevantDato = relevantDato, delvurdering = vurdering())
+
+fun List<ForutgåendeDelvurderingerGrunnlag>.delvurderingForVurdering(
+    vurderingFom: LocalDate
+): KanBehandlesAutomatiskVurdering? =
+    filter { !it.relevantDato.isAfter(vurderingFom) }
+        .maxByOrNull { it.relevantDato }
+        ?.vurdering()
 
 data class PeriodisertManuellVurderingForForutgåendeMedlemskapResponse(
     override val fom: LocalDate,
@@ -29,12 +47,14 @@ data class PeriodisertManuellVurderingForForutgåendeMedlemskapResponse(
     val varMedlemMedNedsattArbeidsevne: Boolean?,
     val medlemMedUnntakAvMaksFemAar: Boolean?,
     val overstyrt: Boolean = false,
+    val delvurderinger: KanBehandlesAutomatiskVurdering? = null,
 ) : VurderingDto
 
 fun ManuellVurderingForForutgåendeMedlemskap.toResponse(
     vurdertAvService: VurdertAvService,
     fom: LocalDate = this.fom,
     tom: LocalDate? = this.tom,
+    delvurderinger: KanBehandlesAutomatiskVurdering? = null,
 ) =
     PeriodisertManuellVurderingForForutgåendeMedlemskapResponse(
         fom = fom,
@@ -48,5 +68,6 @@ fun ManuellVurderingForForutgåendeMedlemskap.toResponse(
         harForutgåendeMedlemskap = harForutgåendeMedlemskap,
         varMedlemMedNedsattArbeidsevne = varMedlemMedNedsattArbeidsevne,
         medlemMedUnntakAvMaksFemAar = medlemMedUnntakAvMaksFemAar,
-        overstyrt = overstyrt
+        overstyrt = overstyrt,
+        delvurderinger = delvurderinger
     )

@@ -64,7 +64,7 @@ class MeldingOmVedtakBrevSteg(
         val behandlingErAvbrutt =
             avbrytAktivitetspliktbehandlingService.behandlingErAvbrutt(kontekst.behandlingId)
                     || trekkKlageService.klageErTrukket(kontekst.behandlingId)
-        val brevBehov = brevUtlederService.utledBehovForMeldingOmVedtak(kontekst.behandlingId)
+        val brevBehov = brevUtlederService.utledBehovForMeldingOmVedtak(kontekst.behandlingId, kontekst.rettighetsperiode)
         log.info("Har brevbehov " + brevBehov?.typeBrev)
         val harBestillingOmVedtakBrev = brevbestillingService.harBestillingOmVedtak(kontekst.behandlingId)
 
@@ -162,7 +162,10 @@ class MeldingOmVedtakBrevSteg(
         return when (brevBehov) {
             is BarnetilleggSatsRegulering -> {
                 val sak = sakRepository.hent(kontekst.sakId)
-                "${sak.saksnummer}-${brevBehov.typeBrev}-${OpprettJobbForTriggBarnetilleggSatsJobbUtfører.jobbKonfigurasjon.unikBrevreferanseForSak}"
+                val kjøredato = OpprettJobbForTriggBarnetilleggSatsJobbUtfører.kjøreDatoForÅrligSatsendringsjobb()
+                val basis = "${sak.saksnummer}-${brevBehov.typeBrev}-${kjøredato.format(DateTimeFormatter.ofPattern("ddMMyyyy"))}"
+                // I dev må manuell testing av samme sak flere ganger i året gi nytt brev
+                if (Miljø.erDev()) "$basis-$referanse" else basis
             }
 
             is UtvidVedtakslengde -> {
@@ -209,7 +212,8 @@ class MeldingOmVedtakBrevSteg(
             "B156492",
             "S154973",
             "S154176",
-            "Z990265"
+            "Z990265",
+            "G173313"
         )
         val brevtyperSomSkalBrukeBrevbygger = listOf(TypeBrev.VEDTAK_INNVILGELSE)
         return typeBrev in brevtyperSomSkalBrukeBrevbygger && (bruker.ident in brukereSomSkalBrukeBrevbygger || Miljø.erDev())

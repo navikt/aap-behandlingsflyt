@@ -59,6 +59,7 @@ import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.behandlingsflyt.test.DummyBehandlingHendelseServiceFactory
 import no.nav.aap.behandlingsflyt.test.fixedClock
 import no.nav.aap.behandlingsflyt.test.august
+import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.behandlingsflyt.test.juli
 import no.nav.aap.behandlingsflyt.test.november
@@ -237,6 +238,46 @@ class OppdagEndretInformasjonskravJobbUtførerTest {
     }
 
     @Test
+    fun `oppretter ikke revurdering når hele sykepengeperioden er dekket av full samordning`() {
+        val (førstegangsbehandlingen, sisteBehandling) = sjekkEndredeSykepengerMotFullSamordning(
+            Periode(10 januar 2020, 20 januar 2020)
+        )
+
+        assertThat(sisteBehandling.id).isEqualTo(førstegangsbehandlingen.id)
+    }
+
+    @Test
+    fun `oppretter ikke revurdering når bare delen før rettighetsperioden mangler samordning`() {
+        val (førstegangsbehandlingen, sisteBehandling) = sjekkEndredeSykepengerMotFullSamordning(
+            Periode(20 desember 2019, 20 januar 2020)
+        )
+
+        assertThat(sisteBehandling.id).isEqualTo(førstegangsbehandlingen.id)
+    }
+
+    @Test
+    fun `oppretter revurdering når sykepengeperioden går en dag utover samordningen`() {
+        val (førstegangsbehandlingen, sisteBehandling) = sjekkEndredeSykepengerMotFullSamordning(
+            Periode(20 desember 2019, 21 januar 2020)
+        )
+
+        assertThat(sisteBehandling.id).isNotEqualTo(førstegangsbehandlingen.id)
+        assertThat(sisteBehandling.vurderingsbehov().map { it.type })
+            .containsExactly(Vurderingsbehov.REVURDER_SAMORDNING_ANDRE_FOLKETRYGDYTELSER)
+    }
+
+    @Test
+    fun `oppretter revurdering når sykepengeperioden starter dagen etter samordningen`() {
+        val (førstegangsbehandlingen, sisteBehandling) = sjekkEndredeSykepengerMotFullSamordning(
+            Periode(21 januar 2020, 25 januar 2020)
+        )
+
+        assertThat(sisteBehandling.id).isNotEqualTo(førstegangsbehandlingen.id)
+        assertThat(sisteBehandling.vurderingsbehov().map { it.type })
+            .containsExactly(Vurderingsbehov.REVURDER_SAMORDNING_ANDRE_FOLKETRYGDYTELSER)
+    }
+
+    @Test
     fun `endring i register fører til revurdering og deduplisering av vurderingsbehov`() {
         val (sak, førstegangsbehandlingen) = settOppFørstegangsvurdering()
 
@@ -323,6 +364,41 @@ class OppdagEndretInformasjonskravJobbUtførerTest {
             assertThat(sisteYtelsesbehandling?.id)
                 .isEqualTo(førstegangsbehandlingen.id)
         }
+    }
+
+    private fun sjekkEndredeSykepengerMotFullSamordning(sykepengeperiode: Periode): Pair<Behandling, Behandling> {
+        val vurdering = SamordningVurderingGrunnlag(
+            begrunnelse = "Samordning med sykepenger",
+            vurderinger = setOf(
+                SamordningVurdering(
+                    ytelseType = Ytelse.SYKEPENGER,
+                    vurderingPerioder = setOf(
+                        SamordningVurderingPeriode(
+                            periode = Periode(1 januar 2020, 20 januar 2020),
+                            gradering = Prosent.`100_PROSENT`,
+                            manuell = true
+                        )
+                    )
+                )
+            ),
+            vurdertAv = Bruker("saksbehandler"),
+            vurdertTidspunkt = LocalDateTime.of(2020, 1, 1, 12, 0)
+        )
+        val (sak, førstegangsbehandlingen) = settOppFørstegangsvurdering(samordningVurdering = vurdering)
+        FakeSykepengerGateway.sykepengerRespons = SykepengerResponse(
+            listOf(UtbetaltePerioder(sykepengeperiode.fom, sykepengeperiode.tom, 70, null))
+        )
+
+        val sisteBehandling = dataSource.transaction { connection ->
+            val repositoryProvider = postgresRepositoryRegistry.provider(connection)
+            OppdagEndretInformasjonskravJobbUtfører
+                .konstruerMedKlokke(repositoryProvider, gatewayProvider, fixedClock(25 januar 2020))
+                .utfør(sak.id)
+
+            BehandlingService(repositoryProvider, gatewayProvider)
+                .finnSisteGjeldendeEllerÅpneYtelsesbehandling(sak.id)!!
+        }
+        return Pair(førstegangsbehandlingen, sisteBehandling)
     }
 
     private fun settOppFørstegangsvurdering(

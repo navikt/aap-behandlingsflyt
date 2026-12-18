@@ -3,32 +3,24 @@ package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
-import io.mockk.checkUnnecessaryStub
-import io.mockk.clearMocks
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKontekst
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.AvklarSykdomLøsning
-import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.YrkesskadeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.flate.SykdomsvurderingLøsningDto
+import no.nav.aap.behandlingsflyt.help.avklaringsbehovKontekst
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
+import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgRevurdering
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekst
-import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.test.februar
-import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
+import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.behandlingsflyt.test.minimalGatewayProvider
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
@@ -87,43 +79,27 @@ class AvklarSykdomLøserTest {
         }
     }
 
-    private val behandlingMock = mockk<BehandlingRepository>()
-    private val sykdomMock = mockk<SykdomRepository>(relaxed = true)
-    private val yrkesskadeMock = mockk<YrkesskadeRepository>()
-
-    @AfterEach
-    fun tearDown() {
-        checkUnnecessaryStub(behandlingMock, sykdomMock, yrkesskadeMock)
-        clearMocks(behandlingMock, sykdomMock, yrkesskadeMock)
-    }
-
     @Test
     fun `Skal lagre iverksatte vurderinger + nye`() {
-        every { behandlingMock.hent(BehandlingId(2L)) } returns mockk {
-            every { id } returns BehandlingId(2L)
-            every { forrigeBehandlingId } returns BehandlingId(1L)
-            every { typeBehandling() } returns TypeBehandling.Revurdering
-        }
+        val (_, behandling, revurdering) = opprettInMemorySakOgRevurdering()
 
-        every { yrkesskadeMock.hentHvisEksisterer(any()) } returns null
-        every { sykdomMock.hentHvisEksisterer(any()) } returns
-                SykdomGrunnlag(
-                    yrkesskadevurdering = null, sykdomsvurderinger = listOf(
-                        sykdomsvurdering(
-                            vurderingenGjelderFra = 1 januar 2025,
-                            vurdertIBehandling = BehandlingId(2L)
-                        ),
-                        sykdomsvurdering(
-                            erNedsettelseIArbeidsevneMerEnnHalvparten = false,
-                            vurderingenGjelderFra = 1 februar 2025,
-                            vurdertIBehandling = BehandlingId(2L),
-                        )
-                    )
+        inMemoryRepositoryProvider.provide<SykdomRepository>().lagre(
+            behandling.id, listOf(
+                sykdomsvurdering(
+                    vurderingenGjelderFra = 1 januar 2025,
+                    vurdertIBehandling = revurdering.id
+                ),
+                sykdomsvurdering(
+                    erNedsettelseIArbeidsevneMerEnnHalvparten = false,
+                    vurderingenGjelderFra = 1 februar 2025,
+                    vurdertIBehandling = revurdering.id
                 )
+            )
+        )
 
-        val sykdomLøser = AvklarSykdomLøser(behandlingMock, sykdomMock, yrkesskadeMock)
+        val sykdomLøser = AvklarSykdomLøser(inMemoryRepositoryProvider, minimalGatewayProvider())
         sykdomLøser.løs(
-            lagAvklaringsbehovKontekst(), løsning = AvklarSykdomLøsning(
+            avklaringsbehovKontekst { this.behandling = revurdering }, løsning = AvklarSykdomLøsning(
                 løsningerForPerioder = listOf(
                     SykdomsvurderingLøsningDto(
                         begrunnelse = "",
@@ -141,11 +117,9 @@ class AvklarSykdomLøserTest {
             )
         )
 
-        verify {
-            sykdomMock.lagre(any(), sykdomsvurderinger = withArg {
-                assertThat(it.size).isEqualTo(3)
-            })
-        }
+        assertThat(
+            inMemoryRepositoryProvider.provide<SykdomRepository>().hent(revurdering.id).sykdomsvurderinger
+        ).hasSize(3)
     }
 }
 
@@ -165,7 +139,6 @@ private fun sykdomsvurdering(
     erSkadeSykdomEllerLyteVesentligdel = erSkadeSykdomEllerLyteVesentligdel,
     erNedsettelseIArbeidsevneMerEnnHalvparten = erNedsettelseIArbeidsevneMerEnnHalvparten,
     erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense = erNedsettelseIArbeidsevneMerEnnYrkesskadeGrense,
-
     harNedsattArbeidsevne = harNedsattArbeidsevne,
     yrkesskadeBegrunnelse = null,
     vurderingenGjelderFra = vurderingenGjelderFra,
@@ -175,14 +148,3 @@ private fun sykdomsvurdering(
     vurdertIBehandling = vurdertIBehandling,
     diagnose = null
 )
-
-private fun lagAvklaringsbehovKontekst(): AvklaringsbehovKontekst =
-    AvklaringsbehovKontekst(
-        bruker = Bruker("12345678901"),
-        kontekst = FlytKontekst(
-            sakId = SakId(1L),
-            behandlingId = BehandlingId(2L),
-            forrigeBehandlingId = BehandlingId(1L),
-            behandlingType = TypeBehandling.Revurdering
-        )
-    )

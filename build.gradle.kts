@@ -4,7 +4,7 @@
 plugins {
     base
     `maven-publish`
-    id("org.cyclonedx.bom") version "3.5.1"
+    id("org.cyclonedx.bom") version "3.6.1"
     id("aap.conventions")
 }
 

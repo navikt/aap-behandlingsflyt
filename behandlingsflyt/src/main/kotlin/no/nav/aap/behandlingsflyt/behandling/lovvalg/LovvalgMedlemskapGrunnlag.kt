@@ -69,7 +69,10 @@ data class LovvalgMedlemskapRegisterGrunnlag(
 
 data class InntekterINorgeRegisterGrunnlag(
     val inntekterForKrav: Set<InntekterForKrav>
-)
+) {
+    /** TODO: Midlertidig løsning inntil vi tar i bruk delvurderinger og relevante datoer */
+    fun alleInntekter(): List<InntektINorgeGrunnlag> = inntekterForKrav.flatMap { it.inntekter }.distinct()
+}
 
 // TODO: Rename denne
 data class InntektINorgeGrunnlag(

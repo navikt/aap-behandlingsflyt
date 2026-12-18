@@ -46,6 +46,20 @@ class InstitusjonsoppholdFinnRelevanteOppholdTest {
     }
 
     @Test
+    fun `opphold som starter dagen etter forrige slutt beholder hele kjeden`() {
+        val oppholdA = opphold(1 januar 2026, 1 februar 2026, institusjonsnavn = "Institusjon A")
+        val oppholdB = opphold(2 februar 2026, null, institusjonsnavn = "Institusjon B")
+        val rettighetsperiode = Periode(2 februar 2026, Tid.MAKS)
+
+        val resultat = InstitusjonsoppholdInformasjonskrav.finnRelevanteOpphold(
+            listOf(oppholdA, oppholdB),
+            rettighetsperiode
+        )
+
+        assertThat(resultat).containsExactly(oppholdA, oppholdB)
+    }
+
+    @Test
     fun `opphold med reelt gap på ett døgn skal ikke regnes som sammenhengende`() {
         // Opphold A slutter 01.02.26. Opphold B starter 03.02.26 - et helt døgns gap (02.02.26).
         val oppholdA = opphold(1 januar 2026, 1 februar 2026)

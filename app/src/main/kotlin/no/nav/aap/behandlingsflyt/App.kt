@@ -25,7 +25,7 @@ import no.nav.aap.behandlingsflyt.behandling.aktivitetsplikt.brudd_11_9.aktivite
 import no.nav.aap.behandlingsflyt.behandling.arbeidsevne.arbeidsevneGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.arbeidsopptrapping.arbeidsopptrappingGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.avklaringsbehovApi
-import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.fatteVedtakGrunnlagApi
+import no.nav.aap.behandlingsflyt.behandling.fattevedtak.fatteVedtakGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.utledSubtypesTilAvklaringsbehovLøsning
 import no.nav.aap.behandlingsflyt.behandling.barnepensjon.barnepensjonGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.bekreftvurderingeroppfølging.bekreftVurderingerOppfølgingApi
@@ -37,9 +37,11 @@ import no.nav.aap.behandlingsflyt.behandling.beregning.grunnlag.sykdom.sykdom.sy
 import no.nav.aap.behandlingsflyt.behandling.beregning.grunnlag.sykdom.sykepengergrunnlag.sykepengerGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.beregning.manuellinntekt.manglendeGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.beregning.tidspunkt.beregningVurderingApi
+import no.nav.aap.behandlingsflyt.behandling.brev.brevGrunnlagApi
 import no.nav.aap.behandlingsflyt.behandling.brev.sykdomsvurderingForBrevApi
 import no.nav.aap.behandlingsflyt.behandling.etableringegenvirksomhet.etableringEgenVirksomhetApi
 import no.nav.aap.behandlingsflyt.behandling.foreslåvedtak.foreslaaVedtakApi
+import no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering.vilkaarsoppsummeringApi
 import no.nav.aap.behandlingsflyt.behandling.foreslåvedtak.foreslaaVedtakVedtakslengdeApi
 import no.nav.aap.behandlingsflyt.behandling.forutgåendemedlemskap.grunnlag.forutgåendeMedlemskapApi
 import no.nav.aap.behandlingsflyt.behandling.grunnlag.avslag_11_27.avslag11_27GrunnlagApi
@@ -116,6 +118,7 @@ import no.nav.aap.komponenter.server.plugins.NavIdentInterceptor
 import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.meldeplikt.meldepliktOverstyringGrunnlagApi
 import no.nav.aap.meldeplikt.meldepliktsgrunnlagApi
+import no.nav.aap.utenlandsopphold.søknadOmUtenlandsoppholdGrunnlagApi
 import no.nav.aap.motor.Motor
 import no.nav.aap.motor.api.motorApi
 import no.nav.aap.motor.retry.RetryService
@@ -251,7 +254,6 @@ internal fun Application.server(
     TilgangGateway.initialiserPrometheus(prometheus)
 
     BackfillStansOpphør(fellesDataSource, gatewayProvider).kjør()
-    BackfillKrav(fellesDataSource, gatewayProvider).kjør()
 
     BackfillRedusertDagsats(fellesDataSource, gatewayProvider).kjør()
 
@@ -283,11 +285,13 @@ internal fun Application.server(
                 saksApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 behandlingApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 flytApi(fellesDataSource, repositoryRegistry, gatewayProvider)
+                brevGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 fatteVedtakGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 kvalitetssikringApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 kvalitetssikringTilgangApi(fellesDataSource, repositoryRegistry)
                 bistandsgrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 meldepliktsgrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
+                søknadOmUtenlandsoppholdGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 meldepliktOverstyringGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 vedtakslengdeGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 arbeidsevneGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
@@ -305,6 +309,7 @@ internal fun Application.server(
                 avklaringsbehovApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 tilkjentYtelseApi(fellesDataSource, repositoryRegistry)
                 foreslaaVedtakApi(fellesDataSource, repositoryRegistry, gatewayProvider)
+                vilkaarsoppsummeringApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 foreslaaVedtakVedtakslengdeApi(fellesDataSource, repositoryRegistry)
                 trukketSøknadGrunnlagApi(fellesDataSource, repositoryRegistry, gatewayProvider)
                 avbrytRevurderingGrunnlagApi(fellesDataSource, repositoryRegistry)

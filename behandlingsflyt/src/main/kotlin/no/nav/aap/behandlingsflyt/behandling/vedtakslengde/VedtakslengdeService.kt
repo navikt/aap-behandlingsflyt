@@ -168,8 +168,8 @@ class VedtakslengdeService(
     }
 
     /**
-     * Dersom det finnes en vedtatt sluttdato fra forrige behandling som har mindre enn
-     * [ANTALL_DAGER_FØR_UTVIDELSE] dager igjen, og rettighetstype i gjeldende behandling er lengre enn dette.
+     * Dersom det finnes en vedtatt sluttdato fra forrige behandling som har [ANTALL_DAGER_FØR_UTVIDELSE] dager
+     * eller færre igjen, og rettighetstype i gjeldende behandling er lengre enn dette.
      */
     fun vedtakslengdeNærmerSegSluttOgRettighetGårLenger(
         behandlingId: BehandlingId,
@@ -183,7 +183,7 @@ class VedtakslengdeService(
         ) ?: return false
 
         val dagerIgjen = ChronoUnit.DAYS.between(LocalDate.now(clock), vedtattSluttdato)
-        if (dagerIgjen >= ANTALL_DAGER_FØR_UTVIDELSE) return false
+        if (dagerIgjen > ANTALL_DAGER_FØR_UTVIDELSE) return false
 
         val sluttdatoGjeldendeRettighet = rettighetstypeService.rettighetstypeTidslinjeBakoverkompatibel(behandlingId)
             .segmenter().lastOrNull()?.periode?.tom

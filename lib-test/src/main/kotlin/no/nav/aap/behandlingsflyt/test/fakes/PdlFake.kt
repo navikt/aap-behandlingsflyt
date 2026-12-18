@@ -96,6 +96,12 @@ class PdlFake(private val fakePersoner: () -> TestPersonService) : FakeServer() 
                             mellomnavn = null,
                             etternavn = person.navn.etternavn
                         )
+                    ),
+                    foedselsdato = listOf(
+                        PdlFoedsel(
+                            person.fødselsdato.toFormattedString(),
+                            "" + person.fødselsdato.toLocalDate().year
+                        )
                     )
                 )
             )

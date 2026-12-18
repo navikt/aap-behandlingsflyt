@@ -40,7 +40,10 @@ data class VurderesForUføretrygd(
     val kravdatoUføretrygd: LocalDate,
     val sisteDagMedYtelse: LocalDate,
     val grunnlagBeregning: GrunnlagBeregning?,
-    val tilkjentYtelse: TilkjentYtelse?
+    val tilkjentYtelse: TilkjentYtelse?,
+    val harPeriodeMed11_6: Boolean,
+    val harPeriodeMed11_18: Boolean,
+    val erFørstegangsbehandling: Boolean
 ) : BrevBehov(TypeBrev.VEDTAK_11_18)
 
 data class UføreVurdering(
@@ -50,8 +53,14 @@ data class UføreVurdering(
 
 data class VurderesForUføretrygdV2(
     val uføreVurdering: UføreVurdering,
-    val ordinærAAP: OrdinærInnvilgelse?
-): BrevBehov(TypeBrev.VEDTAK_11_18)
+    val ordinærAAP: OrdinærInnvilgelse?,
+    val harPeriodeMed11_6: Boolean,
+    val harPeriodeMed11_18: Boolean,
+    val erFørstegangsbehandling: Boolean
+) : BrevBehov(TypeBrev.VEDTAK_11_18) {
+    val harBådeOrdinærAapOgUføretrygd: Boolean
+        get() = harPeriodeMed11_6 && harPeriodeMed11_18
+}
 
 data class Arbeidssøker(
     val datoAvklartForJobbsøk: LocalDate,
@@ -63,6 +72,7 @@ data class UtvidVedtakslengde(
     val utvidetAapFomDato: LocalDate,
     val sisteDagMedYtelse: LocalDate,
     val vedtakslengdeTypeBrev: TypeBrev,
+    val tilkjentYtelse: TilkjentYtelse?,
 ) : BrevBehov(vedtakslengdeTypeBrev)
 
 data class Vedtak11_18OpphørDelvisUfør(

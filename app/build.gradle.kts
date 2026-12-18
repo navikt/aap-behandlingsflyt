@@ -70,6 +70,7 @@ tasks {
 tasks.register<JavaExec>("runTestApp") {
     group = "application"
     description = "Kjør TestApp,."
+    workingDir(rootDir)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("no.nav.aap.behandlingsflyt.TestAppKt")
 }
@@ -77,6 +78,7 @@ tasks.register<JavaExec>("runTestApp") {
 tasks.register<JavaExec>("runTestAppIntegrated") {
     group = "application"
     description = "Kjør TestApp mot Oppgave, Brev osv. Forventer at db kjører på port 5438, og apper på respektive porter."
+    workingDir(rootDir)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("no.nav.aap.behandlingsflyt.TestAppKt")
     environment("NAIS_CLUSTER_NAME", "LOCAL")
@@ -90,6 +92,7 @@ tasks.register<JavaExec>("runTestAppIntegrated") {
 tasks.register<JavaExec>("runTestAppMotOppgaveOgPostmottak") {
     group = "application"
     description = "Kjør TestApp mot Oppgave og Postmottak. Forventer at db kjører på port 5438, og oppgave-app på port 8084."
+    workingDir(rootDir)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("no.nav.aap.behandlingsflyt.TestAppKt")
     environment("NAIS_CLUSTER_NAME", "LOCAL")

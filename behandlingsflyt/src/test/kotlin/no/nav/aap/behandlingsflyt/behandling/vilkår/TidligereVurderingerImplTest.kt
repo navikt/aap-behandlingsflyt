@@ -73,8 +73,6 @@ class TidligereVurderingerImplTest {
 
     @BeforeEach
     fun setup() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27) } returns false
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.VedtaksperiodeBeslutter) } returns false
         every { avbrytRevurderingService.revurderingErAvbrutt(any()) } returns false
         every { trukketSøknadService.søknadErTrukket(any()) } returns false
         every { sykdomRepository.hentHvisEksisterer(any()) } returns null
@@ -281,8 +279,6 @@ class TidligereVurderingerImplTest {
     // -------------------------------------------------------------------------
     @Test
     fun `VURDER_AVSLAG_11_27 gir UunngåeligAvslag når krav skal avslås etter 11-27`() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27) } returns true
-
         val referanse = Kravreferanse.ny()
         every { vilkårsresultatRepository.hent(behandlingId) } returns tomtVilkårsresultat()
         every { kravRepository.hentHvisEksisterer(behandlingId) } returns KravGrunnlag(
@@ -303,8 +299,6 @@ class TidligereVurderingerImplTest {
 
     @Test
     fun `VURDER_AVSLAG_11_27 gir ikke avslag når krav ikke skal avslås etter 11-27`() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27) } returns true
-
         val referanse = Kravreferanse.ny()
         every { vilkårsresultatRepository.hent(behandlingId) } returns tomtVilkårsresultat()
         every { kravRepository.hentHvisEksisterer(behandlingId) } returns KravGrunnlag(
@@ -322,8 +316,6 @@ class TidligereVurderingerImplTest {
 
     @Test
     fun `VURDER_AVSLAG_11_27 gir ikke avslag hvis krav mangler grunnlag`() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.Avslag11_27) } returns true
-
         every { vilkårsresultatRepository.hent(behandlingId) } returns tomtVilkårsresultat()
         every { kravRepository.hentHvisEksisterer(behandlingId) } returns null
         every { avslag11_27repository.hentHvisEksisterer(behandlingId) } returns null
@@ -341,7 +333,6 @@ class TidligereVurderingerImplTest {
         førSteg: StegType,
         avslagsårsak: Avslagsårsak,
     ) {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.VedtaksperiodeBeslutter) } returns true
         every { vilkårsresultatRepository.hent(behandlingId) } returns
                 vilkårsresultatMedMuligRettighet(vilkårtype, rettighetsperiode, Utfall.IKKE_OPPFYLT, avslagsårsak)
 
@@ -355,29 +346,11 @@ class TidligereVurderingerImplTest {
 
     @ParameterizedTest
     @MethodSource("nyeAvslagsvilkår")
-    fun `gir PotensieltOppfylt for nye vilkår når feature toggle er av`(
-        vilkårtype: Vilkårtype,
-        førSteg: StegType,
-        avslagsårsak: Avslagsårsak,
-    ) {
-        every { vilkårsresultatRepository.hent(behandlingId) } returns
-                vilkårsresultatMedMuligRettighet(vilkårtype, rettighetsperiode, Utfall.IKKE_OPPFYLT, avslagsårsak)
-
-        val resultat = opprettTidligereVurderinger().behandlingsutfall(kontekst(), førSteg)
-
-        assertThat(resultat.segmenter()).isNotEmpty.allSatisfy {
-            assertThat(it.verdi).isInstanceOf(TidligereVurderinger.PotensieltOppfylt::class.java)
-        }
-    }
-
-    @ParameterizedTest
-    @MethodSource("nyeAvslagsvilkår")
     fun `gir PotensieltOppfylt når vilkåret er oppfylt`(
         vilkårtype: Vilkårtype,
         førSteg: StegType,
         @Suppress("UNUSED_PARAMETER") avslagsårsak: Avslagsårsak,
     ) {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.VedtaksperiodeBeslutter) } returns true
         every { vilkårsresultatRepository.hent(behandlingId) } returns
                 vilkårsresultatMedMuligRettighet(vilkårtype, rettighetsperiode, Utfall.OPPFYLT, null)
 
@@ -393,7 +366,6 @@ class TidligereVurderingerImplTest {
         annenKvote: Vilkårtype,
         avslagsårsak: Avslagsårsak,
     ) {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.VedtaksperiodeBeslutter) } returns true
         val kvoteVilkår = listOf(
             Vilkår(
                 kvoteBruktOpp,
@@ -433,7 +405,6 @@ class TidligereVurderingerImplTest {
 
     @Test
     fun `girAvslag er false når soning bare gjelder deler av perioden`() {
-        every { unleashGateway.isEnabled(BehandlingsflytFeature.VedtaksperiodeBeslutter) } returns true
         every { vilkårsresultatRepository.hent(behandlingId) } returns
                 vilkårsresultatMedMuligRettighet(
                     Vilkårtype.STRAFFEGJENNOMFØRING,

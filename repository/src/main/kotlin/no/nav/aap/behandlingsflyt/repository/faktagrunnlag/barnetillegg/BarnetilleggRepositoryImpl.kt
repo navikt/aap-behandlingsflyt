@@ -158,10 +158,6 @@ class BarnetilleggRepositoryImpl(private val connection: DBConnection) : Barneti
     }
 
     override fun kopier(fraBehandling: BehandlingId, tilBehandling: BehandlingId) {
-        val eksisterendeGrunnlag = hentHvisEksisterer(fraBehandling)
-        if (eksisterendeGrunnlag == null) {
-            return
-        }
         val query = """
             INSERT INTO BARNETILLEGG_GRUNNLAG (behandling_id, perioder_id) SELECT ?, perioder_id from BARNETILLEGG_GRUNNLAG where behandling_id = ? and aktiv
         """.trimIndent()
