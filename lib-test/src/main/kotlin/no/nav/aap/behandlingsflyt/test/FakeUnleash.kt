@@ -113,7 +113,6 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.HentInnLovvalgRegisterdataForNyesteAktuelleKrav to true,
         BehandlingsflytFeature.ForutgaaendeMedlemskapFraDelvurderinger to false,
         BehandlingsflytFeature.OvergangUfoereBrevbygger to true,
-        BehandlingsflytFeature.VedtaksperiodeBeslutter to true,
         BehandlingsflytFeature.VilkaarsoppsummeringForeslaaVedtak to true,
     )
 ) {

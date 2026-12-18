@@ -51,7 +51,6 @@ enum class BehandlingsflytFeature(
     DatadelingBehandlingVisning,
     OvergangUfoereBrevbygger,
     BackfillRedusertDagsats,
-    VedtaksperiodeBeslutter,
     VilkaarsoppsummeringForeslaaVedtak,
 
     // -- Lovvalg
