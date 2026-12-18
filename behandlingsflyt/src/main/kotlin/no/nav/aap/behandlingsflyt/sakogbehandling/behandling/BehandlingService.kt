@@ -108,14 +108,7 @@ class BehandlingService(
 
     @WithSpan
     fun utledFaktiskBehandlingstype(behandling: Behandling): TypeBehandling {
-        val harRett = when (behandling.typeBehandling()) {
-            TypeBehandling.Revurdering -> underveisService.harRett(
-                requireNotNull(behandling.forrigeBehandlingId) { "Revurdering skal alltid ha forrigeBehandling" }
-            )
-
-            else -> return behandling.typeBehandling()
-        }
-        return utledTypeForRevurdering(behandling, harRett)
+        return utledFaktiskBehandlingstype(behandling, underveisService::harRett)
     }
 
     fun utledFaktiskBehandlingstyper(behandlinger: List<Behandling>): Map<BehandlingId, TypeBehandling> {
@@ -126,18 +119,28 @@ class BehandlingService(
         val harRettMap = underveisService.harRettForBehandlinger(forrigeIds)
 
         return behandlinger.associate { behandling ->
-            val type = when (behandling.typeBehandling()) {
-                TypeBehandling.Revurdering -> {
-                    val forrigeBehandlingId = requireNotNull(behandling.forrigeBehandlingId) {
-                        "Revurdering skal alltid ha forrigeBehandling"
-                    }
-                    utledTypeForRevurdering(behandling, harRettMap[forrigeBehandlingId] ?: false)
-                }
-
-                else -> behandling.typeBehandling()
+            behandling.id to utledFaktiskBehandlingstype(behandling) { forrigeBehandlingId ->
+                harRettMap[forrigeBehandlingId] ?: false
             }
-            behandling.id to type
         }
+    }
+
+    private fun utledFaktiskBehandlingstype(
+        behandling: Behandling,
+        harRett: (BehandlingId) -> Boolean
+    ): TypeBehandling {
+        if (behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.MIGRERING_FRA_ARENA) {
+            // Arena-migreringer er registrert som førstegangsbehandlinger, men gjelder løpende saker.
+            return TypeBehandling.Revurdering
+        }
+        if (behandling.typeBehandling() != TypeBehandling.Revurdering) {
+            return behandling.typeBehandling()
+        }
+
+        val forrigeBehandlingId = requireNotNull(behandling.forrigeBehandlingId) {
+            "Revurdering skal alltid ha forrigeBehandling"
+        }
+        return utledTypeForRevurdering(behandling, harRett(forrigeBehandlingId))
     }
 
     private fun utledTypeForRevurdering(behandling: Behandling, harRett: Boolean): TypeBehandling {

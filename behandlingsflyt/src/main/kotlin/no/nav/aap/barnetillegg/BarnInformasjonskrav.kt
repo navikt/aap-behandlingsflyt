@@ -48,11 +48,10 @@ class BarnInformasjonskrav internal constructor(
         steg: StegType,
         oppdatert: InformasjonskravOppdatert?
     ): Boolean {
-        // Kun gjøre oppslag mot register ved førstegangsbehandling og revurdering av barnetillegg (Se AAP-933).
-        val gyldigBehandling =
-            behandlingService.utledFaktiskBehandlingstype(kontekst.behandlingId) == TypeBehandling.Førstegangsbehandling || kontekst.erRevurderingMedVurderingsbehov(
-                BARNETILLEGG
-            )
+        val gyldigBehandling = kontekst.erMigreringFraArena() ||
+                kontekst.erRevurderingMedVurderingsbehov(BARNETILLEGG) ||
+                behandlingService.utledFaktiskBehandlingstype(kontekst.behandlingId) ==
+                TypeBehandling.Førstegangsbehandling
         return gyldigBehandling &&
                 oppdatert.ikkeKjørtSisteKalenderdagForBehandling(kontekst.behandlingId) &&
                 !tidligereVurderinger.girAvslagEllerIngenBehandlingsgrunnlag(kontekst, steg)
