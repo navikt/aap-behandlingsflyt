@@ -366,6 +366,11 @@ class Avklaringsbehov(
         return historikk.last().tidsstempel
     }
 
+    /** Som [sistEndret], men beslutters godkjenning ([Status.TOTRINNS_VURDERT]) regnes ikke som en endring. */
+    fun sistEndretUtenBeslutterGodkjenning(): LocalDateTime {
+        return historikk.last { it.status != Status.TOTRINNS_VURDERT }.tidsstempel
+    }
+
     fun perioderVedtaketBehøverVurdering(): Set<Periode>? {
         return perioderVedtaketBehøverVurdering?.toSet()
     }
