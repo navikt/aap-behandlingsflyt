@@ -24,10 +24,12 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepos
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
 import no.nav.aap.komponenter.dbconnect.transaction
+import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.repository.RepositoryRegistry
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class FatteVedtakLøserTest {
     private val repositoryRegistry = RepositoryRegistry()
@@ -146,22 +148,19 @@ class FatteVedtakLøserTest {
     }
 
     @Test
-    fun `Skal tillate delvis innsending uten godkjent-verdi på alle vurderinger`() {
+    fun `Skal tillate delvis innsending når minst én vurdering sendes tilbake`() {
         val (_, behandling) = opprettPersonBehandlingOgSak()
         val repository = InMemoryAvklaringsbehovRepository
-        listOf(Definisjon.AVKLAR_SYKDOM, Definisjon.AVKLAR_BISTANDSBEHOV).forEach { opprettOgLøs(behandling, it) }
+        listOf(Definisjon.AVKLAR_SYKDOM, Definisjon.AVKLAR_BISTANDSBEHOV, Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP)
+            .forEach { opprettOgLøs(behandling, it) }
 
         opprettLøser().løs(
             avklaringsbehovKontekst { this.behandling = behandling },
             FatteVedtakLøsning(
                 vurderinger = listOf(
                     vurdering(Definisjon.AVKLAR_SYKDOM, godkjent = true),
-                    TotrinnsVurdering(
-                        definisjon = Definisjon.AVKLAR_BISTANDSBEHOV.kode,
-                        godkjent = null,
-                        begrunnelse = null,
-                        grunner = null
-                    )
+                    utenVurdering(Definisjon.AVKLAR_BISTANDSBEHOV),
+                    vurdering(Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP, godkjent = false)
                 ),
                 behovstype = AvklaringsbehovKode.`5099`
             )
@@ -171,7 +170,40 @@ class FatteVedtakLøserTest {
         assertThat(avklaringsbehovene.hentBehovForDefinisjon(Definisjon.AVKLAR_SYKDOM)!!.erTotrinnsVurdert()).isTrue()
         assertThat(avklaringsbehovene.hentBehovForDefinisjon(Definisjon.AVKLAR_BISTANDSBEHOV)!!.status())
             .isEqualTo(Status.AVSLUTTET)
+        assertThat(avklaringsbehovene.hentBehovForDefinisjon(Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP)!!.status())
+            .isEqualTo(Status.SENDT_TILBAKE_FRA_BESLUTTER)
     }
+
+    @Test
+    fun `Skal avvise delvis innsending når ingen vurderinger sendes tilbake`() {
+        val (_, behandling) = opprettPersonBehandlingOgSak()
+        val repository = InMemoryAvklaringsbehovRepository
+        listOf(Definisjon.AVKLAR_SYKDOM, Definisjon.AVKLAR_BISTANDSBEHOV).forEach { opprettOgLøs(behandling, it) }
+
+        assertThrows<UgyldigForespørselException> {
+            opprettLøser().løs(
+                avklaringsbehovKontekst { this.behandling = behandling },
+                FatteVedtakLøsning(
+                    vurderinger = listOf(
+                        vurdering(Definisjon.AVKLAR_SYKDOM, godkjent = true),
+                        utenVurdering(Definisjon.AVKLAR_BISTANDSBEHOV)
+                    ),
+                    behovstype = AvklaringsbehovKode.`5099`
+                )
+            )
+        }
+
+        val avklaringsbehovene = repository.hentAvklaringsbehovene(behandling.id)
+        assertThat(avklaringsbehovene.hentBehovForDefinisjon(Definisjon.AVKLAR_SYKDOM)!!.status())
+            .isEqualTo(Status.AVSLUTTET)
+    }
+
+    private fun utenVurdering(definisjon: Definisjon) = TotrinnsVurdering(
+        definisjon = definisjon.kode,
+        godkjent = null,
+        begrunnelse = null,
+        grunner = null
+    )
 
     private fun vurdering(definisjon: Definisjon, godkjent: Boolean) = TotrinnsVurdering(
         definisjon = definisjon.kode,

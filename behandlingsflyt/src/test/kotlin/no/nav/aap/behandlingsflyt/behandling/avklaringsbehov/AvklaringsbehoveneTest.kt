@@ -256,4 +256,28 @@ class AvklaringsbehoveneTest {
         assertThat(legeerklæringAvklaringsbehov?.historikk).hasSize(2)
         assertThat(legeerklæringAvklaringsbehov?.frist()).isEqualTo(LocalDate.now().plusWeeks(4))
     }
+
+    @Test
+    fun `beslutters godkjenning beholder kvalitetssikringen, men ny løsning fra saksbehandler gjør det ikke`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling()
+        val avklaringsbehovene = Avklaringsbehovene(avklaringsbehovRepository, behandling.id)
+        val definisjon = Definisjon.AVKLAR_SYKDOM
+        val bruker = Bruker("Z123456")
+
+        avklaringsbehovene.leggTil(definisjon, StegType.AVKLAR_SYKDOM, null, null, null)
+        avklaringsbehovene.løsAvklaringsbehov(definisjon, "løst", bruker)
+        avklaringsbehovene.vurderKvalitet(definisjon, godkjent = true, begrunnelse = "ok", vurdertAv = bruker)
+        avklaringsbehovene.vurderTotrinn(definisjon, godkjent = true, begrunnelse = "ok", vurdertAv = bruker)
+
+        val godkjent = avklaringsbehovene.hentBehovForDefinisjon(definisjon)!!
+        assertThat(godkjent.erTotrinnsVurdert()).isTrue()
+        assertThat(godkjent.erKvalitetssikretUtenBeslutterGodkjenning()).isTrue()
+        assertThat(avklaringsbehovene.harAvklaringsbehovSomKreverKvalitetssikringMenIkkeErGodkjent()).isFalse()
+
+        avklaringsbehovene.løsAvklaringsbehov(definisjon, "endret", bruker)
+
+        assertThat(avklaringsbehovene.hentBehovForDefinisjon(definisjon)!!.erKvalitetssikretUtenBeslutterGodkjenning())
+            .isFalse()
+        assertThat(avklaringsbehovene.harAvklaringsbehovSomKreverKvalitetssikringMenIkkeErGodkjent()).isTrue()
+    }
 }

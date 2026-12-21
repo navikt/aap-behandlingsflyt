@@ -9,6 +9,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.lookup.repository.RepositoryProvider
 
@@ -33,8 +34,16 @@ class FatteVedtakLøser(
         relevanteVurderinger.all { it.valider() }
         validerAvklaringsbehovOppMotBruker(avklaringsbehovene, kontekst.bruker)
 
+        // Uten retur avsluttes FATTE_VEDTAK som fullført, så da må alle vurderingene være besvart
+        val skalSendesTilbake = relevanteVurderinger.any { it.godkjent == false }
+        if (!skalSendesTilbake && relevanteVurderinger.any { it.godkjent == null }) {
+            throw UgyldigForespørselException(
+                "Alle vurderinger må være godkjent eller underkjent når ingen sendes tilbake"
+            )
+        }
+
         // Godkjenninger lagres også ved retur, ellers står tidligere underkjente behov igjen som åpne.
-        // Delvis innsending er lov: vurderinger uten godkjent-verdi hoppes over.
+        // Delvis innsending er lov ved retur: vurderinger uten godkjent-verdi hoppes over.
         relevanteVurderinger.filter { it.godkjent != null }.forEach { vurdering ->
             avklaringsbehovene.vurderTotrinn(
                 definisjon = Definisjon.forKode(vurdering.definisjon),
