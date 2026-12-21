@@ -9,8 +9,11 @@ data class GjenståendeSykedager(
     val grunnlag: GjenståendeSykedagerGrunnlag,
     val gjenståendeDager: Int? = null,
     val vurdertTilOgMed: LocalDate? = null,
+    val maksdato: LocalDate? = null,
 ) {
     fun utledMaksdato(): LocalDate? {
+        // Maksdato fra sykepengetjenesten foretrekkes. Egen utregning beholdes for oppslag lagret før feltet fantes.
+        if (maksdato != null) return maksdato
         if (gjenståendeDager == null || vurdertTilOgMed == null) return null
         return when (grunnlag) {
             GjenståendeSykedagerGrunnlag.VEDTAK_I_NY_LØSNING,

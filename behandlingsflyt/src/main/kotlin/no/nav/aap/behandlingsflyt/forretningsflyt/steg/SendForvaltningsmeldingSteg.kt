@@ -51,7 +51,7 @@ class SendForvaltningsmeldingSteg(
                         brevBehov = brevBehov,
                         unikReferanse = "${behandling.referanse}-${brevBehov.typeBrev}",
                         ferdigstillAutomatisk = true,
-                        brukApiV3 = unleashGateway.isEnabled(BehandlingsflytFeature.ForvaltningsmeldingBrevbygger)
+                        brukApiV3 = true
                     )
                 }
             }

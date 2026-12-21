@@ -27,15 +27,12 @@ import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
-import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
-import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.test.Fakes
 import no.nav.aap.behandlingsflyt.test.MockDataSource
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryStansOpphørRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryUnderveisRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVilkårsresultatRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryRegistry
-import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Dagsatser
 import no.nav.aap.komponenter.verdityper.Prosent
@@ -48,10 +45,6 @@ import java.time.LocalDate
 
 @Fakes
 class ForeslåVedtakApiTest : BaseApiTest() {
-
-    private fun gatewayProvider(vedtaksperiodeBeslutter: Boolean = true) = createGatewayProvider {
-        if (vedtaksperiodeBeslutter) register<VedtaksperiodeBeslutterPåUnleash>() else register<AlleAvskruddUnleash>()
-    }
 
     @Test
     fun `returnerer tom liste av perioder når det ikke finnes underveisgrunnlag`() {
@@ -224,22 +217,6 @@ class ForeslåVedtakApiTest : BaseApiTest() {
     }
 
     @Test
-    fun `ingen endringsinformasjon når VedtaksperiodeBeslutter er skrudd av`() {
-        val (forrige, gjeldende) = opprettBehandlingskjede(2)
-        lagreGrunnlag(forrige.id, Periode(dato(2025, 1, 1), dato(2025, 12, 31)) to Utfall.OPPFYLT)
-        lagreGrunnlag(
-            gjeldende.id,
-            Periode(dato(2025, 1, 1), dato(2026, 12, 31)) to Utfall.OPPFYLT,
-        )
-
-        val respons = hentForeslåVedtak(gjeldende, vedtaksperiodeBeslutter = false)
-
-        assertThat(respons.endretRettighetsperiode).isNull()
-        assertThat(respons.perioder.single().erNy).isFalse()
-        assertThat(respons.perioder.single().tidligerePerioder).isEmpty()
-    }
-
-    @Test
     fun `avslagsperiode med endret fom er endret og ikke ny`() {
         val (forrige, gjeldende) = opprettBehandlingskjede(2)
         lagreGrunnlag(
@@ -399,27 +376,6 @@ class ForeslåVedtakApiTest : BaseApiTest() {
     }
 
     @Test
-    fun `stans er ikke ny når VedtaksperiodeBeslutter er skrudd av`() {
-        val sak = opprettInMemorySak(dato(2025, 1, 1))
-        val forrige = opprettFørstegangsbehandling(sak)
-        val revurdering = opprettRevurdering(sak, forrige)
-        lagreGrunnlag(
-            revurdering.id,
-            Periode(dato(2025, 1, 1), dato(2025, 3, 14)) to Utfall.OPPFYLT,
-            Periode(dato(2025, 3, 15), dato(2025, 12, 31)) to Utfall.IKKE_OPPFYLT,
-        )
-        lagreStansOpphør(
-            revurdering, revurdering, dato(2025, 3, 15),
-            Stans(setOf(Avslagsårsak.IKKE_RETT_UNDER_STRAFFEGJENNOMFØRING))
-        )
-
-        val vurdering = hentForeslåVedtak(revurdering, vedtaksperiodeBeslutter = false)
-            .stansOpphør.single().historikk.single()
-
-        assertThat(vurdering.erNy).isFalse()
-    }
-
-    @Test
     fun `stans og opphør har hjemler fra avslagsårsakene`() {
         val (behandling) = opprettBehandlingskjede(1)
         lagreGrunnlag(behandling.id, Periode(dato(2025, 1, 1), dato(2025, 12, 31)) to Utfall.OPPFYLT)
@@ -530,17 +486,16 @@ class ForeslåVedtakApiTest : BaseApiTest() {
         InMemoryVilkårsresultatRepository.lagre(behandlingId, Vilkårsresultat(vilkår = oppfylteVilkår(helePerioden)))
     }
 
-    private fun hentForeslåVedtak(
-        behandling: Behandling,
-        vedtaksperiodeBeslutter: Boolean = true
-    ): ForeslåVedtakResponse {
+    private fun hentForeslåVedtak(behandling: Behandling): ForeslåVedtakResponse {
         var body: ForeslåVedtakResponse? = null
         testApplication {
             installApplication {
                 foreslaaVedtakApi(
                     MockDataSource(),
                     inMemoryRepositoryRegistry,
-                    gatewayProvider(vedtaksperiodeBeslutter)
+                    createGatewayProvider {
+                        register<no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash>()
+                    }
                 )
             }
             val response =
@@ -553,7 +508,3 @@ class ForeslåVedtakApiTest : BaseApiTest() {
         return requireNotNull(body)
     }
 }
-
-object VedtaksperiodeBeslutterPåUnleash : FakeUnleashBaseWithDefaultDisabled(
-    enabledFlags = listOf(BehandlingsflytFeature.VedtaksperiodeBeslutter)
-)

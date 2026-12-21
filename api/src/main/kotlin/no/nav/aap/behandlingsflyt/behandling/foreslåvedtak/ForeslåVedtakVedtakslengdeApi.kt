@@ -11,21 +11,25 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.stansopphør.Stans
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.stansopphør.StansOpphørRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.RettighetsType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingReferanseService
-import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.behandlingsflyt.tilgang.kanSaksbehandle
 import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.repository.RepositoryRegistry
 import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.type.Periode
+import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.tilgang.BehandlingPathParam
 import no.nav.aap.tilgang.getGrunnlag
+import java.time.LocalDate
 import javax.sql.DataSource
 
 fun NormalOpenAPIRoute.foreslaaVedtakVedtakslengdeApi(
@@ -93,15 +97,22 @@ fun NormalOpenAPIRoute.foreslaaVedtakVedtakslengdeApi(
                             )
                         }
 
-                        val perioder = if (gjeldendeSluttdato == null || rettighetstypeTidslinje == null) {
+                        val kravRepository = repositoryProvider.provide<KravRepository>()
+                        val stønadsperiodeRepository = repositoryProvider.provide<StønadsperiodeRepository>()
+
+                        val kravGrunnlag = kravRepository.hentHvisEksisterer(behandling.id)
+                        val stønadsperiodetidslinje = kravGrunnlag?.let {
+                            stønadsperiodeRepository.hentHvisEksisterer(behandling.id)?.tilTidslinje(it)
+                        }
+
+                        val perioder = if (
+                            gjeldendeSluttdato == null ||
+                            rettighetstypeTidslinje == null ||
+                            stønadsperiodetidslinje == null
+                        ) {
                             null
                         } else {
-                            val rettighetsperiodeFom = repositoryProvider.provide<SakRepository>()
-                                .hent(behandling.sakId)
-                                .rettighetsperiode
-                                .fom
-                            val vedtakslengdePeriode = Periode(rettighetsperiodeFom, gjeldendeSluttdato)
-                            utledPerioder(rettighetstypeTidslinje, vedtakslengdePeriode)
+                            utledPerioder(rettighetstypeTidslinje, stønadsperiodetidslinje, gjeldendeSluttdato)
                         }
 
                         ForeslåvedtakVedtakslengdeRespons(perioder, stansOgOpphørDto, kanSaksbehandle())
@@ -113,9 +124,11 @@ fun NormalOpenAPIRoute.foreslaaVedtakVedtakslengdeApi(
 
 private fun utledPerioder(
     rettighetstypeTidslinje: Tidslinje<RettighetsType>,
-    vedtakslengdePeriode: Periode
+    stønadsperiodetidslinje: Tidslinje<StønadsperiodeVurdering>,
+    sluttdato: LocalDate
 ): List<VedtakslengdeVedtakDto> {
-    val fullDekning = Tidslinje(vedtakslengdePeriode, Unit)
+    // Startdatoen kommer fra stønadsperioden (første startDato); begrensningen kutter bare slutten.
+    val fullDekning = stønadsperiodetidslinje.begrensetTil(Periode(Tid.MIN, sluttdato))
 
     return fullDekning
         .leftJoin(rettighetstypeTidslinje) { _, rettighetsType -> rettighetsType }

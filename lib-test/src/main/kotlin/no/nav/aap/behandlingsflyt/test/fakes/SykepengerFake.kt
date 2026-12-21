@@ -37,8 +37,14 @@ class SykepengerFake(private val fakePersoner: () -> TestPersonService) : FakeSe
         installerStatusPages("SYKEPENGER")
         routing {
             post("/gjenstaende-sykedager") {
-                call.respond(GjenståendeSykedager(grunnlag = GjenståendeSykedagerGrunnlag.VEDTAK_I_NY_LØSNING, 21,
-                    LocalDate.now()))
+                call.respond(
+                    GjenståendeSykedager(
+                        grunnlag = GjenståendeSykedagerGrunnlag.VEDTAK_I_NY_LØSNING,
+                        gjenståendeDager = 21,
+                        vurdertTilOgMed = LocalDate.now(),
+                        maksdato = LocalDate.now().plusWeeks(4).plusDays(1)
+                    )
+                )
             }
             post("/utbetalte-perioder-aap") {
                 val request = call.receive<SykepengerRequest>()
