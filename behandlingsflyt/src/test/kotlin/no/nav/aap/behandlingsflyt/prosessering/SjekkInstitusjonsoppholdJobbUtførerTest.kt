@@ -15,7 +15,10 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.underveis.Underveis
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.RettighetsType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Institusjonsopphold
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.InstitusjonsoppholdGrunnlag
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.InstitusjonsoppholdRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Institusjonstype
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Oppholdene
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.institusjonsopphold.Oppholdstype
 import no.nav.aap.behandlingsflyt.help.person
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
@@ -38,7 +41,6 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
-import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryInstitusjonsoppholdRepository
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Dagsatser
@@ -57,15 +59,22 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
 
     @Test
     fun `Skal ikke opprette revurdering for tidligere lagret aldershjem`() {
-        val (utfører, behandlingService) = mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
-            opphold = Institusjonsopphold(
-                Institusjonstype.AS,
-                Oppholdstype.A,
-                LocalDate.now().minusMonths(2),
-                LocalDate.now().plusMonths(2),
-                orgnr = "123",
-                institusjonsnavn = "Aldershjem"
+        val grunnlag = InstitusjonsoppholdGrunnlag(
+            Oppholdene(
+                listOf(
+                    Institusjonsopphold(
+                        Institusjonstype.AS,
+                        Oppholdstype.A,
+                        LocalDate.now().minusMonths(2),
+                        LocalDate.now().plusMonths(2),
+                        orgnr = "123",
+                        institusjonsnavn = "Aldershjem",
+                    ).tilInstitusjonSegment()
+                )
             )
+        )
+        val (utfører, behandlingService) = mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
+            hentInstitusjonsoppholdReturn = grunnlag
         )
 
         utfører.utfør(JobbInput(SjekkInstitusjonsOppholdJobbUtfører).forSak(sakId.id))
@@ -76,14 +85,17 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
     @Test
     fun `Skal ikke opprette revurdering for soning som har vart i to måneder`() {
         val startdato = LocalDate.now().minusMonths(2)
+        val soningsopphold = Institusjonsopphold(
+            Institusjonstype.FO,
+            Oppholdstype.S,
+            startdato,
+            startdato.plusMonths(4),
+            orgnr = "123",
+            institusjonsnavn = "Fengsel"
+        )
         val (utfører, behandlingService) = mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
-            opphold = Institusjonsopphold(
-                Institusjonstype.FO,
-                Oppholdstype.S,
-                startdato,
-                startdato.plusMonths(4),
-                orgnr = "123",
-                institusjonsnavn = "Fengsel"
+            hentInstitusjonsoppholdReturn = InstitusjonsoppholdGrunnlag(
+                Oppholdene(listOf(soningsopphold.tilInstitusjonSegment()))
             )
         )
 
@@ -96,7 +108,7 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
     fun `Skal opprette revurdering pga institusjonsopphold som har vart i to måneder`() {
         val (utfører, sakOgBehandlingServiceMock) =
             mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
-                opphold = kortvarigInstitusjonsopphold
+                hentInstitusjonsoppholdReturn = kortvarigInstitusjonsopphold
             )
 
         utfører.utfør(JobbInput(SjekkInstitusjonsOppholdJobbUtfører).forSak(sakId.id))
@@ -108,7 +120,7 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
     fun `Skal ikke opprette revurdering pga institusjonsopphold som har vart i kortere enn to måneder`() {
         val (utfører, sakOgBehandlingServiceMock) =
             mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
-                opphold = kortvarigInstitusjonsoppholdSomErForMindreEnnToMaanederSiden
+                hentInstitusjonsoppholdReturn = kortvarigInstitusjonsoppholdSomErForMindreEnnToMaanederSiden
             )
 
         utfører.utfør(JobbInput(SjekkInstitusjonsOppholdJobbUtfører).forSak(sakId.id))
@@ -120,7 +132,7 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
     fun `Skal ikke opprette revurdering pga institusjonsopphold som har vart lengere enn to måneder`() {
         val (utfører, sakOgBehandlingServiceMock) =
             mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
-                opphold = kortvarigInstitusjonsoppholdSomErForMerEnnToMaanederSiden
+                hentInstitusjonsoppholdReturn = kortvarigInstitusjonsoppholdSomErForMerEnnToMaanederSiden
             )
 
         utfører.utfør(JobbInput(SjekkInstitusjonsOppholdJobbUtfører).forSak(sakId.id))
@@ -133,7 +145,7 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
     fun `Skal ikke opprette revurdering dersom institusjonsoppholdet er for langt frem i tid`() {
         val (utfører, sakOgBehandlingServiceMock) =
             mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
-                opphold = langvarigInstitusjonsopphold
+                hentInstitusjonsoppholdReturn = langvarigInstitusjonsopphold
             )
 
         utfører.utfør(JobbInput(SjekkInstitusjonsOppholdJobbUtfører).forSak(sakId.id))
@@ -143,7 +155,7 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
 
     private fun mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
         årsakerPåTidligereBehandling: List<VurderingsbehovMedPeriode> = emptyList(),
-        opphold: Institusjonsopphold
+        hentInstitusjonsoppholdReturn: InstitusjonsoppholdGrunnlag
     ): Pair<SjekkInstitusjonsOppholdJobbUtfører, BehandlingService> {
         val sakServiceMock = mockk<SakService>()
         val behandlingServiceMock = mockk<BehandlingService>()
@@ -151,8 +163,10 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
         val sakRepositoryMock = mockk<SakRepository>()
         val behandlingRepositoryMock = mockk<BehandlingRepository>()
         val prosesserBehandlingServiceMock = mockk<ProsesserBehandlingService>()
-        val institusjonsoppholdRepository = InMemoryInstitusjonsoppholdRepository()
+        val institusjonsoppholdRepositoryMock = mockk<InstitusjonsoppholdRepository>()
         val underveisgrunnlagRepositoryMock = mockk<UnderveisRepository>()
+
+        every { institusjonsoppholdRepositoryMock.hentHvisEksisterer(any()) } returns hentInstitusjonsoppholdReturn
 
         every { sakServiceMock.hent(any<SakId>()) } returns Sak(
             id = sakId,
@@ -213,7 +227,6 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
         )
 
         every { behandlingServiceMock.finnSisteGjeldendeEllerÅpneYtelsesbehandling(sakId) } returns fakeBehandling
-        institusjonsoppholdRepository.lagreOpphold(fakeBehandling.id, listOf(opphold))
 
         every { trukketSøknadServiceMock.søknadErTrukket(any()) } returns false
 
@@ -281,7 +294,7 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
         return SjekkInstitusjonsOppholdJobbUtfører(
             prosesserBehandlingService = prosesserBehandlingServiceMock,
             sakRepository = sakRepositoryMock,
-            institusjonsOppholdRepository = institusjonsoppholdRepository,
+            institusjonsOppholdRepository = institusjonsoppholdRepositoryMock,
             behandlingService = behandlingServiceMock,
             trukketSøknadService = trukketSøknadServiceMock,
             underveisgrunnlagRepository = underveisgrunnlagRepositoryMock,
@@ -289,40 +302,60 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
     }
 
 
-    val kortvarigInstitusjonsoppholdSomErForMindreEnnToMaanederSiden = Institusjonsopphold(
-        Institusjonstype.HS,
-        Oppholdstype.H,
-        LocalDate.now().minusMonths(1),
-        LocalDate.now().plusMonths(3),
-        orgnr = "123",
-        institusjonsnavn = "Det er institusjonen sin, det"
+    val kortvarigInstitusjonsoppholdSomErForMindreEnnToMaanederSiden = InstitusjonsoppholdGrunnlag(
+        Oppholdene(
+            1, listOf(
+                Institusjonsopphold(
+                    Institusjonstype.HS,
+                    Oppholdstype.H,
+                    LocalDate.now().minusMonths(1),
+                    LocalDate.now().plusMonths(3),
+                    orgnr = "123",
+                    institusjonsnavn = "Det er institusjonen sin, det",
+                ),
+            ).map { it.tilInstitusjonSegment() })
     )
 
-    val kortvarigInstitusjonsoppholdSomErForMerEnnToMaanederSiden = Institusjonsopphold(
-        Institusjonstype.HS,
-        Oppholdstype.H,
-        LocalDate.now().minusMonths(3),
-        LocalDate.now().plusMonths(1).minusDays(5),
-        orgnr = "123",
-        institusjonsnavn = "Det er institusjonen sin, det"
+    val kortvarigInstitusjonsoppholdSomErForMerEnnToMaanederSiden = InstitusjonsoppholdGrunnlag(
+        Oppholdene(
+            1, listOf(
+                Institusjonsopphold(
+                    Institusjonstype.HS,
+                    Oppholdstype.H,
+                    LocalDate.now().minusMonths(3),
+                    LocalDate.now().plusMonths(1).minusDays(5),
+                    orgnr = "123",
+                    institusjonsnavn = "Det er institusjonen sin, det",
+                ),
+            ).map { it.tilInstitusjonSegment() })
     )
 
-    val kortvarigInstitusjonsopphold = Institusjonsopphold(
-        Institusjonstype.HS,
-        Oppholdstype.H,
-        LocalDate.now().minusMonths(2),
-        LocalDate.now().plusMonths(2),
-        orgnr = "123",
-        institusjonsnavn = "Det er institusjonen sin, det"
+    val kortvarigInstitusjonsopphold = InstitusjonsoppholdGrunnlag(
+        Oppholdene(
+            1, listOf(
+                Institusjonsopphold(
+                    Institusjonstype.HS,
+                    Oppholdstype.H,
+                    LocalDate.now().minusMonths(2),
+                    LocalDate.now().plusMonths(2),
+                    orgnr = "123",
+                    institusjonsnavn = "Det er institusjonen sin, det",
+                ),
+            ).map { it.tilInstitusjonSegment() })
     )
 
-    val langvarigInstitusjonsopphold = Institusjonsopphold(
-        Institusjonstype.HS,
-        Oppholdstype.H,
-        LocalDate.now().minusMonths(1),
-        LocalDate.now().plusYears(4),
-        orgnr = "123",
-        institusjonsnavn = "Det er institusjonen sin, det"
+    val langvarigInstitusjonsopphold = InstitusjonsoppholdGrunnlag(
+        Oppholdene(
+            1, listOf(
+                Institusjonsopphold(
+                    Institusjonstype.HS,
+                    Oppholdstype.H,
+                    LocalDate.now().minusMonths(1),
+                    LocalDate.now().plusYears(4),
+                    orgnr = "123",
+                    institusjonsnavn = "Det er institusjonen sin, det",
+                ),
+            ).map { it.tilInstitusjonSegment() })
     )
 
     private fun underveisperiode(
