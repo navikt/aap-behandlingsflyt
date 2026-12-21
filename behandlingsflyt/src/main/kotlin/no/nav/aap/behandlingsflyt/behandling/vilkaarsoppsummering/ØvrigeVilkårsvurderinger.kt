@@ -1,5 +1,12 @@
 package no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering
 
+import no.nav.aap.behandlingsflyt.behandling.beregning.Beregning
+import no.nav.aap.behandlingsflyt.behandling.beregning.BeregningService
+import no.nav.aap.behandlingsflyt.behandling.vilkår.inntektsbortfall.InntektsbortfallKanBehandlesAutomatisk
+import no.nav.aap.behandlingsflyt.behandling.vilkår.inntektsbortfall.InntektsbortfallVurderingService
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.InntektGrunnlagRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.PersonopplysningRepository
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.barnetillegg.BarnRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Repository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_9Repository
@@ -40,6 +47,20 @@ import no.nav.aap.meldeplikt.MeldepliktOverstyringStatus
 import no.nav.aap.meldeplikt.OverstyringMeldepliktRepository
 
 internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryProvider) {
+    private fun inntektsbortfallGrunnlag(behandling: Behandling): InntektsbortfallKanBehandlesAutomatisk? {
+        val id = behandling.id
+        val fødselsdato = repositories.provide<PersonopplysningRepository>()
+            .hentBrukerPersonOpplysningHvisEksisterer(id)?.fødselsdato ?: return null
+        val inntekter = Beregning.kombinerInntektOgManuellInntekt(
+            repositories.provide<InntektGrunnlagRepository>().hentHvisEksisterer(id)?.inntekter.orEmpty(),
+            repositories.provide<ManuellInntektGrunnlagRepository>().hentHvisEksisterer(id)?.manuelleInntekter.orEmpty()
+        )
+        return InntektsbortfallVurderingService(
+            BeregningService(repositories).utledRelevanteBeregningsÅr(id),
+            repositories.provide<SakRepository>().hent(behandling.sakId).rettighetsperiode
+        ).vurderInntektsbortfall(fødselsdato, inntekter)
+    }
+
     @Suppress("DEPRECATION")
     fun hent(definisjon: Definisjon, behandling: Behandling): List<Oppsummeringsvurdering> {
         val id = behandling.id
@@ -82,7 +103,7 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                     ?.manuelleInntekter.orEmpty().map {
                         Oppsummeringsvurdering(
                             it.månedsPeriode ?: Periode(it.år.atDay(1), it.år.atMonth(12).atEndOfMonth()),
-                            VurderingStatus.OVERSKREVET, it.begrunnelse, it.vurdertAv, it.opprettet.tilInstant(),
+                            null, it.begrunnelse, it.vurdertAv, it.opprettet.tilInstant(),
                             gruppe = it.år, innhold = it.tilInnhold()
                         )
                     }
@@ -90,8 +111,8 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
             Definisjon.VURDER_INNTEKTSBORTFALL ->
                 listOfNotNull(repositories.provide<InntektsbortfallRepository>().hentHvisEksisterer(id)).map {
                     Oppsummeringsvurdering(
-                        null, oppfylt(it.rettTilUttak), it.begrunnelse, it.vurdertAv,
-                        it.opprettetTid.tilInstant(), it.vurdertIBehandling, innhold = it.tilInnhold()
+                        null, null, it.begrunnelse, it.vurdertAv,
+                        it.opprettetTid.tilInstant(), it.vurdertIBehandling, innhold = it.tilInnhold(inntektsbortfallGrunnlag(behandling))
                     )
                 }
 
@@ -163,7 +184,8 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
                                 oppfylt(it.meldepliktOverstyringStatus != MeldepliktOverstyringStatus.IKKE_MELDT_SEG),
                                 it.begrunnelse, vurdering.vurdertAv, vurdering.opprettetTid?.tilInstant(),
                                 vurdertIBehandling =
-                                    if (vurdering.vurdertIBehandling == behandling.referanse) id else null
+                                    if (vurdering.vurdertIBehandling == behandling.referanse) id else null,
+                                innhold = it.tilInnhold()
                             )
                         }
                     }

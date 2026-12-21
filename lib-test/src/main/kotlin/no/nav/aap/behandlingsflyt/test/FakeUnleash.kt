@@ -79,13 +79,11 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.MigrerStansOgOpphor to true,
         BehandlingsflytFeature.GReguleringUtplukkJobb to true,
         BehandlingsflytFeature.BackfillStansOpphor to true,
-        BehandlingsflytFeature.VentStatusForTilbakekrevingIBehandlingsflyt to true,
         BehandlingsflytFeature.IkkeSjekkInformasjonskravLovvalgMedlemsskapGrunnlag to false,
         BehandlingsflytFeature.SynkroniserArenaMeldeperiodesyklus to false,
         BehandlingsflytFeature.HandtereMaksdatoForKantTilKant to true,
         BehandlingsflytFeature.NykantIkantForvaltningsmelding to true,
         BehandlingsflytFeature.MaksdatoSykepenger to true,
-        BehandlingsflytFeature.ForvaltningsmeldingBrevbygger to true,
         BehandlingsflytFeature.BarnetilleggSatsendring to true,
 
         // --- Krav ---
@@ -114,7 +112,6 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.HentInnLovvalgRegisterdataForNyesteAktuelleKrav to true,
         BehandlingsflytFeature.ForutgaaendeMedlemskapFraDelvurderinger to false,
         BehandlingsflytFeature.OvergangUfoereBrevbygger to true,
-        BehandlingsflytFeature.VedtaksperiodeBeslutter to true,
         BehandlingsflytFeature.VilkaarsoppsummeringForeslaaVedtak to true,
     )
 ) {

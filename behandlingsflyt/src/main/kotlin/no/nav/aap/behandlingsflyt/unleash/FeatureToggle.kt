@@ -18,13 +18,11 @@ enum class BehandlingsflytFeature(
     MigrerStansOgOpphor,
     GReguleringUtplukkJobb,
     BackfillStansOpphor,
-    VentStatusForTilbakekrevingIBehandlingsflyt,
     IkkeSjekkInformasjonskravLovvalgMedlemsskapGrunnlag,
     SynkroniserArenaMeldeperiodesyklus,
     HandtereMaksdatoForKantTilKant,
     NykantIkantForvaltningsmelding,
     MaksdatoSykepenger,
-    ForvaltningsmeldingBrevbygger,
     BarnetilleggSatsendring,
 
     // --- Krav ---
@@ -52,7 +50,6 @@ enum class BehandlingsflytFeature(
     DatadelingBehandlingVisning,
     OvergangUfoereBrevbygger,
     BackfillRedusertDagsats,
-    VedtaksperiodeBeslutter,
     VilkaarsoppsummeringForeslaaVedtak,
 
     // -- Lovvalg

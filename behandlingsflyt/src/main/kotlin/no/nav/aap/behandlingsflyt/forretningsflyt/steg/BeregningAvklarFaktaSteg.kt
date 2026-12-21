@@ -190,6 +190,7 @@ class BeregningAvklarFaktaSteg private constructor(
                 Vurderingsbehov.MOTTATT_SØKNAD,
                 Vurderingsbehov.HELHETLIG_VURDERING,
                 Vurderingsbehov.VURDER_RETTIGHETSPERIODE,
+                Vurderingsbehov.VURDER_KRAV,
                 Vurderingsbehov.REVURDER_BEREGNING
             )
         }
@@ -201,6 +202,7 @@ class BeregningAvklarFaktaSteg private constructor(
                 Vurderingsbehov.MOTTATT_SØKNAD,
                 Vurderingsbehov.HELHETLIG_VURDERING,
                 Vurderingsbehov.VURDER_RETTIGHETSPERIODE,
+                Vurderingsbehov.VURDER_KRAV,
                 Vurderingsbehov.REVURDER_YRKESSKADE,
                 Vurderingsbehov.REVURDER_BEREGNING
             )

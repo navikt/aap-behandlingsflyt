@@ -19,6 +19,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.Ufø
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerGrunn
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.meldeplikt.MeldepliktOverstyringStatus
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -133,6 +134,13 @@ data class FritakMeldepliktInnhold(
     val harFritak: Boolean,
 ) : VurderingInnhold {
     override fun toString() = "FritakMeldepliktInnhold"
+}
+
+data class MeldepliktOverstyringInnhold(
+    val begrunnelse: String,
+    val status: MeldepliktOverstyringStatus,
+) : VurderingInnhold {
+    override fun toString() = "MeldepliktOverstyringInnhold"
 }
 
 data class ArbeidsopptrappingInnhold(
@@ -360,9 +368,19 @@ data class RefusjonskravInnhold(
     override fun toString() = "RefusjonskravInnhold"
 }
 
+data class InntektsbortfallGrunnlagInnhold(
+    val alder: Int,
+    val under62ÅrVedSøknadstidspunkt: Boolean,
+    val inntektSiste3ÅrGverdi: BigDecimal,
+    val inntektSiste3ÅrOver3G: Boolean,
+    val inntektSisteÅrGverdi: BigDecimal,
+    val inntektSisteÅrOver1G: Boolean,
+)
+
 data class InntektsbortfallInnhold(
     val begrunnelse: String,
     val rettTilUttak: Boolean,
+    val grunnlag: InntektsbortfallGrunnlagInnhold? = null,
 ) : VurderingInnhold {
     override fun toString() = "InntektsbortfallInnhold"
 }
