@@ -216,6 +216,20 @@ class InstitusjonsOppholdKafkaTest {
     }
 
     @Test
+    fun `utmelding fra soning sendes videre når ytelsesbehandlingen er åpen`() {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.UTREDES)
+
+        håndter(
+            sak.person,
+            opphold(Institusjonstype.FO, fom = 1 juni 2026, tom = 15 juni 2026),
+            InstitusjonsoppholdsType.UTMELDING
+        )
+
+        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).hasSize(1)
+    }
+
+    @Test
     fun `uendret soningsperiode passerer ikke utfallsfilteret ved avslag under soningen`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
         InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)

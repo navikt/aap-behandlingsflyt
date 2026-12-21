@@ -65,7 +65,7 @@ class InstitusjonsOppholdService(
                 }
                 val institusjonsopphold = institusjonsoppholdKlient.hentDataForHendelse(meldingVerdi.oppholdId)
                 if (institusjonsopphold.institusjonstype == Institusjonstype.FO &&
-                    meldingVerdi.type == InstitusjonsoppholdsType.UTMELDING
+                    meldingVerdi.type == InstitusjonsoppholdsType.UTMELDING && sisteYtelsesBehandling?.status()?.erÅpen() != true
                 ) {
                     log.info("Utmelding fra soning utløser ikke revurdering for sak ${saken.id}")
                     continue
