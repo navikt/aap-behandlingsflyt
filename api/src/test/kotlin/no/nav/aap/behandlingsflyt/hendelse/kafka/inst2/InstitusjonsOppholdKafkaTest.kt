@@ -200,11 +200,25 @@ class InstitusjonsOppholdKafkaTest {
     }
 
     @Test
-    fun `løslatelse utløser revurdering selv om ingen perioder er oppfylt under soningen`() {
+    fun `løslatelse utløser ikke revurdering når soningen er avsluttet`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
         InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.AVSLUTTET)
         lagreUnderveis(behandling.id)
         oppholdRepository.lagreOpphold(behandling.id, listOf(opphold(Institusjonstype.FO, fom = 1 juni 2026)))
+
+        håndter(
+            sak.person,
+            opphold(Institusjonstype.FO, fom = 1 juni 2026, tom = 15 juni 2026),
+            InstitusjonsoppholdsType.UTMELDING
+        )
+
+        assertThat(InMemoryFlytJobbRepository.hentJobberForSak(sak.id.id)).hasSize(0)
+    }
+
+    @Test
+    fun `utmelding fra soning sendes videre når ytelsesbehandlingen er åpen`() {
+        val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 januar 2026)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(behandling.id, Status.UTREDES)
 
         håndter(
             sak.person,
