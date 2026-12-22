@@ -65,7 +65,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
     }
 
     @Test
-    fun `delvis godkjent opphold krever eget manuelt vedtaksbrev`() {
+    fun `delvis godkjenning av utenlandsopphold bruker brevmalen for delvis innvilgelse`() {
         sak.sendInnSøknadUtenlandsopphold()
             .løsAvklaringsBehov(
                 løsning(
