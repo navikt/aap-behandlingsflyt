@@ -98,10 +98,6 @@ Den nye behandlingen (B) må avsluttes atomært i samme transaksjon.
 | Klage / Oppfølging / SvarFraAndreinstans    | `null`                     | Nei                |
 | Oppdatering av eksisterende åpen behandling | —                          | Nei                |
 
-Saksbehandler kan avbryte et usendt forhåndsvarsel i en § 11-7-behandling og fortsette uten å sende brev.
-Saksbehandlerflaten sender `AVBRYT` med `begrunnelse` på avklaringsbehov `5052`. Begrunnelsen lagres i
-avklaringsbehovets historikk. Avbruddet gjelder den aktuelle vurderingen og oppretter ingen svarfrist.
-
 # Package no.nav.aap.behandlingsflyt.behandling.rettighetstype
 
 `vurderRettighetsType` slår sammen vilkårsvurderingene i `Vilkårsresultat` til en tidslinje av
