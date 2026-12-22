@@ -98,6 +98,15 @@ Den nye behandlingen (B) må avsluttes atomært i samme transaksjon.
 | Klage / Oppfølging / SvarFraAndreinstans    | `null`                     | Nei                |
 | Oppdatering av eksisterende åpen behandling | —                          | Nei                |
 
+Ved datoretting i en § 11-7-behandling kan saksbehandler avbryte et usendt forhåndsvarsel og bruke det sendte
+varslet fra `forrigeBehandlingId`. Datoen må være endret og utfallet uendret. Saksbehandler må begrunne hvorfor
+det tidligere varslet dekker rettingen. Begrunnelsen gjelder bare den konkrete vurderingen, og svarfristen
+endres ikke.
+
+Grunnlagssvaret for § 11-7 inneholder `tidligereVarsel` når vilkårene for gjenbruk er oppfylt. Saksbehandlerflaten
+kan da sende `AVBRYT` med `begrunnelse` på avklaringsbehov `5052`. Uten en gyldig bekreftelse krever flyten fortsatt
+et nytt varsel.
+
 # Package no.nav.aap.behandlingsflyt.behandling.rettighetstype
 
 `vurderRettighetsType` slår sammen vilkårsvurderingene i `Vilkårsresultat` til en tidslinje av

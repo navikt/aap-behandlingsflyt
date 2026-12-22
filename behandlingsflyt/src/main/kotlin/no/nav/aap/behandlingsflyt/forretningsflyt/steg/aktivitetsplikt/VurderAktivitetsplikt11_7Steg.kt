@@ -12,6 +12,7 @@ import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.Status
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Repository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Varsel
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Vurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.GjenbrukAvForhåndsvarsel11_7
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.avbrytaktivitetspliktbehandling.AvbrytAktivitetspliktbehandlingService
 import no.nav.aap.behandlingsflyt.flyt.steg.BehandlingSteg
 import no.nav.aap.behandlingsflyt.flyt.steg.FantVentebehov
@@ -39,33 +40,50 @@ class VurderAktivitetsplikt11_7Steg(
     private val avbrytAktivitetspliktbehandlingService: AvbrytAktivitetspliktbehandlingService
 ) : BehandlingSteg {
     private val brevBehov = ForhåndsvarselBruddAktivitetsplikt
+    private val varselgjenbruk = GjenbrukAvForhåndsvarsel11_7(
+        aktivitetsplikt11_7Repository, behandlingRepository, brevbestillingService
+    )
     override fun utfør(kontekst: FlytKontekstMedPerioder): StegResultat {
         val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(kontekst.behandlingId)
         val vurderingForBehandling =
             aktivitetsplikt11_7Repository.hentHvisEksisterer(kontekst.behandlingId)?.vurderinger?.firstOrNull { it.vurdertIBehandling == kontekst.behandlingId }
         val venteBehov =
             avklaringsbehovene.hentBehovForDefinisjon(Definisjon.VENTE_PÅ_FRIST_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT)
-        val varsel = aktivitetsplikt11_7Repository.hentVarselHvisEksisterer(kontekst.behandlingId)
+        val gjenbruktVarsel = varselgjenbruk.hentBekreftetVarsel(kontekst.behandlingId, vurderingForBehandling)
+        val sendtVarsel = gjenbruktVarsel ?: aktivitetsplikt11_7Repository
+            .hentVarselHvisEksisterer(kontekst.behandlingId)
+            ?.takeIf { erForhåndsvarselTilstrekkeligVurdert(kontekst) }
 
         avklaringsbehovService.oppdaterAvklaringsbehov(
             definisjon = Definisjon.VURDER_BRUDD_11_7,
             vedtakBehøverVurdering = { vedtakBehøver11_7Vurdering(kontekst) },
-            erTilstrekkeligVurdert = { er11_7TilstrekkeligVurdert(kontekst, vurderingForBehandling, venteBehov, varsel) },
+            erTilstrekkeligVurdert = { er11_7TilstrekkeligVurdert(vurderingForBehandling, sendtVarsel) },
             tilbakestillGrunnlag = { },
             kontekst = kontekst
         )
 
         avklaringsbehovService.oppdaterAvklaringsbehov(
             definisjon = Definisjon.SKRIV_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT_BREV,
-            vedtakBehøverVurdering = { vedtakBehøverForhåndsvarselVurdering(vurderingForBehandling, kontekst) },
+            vedtakBehøverVurdering = {
+                gjenbruktVarsel == null && vedtakBehøverForhåndsvarselVurdering(vurderingForBehandling, kontekst)
+            },
             erTilstrekkeligVurdert = { erForhåndsvarselTilstrekkeligVurdert(kontekst) },
             tilbakestillGrunnlag = { avbrytBrevbestilling(kontekst.behandlingId) },
             kontekst = kontekst
         )
 
-        if (skalVentePåFristFraForhåndsvarsel(kontekst, varsel, vurderingForBehandling, venteBehov)) {
-            return FantVentebehov(opprettVentebehov(varsel))
+        if (sendtVarsel == null && venteBehov?.erÅpent() == true) {
+            avklaringsbehovService.oppdaterAvklaringsbehov(
+                definisjon = venteBehov.definisjon,
+                vedtakBehøverVurdering = { false },
+                erTilstrekkeligVurdert = { true },
+                tilbakestillGrunnlag = { },
+                kontekst = kontekst
+            )
+        }
 
+        if (sendtVarsel != null && skalVentePåFristFraForhåndsvarsel(sendtVarsel, vurderingForBehandling, venteBehov)) {
+            return FantVentebehov(opprettVentebehov(sendtVarsel))
         }
 
         return Fullført
@@ -78,15 +96,11 @@ class VurderAktivitetsplikt11_7Steg(
     )
 
     private fun skalVentePåFristFraForhåndsvarsel(
-        kontekst: FlytKontekstMedPerioder,
-        varsel: Aktivitetsplikt11_7Varsel?,
+        varsel: Aktivitetsplikt11_7Varsel,
         vurderingForBehandling: Aktivitetsplikt11_7Vurdering?,
         venteBehov: Avklaringsbehov?
     ): Boolean {
-        val brevbestilling = hentBrevbestilling(kontekst.behandlingId)
-        return erForhåndsvarselSendt(brevbestilling)
-                && venterPåVarselFrist(varsel, vurderingForBehandling)
-                && harÅpentVentebehov(venteBehov, varsel)
+        return venterPåVarselFrist(varsel, vurderingForBehandling) && harÅpentVentebehov(venteBehov, varsel)
 
     }
 
@@ -124,42 +138,20 @@ class VurderAktivitetsplikt11_7Steg(
             val brevReferanse = bestillForhåndsvarselBrev(kontekst.behandlingId)
             aktivitetsplikt11_7Repository.lagreVarsel(kontekst.behandlingId, brevReferanse)
         } else if (brevbestilling.status == Status.AVBRUTT) {
-            brevbestillingService.oppdaterStatus(
-                kontekst.behandlingId,
-                brevbestilling.referanse,
-                Status.FORHÅNDSVISNING_KLAR
-            )
+            brevbestillingService.gjenopptaBestilling(kontekst.behandlingId, brevbestilling.referanse)
         }
     }
 
     private fun er11_7TilstrekkeligVurdert(
-        kontekst: FlytKontekstMedPerioder,
         vurderingForBehandling: Aktivitetsplikt11_7Vurdering?,
-        venteBehov: Avklaringsbehov?,
-        varsel: Aktivitetsplikt11_7Varsel?
+        sendtVarsel: Aktivitetsplikt11_7Varsel?
     ): Boolean {
         if (vurderingForBehandling == null) {
             return false
         } else if (vurderingForBehandling.erOppfylt) {
             return true
-        } else if (erForhåndsvarselTilstrekkeligVurdert(kontekst)  && erTattAvVentFørFristenPåForhåndsvarsel(kontekst, vurderingForBehandling, venteBehov)) {
-            return false
-        } else if (erForhåndsvarselTilstrekkeligVurdert(kontekst) && skalVentePåFristFraForhåndsvarsel(kontekst, varsel, vurderingForBehandling, venteBehov )) {
-            return false
         }
-        return true
-
-    }
-
-    private fun erTattAvVentFørFristenPåForhåndsvarsel(
-        kontekst: FlytKontekstMedPerioder,
-        vurderingForBehandling: Aktivitetsplikt11_7Vurdering,
-        venteBehov: Avklaringsbehov?
-    ): Boolean {
-        val varsel = aktivitetsplikt11_7Repository.hentVarselHvisEksisterer(kontekst.behandlingId)
-        return varsel?.let {
-            venterPåVarselFrist(varsel, vurderingForBehandling) && !harÅpentVentebehov(venteBehov, varsel)
-        } ?: false
+        return sendtVarsel == null || !venterPåVarselFrist(sendtVarsel, vurderingForBehandling)
     }
 
     private fun venterPåVarselFrist(
@@ -167,7 +159,7 @@ class VurderAktivitetsplikt11_7Steg(
         vurderingForBehandling: Aktivitetsplikt11_7Vurdering?
     ): Boolean {
         val frist = varsel?.svarfrist ?: throw IllegalStateException("Fant ikke frist")
-        return LocalDate.now() <= frist && vurderingForBehandling?.skalIgnorereVarselFrist != true
+        return frist.isAfter(LocalDate.now()) && vurderingForBehandling?.skalIgnorereVarselFrist != true
     }
 
 

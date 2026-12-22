@@ -1,5 +1,9 @@
 package no.nav.aap.behandlingsflyt.forretningsflyt.steg.aktivitetsplikt
 
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKontekst
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.ÅrsakTilSettPåVent
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SkrivBrevAvklaringsbehovLøsning
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SkrivForhåndsvarselBruddAktivitetspliktBrevLøsning
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingReferanse
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.Status
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
@@ -7,13 +11,19 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt1
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Utfall
 import no.nav.aap.behandlingsflyt.flyt.steg.FantVentebehov
 import no.nav.aap.behandlingsflyt.flyt.steg.Fullført
+import no.nav.aap.behandlingsflyt.flyt.steg.Ventebehov
 import no.nav.aap.behandlingsflyt.flyt.testutil.FakeBrevbestillingGateway
 import no.nav.aap.behandlingsflyt.help.flytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
 import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status as Behandlingsstatus
+import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovMedPeriode
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekstMedPerioder
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
@@ -21,10 +31,13 @@ import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.behandlingsflyt.test.FakeOppgavestyringGateway
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAktivitetsplikt11_7Repository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepository
+import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBrevbestillingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.komponenter.verdityper.Bruker
+import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -247,13 +260,93 @@ class VurderAktivitetsplikt11_7StegTest {
         )
     }
 
-    private fun opprettVurderAktivitetsplikt11_7Steg(): VurderAktivitetsplikt11_7Steg =
-        VurderAktivitetsplikt11_7Steg.konstruer(
-            inMemoryRepositoryProvider,
-            createGatewayProvider {
-                register<AlleAvskruddUnleash>()
-                register<FakeBrevbestillingGateway>()
-                register<FakeOppgavestyringGateway>()
-            }
+    @Test
+    fun `avbryter utkastet og beholder opprinnelig frist bare for den bekreftede datorettingen`() {
+        val årsak = VurderingsbehovOgÅrsak(
+            listOf(VurderingsbehovMedPeriode(Vurderingsbehov.AKTIVITETSPLIKT_11_7)),
+            ÅrsakTilOpprettelse.MANUELL_OPPRETTELSE
         )
+        val forrige = InMemoryBehandlingRepository.opprettBehandling(sak.id, TypeBehandling.Aktivitetsplikt, null, årsak)
+        InMemoryBehandlingRepository.oppdaterBehandlingStatus(forrige.id, Behandlingsstatus.AVSLUTTET)
+        val ny = InMemoryBehandlingRepository.opprettBehandling(sak.id, TypeBehandling.Aktivitetsplikt, forrige.id, årsak)
+        val flytkontekst = flytKontekstMedPerioder {
+            behandling = ny
+            vurderingsbehovRelevanteForSteg = setOf(Vurderingsbehov.AKTIVITETSPLIKT_11_7)
+            rettighetsperiode = sak.rettighetsperiode
+        }
+        val bruker = Bruker("A987652")
+        val opprinnelig = Aktivitetsplikt11_7Vurdering(
+            "Brudd på aktivitetsplikten", false, Utfall.STANS, bruker, LocalDate.now().minusDays(5),
+            Instant.now().minusSeconds(10), forrige.id, false
+        )
+        val korrigert = opprinnelig.copy(
+            fom = opprinnelig.fom.plusDays(1), vurdertIBehandling = ny.id, opprettet = Instant.now()
+        )
+        val repo = InMemoryAktivitetsplikt11_7Repository
+        repo.lagre(forrige.id, listOf(opprinnelig))
+        repo.lagre(ny.id, listOf(korrigert, opprinnelig))
+        val tidligereBrev = BrevbestillingReferanse(UUID.randomUUID())
+        InMemoryBrevbestillingRepository.lagre(
+            forrige.id, TypeBrev.FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT, tidligereBrev, Status.FULLFØRT
+        )
+        val frist = LocalDate.now().plusDays(9)
+        repo.lagreVarsel(forrige.id, tidligereBrev)
+
+        val gatewayProvider = opprettGatewayProvider()
+        val steg = VurderAktivitetsplikt11_7Steg.konstruer(inMemoryRepositoryProvider, gatewayProvider)
+        steg.utfør(flytkontekst)
+        val avklaringsbehov = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(ny.id)
+        avklaringsbehov.løsAvklaringsbehov(Definisjon.VURDER_BRUDD_11_7, korrigert.begrunnelse, bruker)
+        val utkast = InMemoryBrevbestillingRepository.hent(ny.id).single()
+        val løsning = SkrivForhåndsvarselBruddAktivitetspliktBrevLøsning(
+            brevbestillingReferanse = utkast.referanse.brevbestillingReferanse,
+            handling = SkrivBrevAvklaringsbehovLøsning.Handling.AVBRYT,
+            begrunnelse = "Varslet gjelder samme brudd og dekker den korrigerte datoen."
+        )
+        val løserkontekst = AvklaringsbehovKontekst(bruker, ny.flytKontekst())
+        assertThatThrownBy { løsning.løs(inMemoryRepositoryProvider, løserkontekst, gatewayProvider) }
+            .isInstanceOf(UgyldigForespørselException::class.java)
+        assertThat(InMemoryBrevbestillingRepository.hent(ny.id).single().status).isEqualTo(Status.FORHÅNDSVISNING_KLAR)
+
+        repo.lagreFrist(forrige.id, LocalDate.now().minusDays(12), frist)
+        val resultat = løsning.løs(inMemoryRepositoryProvider, løserkontekst, gatewayProvider)
+        avklaringsbehov.løsAvklaringsbehov(
+            Definisjon.SKRIV_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT_BREV, resultat.begrunnelse, bruker
+        )
+        val ventebehov = FantVentebehov(
+            Ventebehov(
+                Definisjon.VENTE_PÅ_FRIST_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT,
+                ÅrsakTilSettPåVent.VENTER_PÅ_SVAR_FRA_BRUKER,
+                frist
+            )
+        )
+        repeat(2) {
+            assertThat(steg.utfør(flytkontekst)).isEqualTo(ventebehov)
+            assertThat(InMemoryBrevbestillingRepository.hent(ny.id).single().status).isEqualTo(Status.AVBRUTT)
+        }
+
+        avklaringsbehov.leggTil(
+            definisjon = Definisjon.VENTE_PÅ_FRIST_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT,
+            funnetISteg = StegType.VURDER_AKTIVITETSPLIKT_11_7,
+            perioderSomIkkeErTilstrekkeligVurdert = null,
+            perioderVedtaketBehøverVurdering = null,
+            perioderVilkåretErRelevant = null,
+            frist = frist,
+            grunn = ÅrsakTilSettPåVent.VENTER_PÅ_SVAR_FRA_BRUKER
+        )
+        val nyVurdering = korrigert.copy(fom = korrigert.fom.plusDays(1), opprettet = korrigert.opprettet.plusSeconds(1))
+        repo.lagre(ny.id, listOf(nyVurdering))
+        assertThat(steg.utfør(flytkontekst)).isEqualTo(Fullført)
+        assertThat(avklaringsbehov.hentÅpneVentebehov()).isEmpty()
+        assertThat(InMemoryBrevbestillingRepository.hent(ny.id).single().status).isEqualTo(Status.FORHÅNDSVISNING_KLAR)
+    }
+
+    private fun opprettVurderAktivitetsplikt11_7Steg(): VurderAktivitetsplikt11_7Steg =
+        VurderAktivitetsplikt11_7Steg.konstruer(inMemoryRepositoryProvider, opprettGatewayProvider())
+
+    private fun opprettGatewayProvider() = createGatewayProvider {
+        register<AlleAvskruddUnleash>()
+        register<FakeBrevbestillingGateway>()
+        register<FakeOppgavestyringGateway>()
+    }
 }

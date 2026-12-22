@@ -68,6 +68,9 @@ class VurderBrudd11_7Løser(
         behandlingId: BehandlingId,
         vurdering: Aktivitetsplikt11_7Vurdering
     ) {
+        // En endret vurdering må ikke gjenåpne ventebehovet for et gjenbruk som ikke lenger gjelder.
+        if (aktivitetsplikt11_7Repository.hentVarselHvisEksisterer(behandlingId)?.sendtDato == null) return
+
         val avklaringsbehov = avklaringsbehovRepository.hentAvklaringsbehovene(behandlingId)
         val ventebehov = avklaringsbehov.hentBehovForDefinisjon(Definisjon.VENTE_PÅ_FRIST_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT)
 

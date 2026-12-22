@@ -5,12 +5,14 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt1
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Repository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Varsel
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Vurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.BekreftetVarselgjenbruk11_7
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Utfall
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.Row
 import no.nav.aap.lookup.repository.Factory
 import org.slf4j.LoggerFactory
+import java.time.Instant
 import java.time.LocalDate
 
 class Aktivitetsplikt11_7RepositoryImpl(private val connection: DBConnection) : Aktivitetsplikt11_7Repository {
@@ -132,7 +134,56 @@ class Aktivitetsplikt11_7RepositoryImpl(private val connection: DBConnection) : 
         }
     }
 
+    override fun lagreVarselgjenbruk(behandlingId: BehandlingId, bekreftelse: BekreftetVarselgjenbruk11_7) {
+        val query = """
+            INSERT INTO aktivitetsplikt_11_7_varselgjenbruk
+                (behandling_id, vurdering_opprettet, kildebehandling_id, varselreferanse, begrunnelse, bekreftet_av)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (behandling_id, vurdering_opprettet) DO NOTHING
+        """.trimIndent()
+        connection.execute(query) {
+            setParams {
+                setLong(1, behandlingId.toLong())
+                setInstant(2, bekreftelse.vurderingOpprettet)
+                setLong(3, bekreftelse.kildebehandlingId.toLong())
+                setUUID(4, bekreftelse.varselreferanse.brevbestillingReferanse)
+                setString(5, bekreftelse.begrunnelse)
+                setBruker(6, bekreftelse.bekreftetAv)
+            }
+        }
+    }
+
+    override fun hentVarselgjenbruk(behandlingId: BehandlingId, vurderingOpprettet: Instant): BekreftetVarselgjenbruk11_7? {
+        val query = """
+            SELECT * FROM aktivitetsplikt_11_7_varselgjenbruk
+            WHERE behandling_id = ? AND vurdering_opprettet = ?
+        """.trimIndent()
+        return connection.queryFirstOrNull(query) {
+            setParams {
+                setLong(1, behandlingId.toLong())
+                setInstant(2, vurderingOpprettet)
+            }
+            setRowMapper {
+                BekreftetVarselgjenbruk11_7(
+                    vurderingOpprettet = it.getInstant("vurdering_opprettet"),
+                    kildebehandlingId = BehandlingId(it.getLong("kildebehandling_id")),
+                    varselreferanse = BrevbestillingReferanse(it.getUUID("varselreferanse")),
+                    begrunnelse = it.getString("begrunnelse"),
+                    bekreftetAv = it.getBruker("bekreftet_av")
+                )
+            }
+        }
+    }
+
     override fun slett(behandlingId: BehandlingId) {
+        connection.execute(
+            "DELETE FROM aktivitetsplikt_11_7_varselgjenbruk WHERE behandling_id = ? OR kildebehandling_id = ?"
+        ) {
+            setParams {
+                setLong(1, behandlingId.toLong())
+                setLong(2, behandlingId.toLong())
+            }
+        }
         // TODO: Avgjør om vi trenger dette. Gjør ingenting inntil videre
         log.warn("Forsøkte å slette aktivitetsplikt-grunnlag, men sletting er ikke implementert")
     }
