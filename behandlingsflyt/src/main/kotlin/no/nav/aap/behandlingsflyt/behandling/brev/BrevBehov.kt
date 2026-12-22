@@ -107,6 +107,12 @@ data class KlageOpprettholdelse(
 ) : BrevBehov(TypeBrev.KLAGE_OPPRETTHOLDELSE)
 
 object VedtakEndring : BrevBehov(TypeBrev.VEDTAK_ENDRING)
+
+class VedtakUtenlandsopphold(typeBrev: TypeBrev) : BrevBehov(typeBrev) {
+    init {
+        check(typeBrev.erUtenlandsoppholdsvedtak()) { "[Utviklerfeil] Ugyldig brevtype for utenlandsopphold: $typeBrev" }
+    }
+}
 object BarnetilleggSatsRegulering : BrevBehov(TypeBrev.BARNETILLEGG_SATS_REGULERING)
 object VarselOmBestilling : BrevBehov(TypeBrev.VARSEL_OM_BESTILLING)
 object ForhåndsvarselBruddAktivitetsplikt : BrevBehov(TypeBrev.FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT)

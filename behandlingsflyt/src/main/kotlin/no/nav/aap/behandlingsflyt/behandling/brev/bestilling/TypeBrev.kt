@@ -18,6 +18,11 @@ enum class TypeBrev {
     VEDTAK_11_18_OPPHØR_FULL_UFØR,
     VEDTAK_ENDRING,
     VEDTAK_ENDRING_DODSFALL,
+    UTENLANDSOPPHOLD_AVSLAG,
+    UTENLANDSOPPHOLD_INNVILGELSE,
+    UTENLANDSOPPHOLD_DELVIS_INNVILGELSE,
+    UTENLANDSOPPHOLD_ENDRET_INNVILGELSE,
+    UTENLANDSOPPHOLD_ENDRET_AVSLAG,
     BARNETILLEGG_SATS_REGULERING,
     VEDTAK_11_7,
     VEDTAK_11_9,
@@ -57,10 +62,20 @@ enum class TypeBrev {
             KLAGE_AVVIST,
             KLAGE_OPPRETTHOLDELSE,
             KLAGE_TRUKKET
-        ).contains(this)
+        ).contains(this) || erUtenlandsoppholdsvedtak()
     }
 
+    fun erUtenlandsoppholdsvedtak(): Boolean = this in UTENLANDSOPPHOLDSVEDTAK
+
     companion object {
+        private val UTENLANDSOPPHOLDSVEDTAK = setOf(
+            UTENLANDSOPPHOLD_AVSLAG,
+            UTENLANDSOPPHOLD_INNVILGELSE,
+            UTENLANDSOPPHOLD_DELVIS_INNVILGELSE,
+            UTENLANDSOPPHOLD_ENDRET_INNVILGELSE,
+            UTENLANDSOPPHOLD_ENDRET_AVSLAG
+        )
+
         private val AUTOMATISK_BREV: Set<TypeBrev> = setOf(
             KLAGE_MOTTATT,
             VARSEL_OM_BESTILLING,
@@ -87,4 +102,3 @@ enum class TypeBrev {
     fun erAutomatiskBrev(): Boolean = AUTOMATISK_BREV.contains(this)
     fun skalIkkeHaSignatur(): Boolean = UTEN_SIGNATUR.contains(this)
 }
-

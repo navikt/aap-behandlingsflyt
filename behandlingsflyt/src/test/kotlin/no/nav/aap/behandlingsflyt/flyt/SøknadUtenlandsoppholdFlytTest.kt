@@ -21,6 +21,8 @@ import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT
+import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.ENDRET
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.GODKJENT
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall.UNDERKJENT
 import org.junit.jupiter.api.BeforeAll
@@ -55,7 +57,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .containsOnly(Definisjon.SKRIV_VEDTAKSBREV)
             }
-            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
             .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }
 
         assertThat(hentBehandling(førstegangsbehandling.referanse).status()).isEqualTo(Status.AVSLUTTET)
@@ -63,10 +65,28 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
     }
 
     @Test
+    fun `delvis godkjent opphold krever eget manuelt vedtaksbrev`() {
+        sak.sendInnSøknadUtenlandsopphold()
+            .løsAvklaringsBehov(
+                løsning(
+                    godkjente = listOf(opphold("SWE", 1, 5)),
+                    underkjente = listOf(opphold("SWE", 6, 10)),
+                    utfall = DELVIS_GODKJENT
+                )
+            )
+            .medKontekst {
+                assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
+                    .containsOnly(Definisjon.SKRIV_VEDTAKSBREV)
+            }
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_DELVIS_INNVILGELSE)
+            .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }
+    }
+
+    @Test
     fun `ingen endring avslutter behandlingen uten vedtaksbrev og beholder grunnlaget fra forrige behandling`() {
         val første = sak.sendInnSøknadUtenlandsopphold()
         første.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("SWE", 1, 10))))
-            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
 
         val andre = opprettManuellUtenlandsoppholdBehandling()
         prosesserBehandling(andre)
@@ -119,7 +139,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         assertThat(hentUtenlandsoppholdbehandlinger().map { it.id }).containsExactly(første.id)
 
         første.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("SWE", 1, 10))))
-            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
 
         val behandlinger = hentUtenlandsoppholdbehandlinger()
         assertThat(behandlinger).hasSize(2)
@@ -132,7 +152,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
             .isInstanceOf(UgyldigForespørselException::class.java)
 
         andre.løsAvklaringsBehov(løsning(underkjente = listOf(opphold("ESP", 11, 20)), utfall = UNDERKJENT))
-            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_AVSLAG)
             .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }
         assertThat(hentUtenlandsoppholdbehandlinger()).hasSize(2)
 
@@ -146,26 +166,27 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
     }
 
     @Test
-    fun `søknad kan ikke endre vedtatte opphold, men manuell behandling endrer dem uten vedtaksbrev`() {
+    fun `søknad kan ikke endre vedtatte opphold, men manuell behandling bruker brevmalen for endret avslag`() {
         val første = sak.sendInnSøknadUtenlandsopphold()
         første.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("DNK", 1, 10))))
-            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
 
         val søknad = sak.sendInnSøknadUtenlandsopphold()
         val endring = løsning(
             underkjente = listOf(opphold("DNK", 1, 7)),
             slettede = listOf(LocalDate.of(2026, 1, 1)),
-            utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET,
+            utfall = ENDRET,
         )
         assertThatThrownBy { søknad.løsAvklaringsBehov(endring) }
             .isInstanceOf(UgyldigForespørselException::class.java)
         søknad.løsAvklaringsBehov(løsning(godkjente = listOf(opphold("SWE", 20, 25))))
-            .løsVedtaksbrev(TypeBrev.VEDTAK_ENDRING)
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
 
         val manuell = opprettManuellUtenlandsoppholdBehandling()
         prosesserBehandling(manuell)
         hentBehandling(manuell.referanse)
             .løsAvklaringsBehov(endring)
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_ENDRET_AVSLAG)
             .medKontekst {
                 assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET)
                 assertThat(avklaringsbehovSomMåLøses).isEmpty()
@@ -177,6 +198,44 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         assertThat(endret.periode.tom).isEqualTo(LocalDate.of(2026, 1, 7))
         assertThat(endret.vurdertIBehandling).isEqualTo(manuell.id)
         assertThat(hentGrunnlag(første.id).godkjente.single().periode.tom).isEqualTo(LocalDate.of(2026, 1, 10))
+    }
+
+    @Test
+    fun `endring med både godkjent og underkjent opphold bruker brevmalen for endret innvilgelse`() {
+        sak.sendInnSøknadUtenlandsopphold()
+            .løsAvklaringsBehov(løsning(godkjente = listOf(opphold("DNK", 1, 10))))
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
+
+        val manuell = opprettManuellUtenlandsoppholdBehandling()
+        prosesserBehandling(manuell)
+        hentBehandling(manuell.referanse)
+            .løsAvklaringsBehov(
+                løsning(
+                    godkjente = listOf(opphold("DNK", 1, 4)),
+                    underkjente = listOf(opphold("DNK", 5, 10)),
+                    slettede = listOf(LocalDate.of(2026, 1, 1)),
+                    utfall = ENDRET
+                )
+            )
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_ENDRET_INNVILGELSE)
+            .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }
+    }
+
+    @Test
+    fun `endring som bare sletter et opphold gir ikke brev selv om et tidligere godkjent opphold gjenstår`() {
+        sak.sendInnSøknadUtenlandsopphold()
+            .løsAvklaringsBehov(løsning(godkjente = listOf(opphold("DNK", 1, 10), opphold("SWE", 20, 25))))
+            .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
+
+        val manuell = opprettManuellUtenlandsoppholdBehandling()
+        prosesserBehandling(manuell)
+        hentBehandling(manuell.referanse)
+            .løsAvklaringsBehov(løsning(slettede = listOf(LocalDate.of(2026, 1, 1)), utfall = ENDRET))
+            .medKontekst {
+                assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET)
+                assertThat(avklaringsbehovSomMåLøses).isEmpty()
+            }
+        assertThat(hentGrunnlag(manuell.id).godkjente.map { it.land }).containsExactly("SWE")
     }
 
     private fun løsning(
