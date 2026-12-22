@@ -14,7 +14,7 @@ import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.lookup.repository.RepositoryProvider
 import java.time.LocalDate
 
-class SkrivForhåndsvarselBruddAktivitetspliktBrevLøser private constructor(
+class SkrivForhåndsvarselBruddAktivitetspliktBrevLøser(
     private val skrivBrevAvklaringsbehovLøser: SkrivBrevAvklaringsbehovLøser,
     private val aktivitetsplikt11_7Repository: Aktivitetsplikt11_7Repository,
     private val brevbestillingService: BrevbestillingService
