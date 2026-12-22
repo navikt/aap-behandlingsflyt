@@ -15,6 +15,7 @@ import no.nav.aap.lookup.repository.RepositoryProvider
 import no.nav.aap.utenlandsopphold.InnsendteUtenlandsoppholdVurderinger
 import no.nav.aap.utenlandsopphold.NyeOpphold
 import no.nav.aap.utenlandsopphold.NyttOpphold
+import no.nav.aap.utenlandsopphold.OppholdNøkkel
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdUtfall
 import java.time.LocalDate
 
@@ -23,14 +24,14 @@ import java.time.LocalDate
  * Et vedtatt opphold endres ved å slette det og sende den nye versjonen blant de nye.
  * Utfallet styrer hvilke lister av nye opphold som kan fylles ut. Begrunnelsen gjelder hele vurderingen.
  *
- * @param slettede `fom` på vedtatte opphold som fjernes
+ * @param slettede vedtatte opphold som fjernes, identifisert ved status, land og periode
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonTypeName(value = VURDER_SØKNAD_UTENLANDSOPPHOLD_KODE)
 class SøknadUtenlandsoppholdLøsning(
     @param:JsonProperty("nyeGodkjente", required = true) val nyeGodkjente: List<UtenlandsoppholdDto>,
     @param:JsonProperty("nyeUnderkjente", required = true) val nyeUnderkjente: List<UtenlandsoppholdDto>,
-    @param:JsonProperty("slettede") val slettede: List<LocalDate> = emptyList(),
+    @param:JsonProperty("slettede") val slettede: List<SlettetUtenlandsoppholdDto> = emptyList(),
     @param:JsonProperty("utfall", required = true) val utfall: SøknadOmUtenlandsoppholdUtfall,
     @param:JsonProperty("begrunnelse", required = true) val begrunnelse: String,
     @param:JsonProperty(
@@ -52,7 +53,7 @@ class SøknadUtenlandsoppholdLøsning(
             godkjente = nyeGodkjente.map { it.tilNyttOpphold() },
             underkjente = nyeUnderkjente.map { it.tilNyttOpphold() },
         ),
-        slettede = slettede,
+        slettede = slettede.map { it.tilNøkkel() },
     )
 }
 
@@ -68,4 +69,14 @@ data class UtenlandsoppholdDto(
         }
         return NyttOpphold(land = land, periode = Periode(fom, tom))
     }
+}
+
+/** @param godkjent om det vedtatte oppholdet ligger blant de godkjente (`true`) eller underkjente (`false`) */
+data class SlettetUtenlandsoppholdDto(
+    val godkjent: Boolean,
+    val land: String,
+    val fom: LocalDate,
+    val tom: LocalDate,
+) {
+    fun tilNøkkel() = OppholdNøkkel(godkjent, land, Periode(fom, tom))
 }

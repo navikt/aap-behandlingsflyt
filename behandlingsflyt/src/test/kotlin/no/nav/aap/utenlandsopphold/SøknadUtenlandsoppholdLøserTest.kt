@@ -5,6 +5,7 @@ import kotlin.random.Random
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKontekst
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser.SøknadUtenlandsoppholdLøser
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SøknadUtenlandsoppholdLøsning
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SlettetUtenlandsoppholdDto
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.UtenlandsoppholdDto
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
@@ -125,7 +126,7 @@ class SøknadUtenlandsoppholdLøserTest {
             behandling1,
             "Z2",
             underkjente = listOf(opphold("DNK", 21, 26)),
-            slettede = listOf(dato(20)),
+            slettede = listOf(slett("DNK", 20, 25)),
             utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET,
         )
 
@@ -139,11 +140,31 @@ class SøknadUtenlandsoppholdLøserTest {
     }
 
     @Test
+    fun `sletting av underkjent opphold beholder godkjent opphold med samme fom`() {
+        løs(
+            behandling1, null, "Z1",
+            godkjente = listOf(opphold("SWE", 1, 10)),
+            underkjente = listOf(opphold("ALB", 1, 10)),
+        )
+        repository.kopier(behandling1, behandling2)
+
+        løs(
+            behandling2, behandling1, "Z2",
+            slettede = listOf(slett("ALB", 1, 10, godkjent = false)),
+            utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET,
+        )
+
+        val grunnlag = repository.hentHvisEksisterer(behandling2)!!
+        assertThat(grunnlag.godkjente.map { it.land }).containsExactly("SWE")
+        assertThat(grunnlag.underkjente).isEmpty()
+    }
+
+    @Test
     fun `ny innsending i samme behandling kan angre en sletting`() {
         løs(behandling1, null, "Z1", godkjente = listOf(opphold("SWE", 1, 10)))
         val vedtatt = repository.hentHvisEksisterer(behandling1)!!
         repository.kopier(behandling1, behandling2)
-        løs(behandling2, behandling1, "Z2", slettede = listOf(dato(1)), utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET)
+        løs(behandling2, behandling1, "Z2", slettede = listOf(slett("SWE", 1, 10)), utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET)
         assertThat(repository.hentHvisEksisterer(behandling2)!!.godkjente).isEmpty()
 
         løs(behandling2, behandling1, "Z2", godkjente = listOf(opphold("ESP", 15, 20)))
@@ -158,7 +179,7 @@ class SøknadUtenlandsoppholdLøserTest {
         repository.kopier(behandling1, søknad)
 
         assertThrows<UgyldigForespørselException> {
-            løs(søknad, behandling1, "Z2", slettede = listOf(dato(1)), utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET)
+            løs(søknad, behandling1, "Z2", slettede = listOf(slett("SWE", 1, 10)), utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET)
         }
         assertThat(repository.hentHvisEksisterer(søknad)!!.erVurdertI(søknad)).isFalse
     }
@@ -180,7 +201,7 @@ class SøknadUtenlandsoppholdLøserTest {
         saksbehandler: String,
         godkjente: List<UtenlandsoppholdDto> = emptyList(),
         underkjente: List<UtenlandsoppholdDto> = emptyList(),
-        slettede: List<LocalDate> = emptyList(),
+        slettede: List<SlettetUtenlandsoppholdDto> = emptyList(),
         utfall: SøknadOmUtenlandsoppholdUtfall = when {
             godkjente.isNotEmpty() && underkjente.isNotEmpty() -> SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT
             underkjente.isNotEmpty() -> SøknadOmUtenlandsoppholdUtfall.UNDERKJENT
@@ -201,6 +222,8 @@ class SøknadUtenlandsoppholdLøserTest {
     )
 
     private fun opphold(land: String, fraDag: Int, tilDag: Int) = UtenlandsoppholdDto(land, dato(fraDag), dato(tilDag))
+    private fun slett(land: String, fraDag: Int, tilDag: Int, godkjent: Boolean = true) =
+        SlettetUtenlandsoppholdDto(godkjent, land, dato(fraDag), dato(tilDag))
     private fun periode(fraDag: Int, tilDag: Int) = Periode(dato(fraDag), dato(tilDag))
     private fun dato(dag: Int) = LocalDate.of(2026, 1, dag)
 }

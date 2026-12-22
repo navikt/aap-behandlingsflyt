@@ -68,7 +68,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
         }
         assertThrows<UgyldigForespørselException> {
             valider(
-                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(1))),
+                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("SWE", 1, 10))),
                 SKAL_IKKE_VURDERES,
                 "b",
                 vedtatt,
@@ -228,7 +228,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
             valider(
                 InnsendteUtenlandsoppholdVurderinger(
                     nye = nye(godkjente = listOf(NyttOpphold("DNK", periode(6, 16)))),
-                    slettede = listOf(dato(5)),
+                    slettede = listOf(slett("DNK", 5, 15)),
                 ),
                 ENDRET,
                 "b",
@@ -249,7 +249,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
                             godkjente = listOf(NyttOpphold("SWE", periode(5, 10))),
                             underkjente = listOf(NyttOpphold("SWE", periode(11, 15))),
                         ),
-                        slettede = listOf(dato(5)),
+                        slettede = listOf(slett("DNK", 5, 15)),
                     ),
                     utfall,
                     "b",
@@ -266,7 +266,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
 
         val feil = assertThrows<UgyldigForespørselException> {
             valider(
-                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))),
+                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("DNK", 5, 15))),
                 ENDRET,
                 "b",
                 vedtatt,
@@ -284,7 +284,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
             valider(
                 InnsendteUtenlandsoppholdVurderinger(
                     nye = nye(godkjente = listOf(NyttOpphold("DNK", periode(5, 20)))),
-                    slettede = listOf(dato(5)),
+                    slettede = listOf(slett("DNK", 5, 15)),
                 ),
                 ENDRET,
                 "b",
@@ -298,10 +298,10 @@ class SøknadOmUtenlandsoppholdValideringTest {
         val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
 
         assertThrows<UgyldigForespørselException> {
-            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(6))), ENDRET, "b", vedtatt)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("DNK", 6, 15))), ENDRET, "b", vedtatt)
         }
         assertThrows<UgyldigForespørselException> {
-            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", null)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("DNK", 5, 15))), ENDRET, "b", null)
         }
     }
 
@@ -316,7 +316,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
             valider(nye(underkjente = listOf(NyttOpphold("SWE", periode(20, 25)))), ENDRET, "b", vedtatt)
         }
         assertDoesNotThrow {
-            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", vedtatt)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("DNK", 5, 15))), ENDRET, "b", vedtatt)
         }
         assertDoesNotThrow {
             valider(
@@ -325,7 +325,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
                         godkjente = listOf(NyttOpphold("SWE", periode(20, 25))),
                         underkjente = listOf(NyttOpphold("ESP", periode(5, 10))),
                     ),
-                    slettede = listOf(dato(5)),
+                    slettede = listOf(slett("DNK", 5, 15)),
                 ),
                 ENDRET,
                 "b",
@@ -356,7 +356,8 @@ class SøknadOmUtenlandsoppholdValideringTest {
     private fun vedtattOpphold(land: String, fraDag: Int, tilDag: Int) =
         Opphold(land, periode(fraDag, tilDag), Bruker("Z1"), LocalDateTime.now(), BehandlingId(1))
 
-    private fun dato(dag: Int) = LocalDate.of(2026, 1, dag)
+    private fun slett(land: String, fraDag: Int, tilDag: Int, godkjent: Boolean = true) =
+        OppholdNøkkel(godkjent, land, periode(fraDag, tilDag))
 
     private fun nye(godkjente: List<NyttOpphold> = emptyList(), underkjente: List<NyttOpphold> = emptyList()) =
         NyeOpphold(godkjente, underkjente)
