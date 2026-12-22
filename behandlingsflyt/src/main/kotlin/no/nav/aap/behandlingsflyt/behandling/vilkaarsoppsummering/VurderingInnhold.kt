@@ -447,7 +447,6 @@ data class KlagevurderingNayInnhold(
 data class Aktivitetsplikt11_7Innhold(
     val begrunnelse: String,
     val erOppfylt: Boolean,
-    /** Satt hvis, og bare hvis, aktivitetsplikten ikke er oppfylt. */
     val utfall: Utfall?,
     val skalIgnorereVarselFrist: Boolean,
 ) : VurderingInnhold {

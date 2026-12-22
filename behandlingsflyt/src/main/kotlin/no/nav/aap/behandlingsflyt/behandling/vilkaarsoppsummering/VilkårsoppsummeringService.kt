@@ -86,10 +86,6 @@ internal fun oppfylt(oppfylt: Boolean): VurderingStatus =
 internal fun slåSammen(vararg tekster: String?): String =
     tekster.filterNotNull().filter { it.isNotBlank() }.joinToString("\n\n")
 
-/**
- * Krav vises ikke i oppsummeringen. Effektuer 11-7 er utfaset: steget oppretter ikke lenger behovet, og vurderingen
- * lagres ikke noe sted, så det finnes ingenting å vise for gamle behandlinger heller.
- */
 @Suppress("DEPRECATION")
 private val ikkeIOppsummering = setOf(Definisjon.EFFEKTUER_11_7, Definisjon.VURDER_KRAV)
 

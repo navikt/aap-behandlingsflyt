@@ -290,7 +290,6 @@ internal class ØvrigeVilkårsvurderinger(private val repositories: RepositoryPr
 
     private fun aktivitetsplikt(definisjon: Definisjon, id: BehandlingId): List<Oppsummeringsvurdering> =
         when (definisjon) {
-            // Vurderingen gjelder fra og med fom og til neste vurdering tar over.
             Definisjon.VURDER_BRUDD_11_7 ->
                 repositories.provide<Aktivitetsplikt11_7Repository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
                     .map {
