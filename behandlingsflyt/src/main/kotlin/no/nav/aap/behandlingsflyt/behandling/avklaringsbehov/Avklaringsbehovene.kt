@@ -403,7 +403,9 @@ class Avklaringsbehovene(
     }
 
     fun harAvklaringsbehovSomKreverKvalitetssikringMenIkkeErGodkjent(): Boolean {
-        return alle().any { it.erIkkeAvbrutt() && it.kreverKvalitetssikring() && !it.erKvalitetssikret() }
+        return alle().any {
+            it.erIkkeAvbrutt() && it.kreverKvalitetssikring() && !it.erKvalitetssikretUtenBeslutterGodkjenning()
+        }
     }
 
     fun harVærtSendtTilbakeFraBeslutterTidligere(): Boolean {

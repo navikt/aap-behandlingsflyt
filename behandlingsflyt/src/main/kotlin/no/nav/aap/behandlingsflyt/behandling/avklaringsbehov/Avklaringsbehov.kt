@@ -61,6 +61,15 @@ class Avklaringsbehov(
         return Status.KVALITETSSIKRET == aktivHistorikk.maxOfOrNull { it }?.status
     }
 
+    /**
+     * Som [erKvalitetssikret], men beslutters godkjenning ([Status.TOTRINNS_VURDERT]) overskriver ikke
+     * kvalitetssikringen. En ny løsning fra saksbehandler ([Status.AVSLUTTET]) gjør det fortsatt.
+     */
+    fun erKvalitetssikretUtenBeslutterGodkjenning(): Boolean {
+        return Status.KVALITETSSIKRET ==
+                aktivHistorikk.filter { it.status != Status.TOTRINNS_VURDERT }.maxOfOrNull { it }?.status
+    }
+
     fun harBlittKvalitetssikretTidligere(): Boolean {
         return Status.KVALITETSSIKRET == aktivHistorikk.filter {
             it.status in setOf(
@@ -355,6 +364,11 @@ class Avklaringsbehov(
 
     fun sistEndret(): LocalDateTime {
         return historikk.last().tidsstempel
+    }
+
+    /** Som [sistEndret], men beslutters godkjenning ([Status.TOTRINNS_VURDERT]) regnes ikke som en endring. */
+    fun sistEndretUtenBeslutterGodkjenning(): LocalDateTime {
+        return historikk.last { it.status != Status.TOTRINNS_VURDERT }.tidsstempel
     }
 
     fun perioderVedtaketBehøverVurdering(): Set<Periode>? {
