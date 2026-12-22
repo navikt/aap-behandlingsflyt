@@ -8,6 +8,11 @@ import no.nav.aap.behandlingsflyt.behandling.ansattinfo.Enhet
 import no.nav.aap.behandlingsflyt.behandling.ansattinfo.EnhetGateway
 import no.nav.aap.behandlingsflyt.behandling.ansattinfo.EnhetsType
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurderingKilde
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Brudd
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Grunn
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Utfall
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.Hjemmel
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.KlageInnstilling
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.komponenter.json.DefaultJsonMapper
@@ -141,6 +146,33 @@ class VilkårsoppsummeringResponseMapperTest {
         assertThat(lest.at("/avklaringsbehov/1/vurderinger/0/innhold/erBehovForAktivBehandling").asBoolean()).isTrue()
         assertThat(lest.at("/avklaringsbehov/2/vurderinger/0/innhold/type").asText()).isEqualTo("SykepengeerstatningInnhold")
         assertThat(lest.at("/avklaringsbehov/2/vurderinger/0/innhold/grunn").asText()).isEqualTo("SAMME_SYKDOM_INNEN_ETT_AAR")
+    }
+
+    @Test
+    fun `serialiserer type for innholdet til klage og aktivitetsplikt`() {
+        val behov = avklaringsbehovVurderinger("Z123456")
+        val innhold = listOf(
+            FormkravInnhold("Formkrav", true, true, null, true, true),
+            KlagevurderingKontorInnhold(
+                "Kontor", null, KlageInnstilling.OPPRETTHOLD, listOf(Hjemmel.FOLKETRYGDLOVEN_11_5), emptyList()
+            ),
+            KlagevurderingNayInnhold(
+                "Nay", "Notat", KlageInnstilling.OMGJØR, emptyList(), listOf(Hjemmel.FOLKETRYGDLOVEN_11_5)
+            ),
+            Aktivitetsplikt11_7Innhold("11-7", false, Utfall.STANS, false),
+            Aktivitetsplikt11_9Innhold("11-9", 3 januar 2026, Grunn.RIMELIG_GRUNN, Brudd.IKKE_MØTT_TIL_MØTE)
+        )
+        val resultat = innhold.map { behov.copy(vurderinger = listOf(behov.vurderinger.single().copy(innhold = it))) }
+            .tilResponse(ansattGateway, enhetGateway)
+        val lest = DefaultJsonMapper.fromJson<JsonNode>(DefaultJsonMapper.toJson(resultat))
+
+        assertThat(lest["avklaringsbehov"].map { it.at("/vurderinger/0/innhold/type").asText() }).containsExactly(
+            "FormkravInnhold", "KlagevurderingKontorInnhold", "KlagevurderingNayInnhold",
+            "Aktivitetsplikt11_7Innhold", "Aktivitetsplikt11_9Innhold"
+        )
+        assertThat(lest.at("/avklaringsbehov/1/vurderinger/0/innhold/innstilling").asText()).isEqualTo("OPPRETTHOLD")
+        assertThat(lest.at("/avklaringsbehov/3/vurderinger/0/innhold/utfall").asText()).isEqualTo("STANS")
+        assertThat(lest.at("/avklaringsbehov/4/vurderinger/0/innhold/dato").asText()).isEqualTo("2026-01-03")
     }
 
     @Test

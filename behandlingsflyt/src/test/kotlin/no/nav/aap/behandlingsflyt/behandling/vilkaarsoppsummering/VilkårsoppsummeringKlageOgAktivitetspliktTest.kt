@@ -172,6 +172,32 @@ class VilkårsoppsummeringKlageOgAktivitetspliktTest {
     }
 
     @Test
+    fun `ny vurdering av samme dato for 11-9 er gjeldende og det iverksatte bruddet er historikk`() {
+        val forrige = nyBehandling(TypeBehandling.Aktivitetsplikt11_9)
+        val iverksatt = brudd11_9(forrige, 3 februar 2026, Grunn.IKKE_RIMELIG_GRUNN, Brudd.IKKE_MØTT_TIL_MØTE)
+        InMemoryAktivitetsplikt11_9Repository.lagre(forrige.id, setOf(iverksatt))
+        val behandling = nyBehandling(TypeBehandling.Aktivitetsplikt11_9, forrige)
+        opprettOgLøs(behandling, Definisjon.VURDER_BRUDD_11_9)
+        val ny = brudd11_9(behandling, 3 februar 2026, Grunn.RIMELIG_GRUNN, Brudd.IKKE_MØTT_TIL_MØTE)
+            .copy(begrunnelse = "Ny vurdering", opprettet = tidspunkt.plusSeconds(60))
+        InMemoryAktivitetsplikt11_9Repository.lagre(behandling.id, setOf(ny, iverksatt))
+
+        val vurdering = service.utled(behandling).single().vurderinger.single()
+
+        assertThat(vurdering.vurdertIDenneBehandlingen).isTrue()
+        assertThat(vurdering.innhold).isEqualTo(
+            Aktivitetsplikt11_9Innhold(
+                "Ny vurdering", 3 februar 2026, Grunn.RIMELIG_GRUNN, Brudd.IKKE_MØTT_TIL_MØTE
+            )
+        )
+        assertThat(vurdering.tidligereVurderinger.map { it.innhold }).containsExactly(
+            Aktivitetsplikt11_9Innhold(
+                "Brudd 11-9", 3 februar 2026, Grunn.IKKE_RIMELIG_GRUNN, Brudd.IKKE_MØTT_TIL_MØTE
+            )
+        )
+    }
+
+    @Test
     @Suppress("DEPRECATION")
     fun `utfaset effektuering av 11-7 gir ikke avklaringsbehov i oppsummeringen`() {
         val behandling = nyBehandling(TypeBehandling.Aktivitetsplikt)
