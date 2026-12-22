@@ -16,7 +16,7 @@ fun beregnTomForSistePeriode(
     vurderinger: List<EtableringEgenVirksomhetVurdering>,
     sisteVurdering: EtableringEgenVirksomhetVurdering
 ): TilOgMedBeregning {
-    val fase = requireNotNull(sisteVurdering.fase)
+    val fase = requireNotNull(sisteVurdering.fase) { "Har filtrert på oppfylte vurderinger, burde ikke skje." }
 
     val maksHverdager = fase.maksHverdager
     val brukteHverdager = vurderinger

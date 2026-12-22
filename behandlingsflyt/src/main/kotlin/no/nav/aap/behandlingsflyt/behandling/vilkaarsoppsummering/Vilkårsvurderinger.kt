@@ -8,7 +8,6 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.PeriodisertVurderi
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsevne.ArbeidsevneRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsopptrapping.ArbeidsopptrappingRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetRepository
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.tilNyttFormat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.OvergangUføreRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
@@ -115,7 +114,6 @@ internal class Vilkårsvurderinger(
 
             Definisjon.ETABLERING_EGEN_VIRKSOMHET ->
                 repositories.provide<EtableringEgenVirksomhetRepository>().hentHvisEksisterer(id)?.vurderinger.orEmpty()
-                    .tilNyttFormat()
                     .map {
                         it.tilOppsummering(oppfylt(it.evaluerVirksomhetVurdering()), it.begrunnelse, it.tilInnhold())
                     }
