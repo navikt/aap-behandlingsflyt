@@ -65,6 +65,21 @@ class VilkårsoppsummeringApiAutentiseringTest : BaseApiTest() {
                 "enhetsnavn",
                 "OPPFYLT_VED_ARSAKSSAMMENHENG"
             )
+            val skjema = DefaultJsonMapper.fromJson<JsonNode>(json).at("/components/schemas")
+            val prefiks = "no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering."
+            val nyeVarianter = listOf(
+                "FormkravInnhold", "KlagevurderingKontorInnhold", "KlagevurderingNayInnhold",
+                "Aktivitetsplikt11_7Innhold", "Aktivitetsplikt11_9Innhold"
+            )
+            val innhold = skjema.at("/${prefiks}PeriodevurderingDto/properties/innhold/\$ref").asText()
+            assertThat(innhold).endsWith("/${prefiks}VurderingInnhold")
+            val mapping = skjema.at("/${prefiks}VurderingInnhold/discriminator/mapping")
+            nyeVarianter.forEach { variant ->
+                assertThat(mapping[variant]?.asText()).describedAs(variant)
+                    .isEqualTo("#/components/schemas/$prefiks$variant")
+                assertThat(skjema.at("/$prefiks$variant/properties/type/enum").map { it.asText() })
+                    .describedAs(variant).containsExactly(variant)
+            }
         }
     }
 }

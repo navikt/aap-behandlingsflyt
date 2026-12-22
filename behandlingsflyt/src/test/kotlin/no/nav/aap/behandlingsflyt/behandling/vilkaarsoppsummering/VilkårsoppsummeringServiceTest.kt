@@ -768,6 +768,11 @@ private fun VurderingInnhold.tekst(): String = when (this) {
     is HelseinstitusjonInnhold -> begrunnelse
     is ArbeidsopptrappingInnhold -> begrunnelse
     is EtableringEgenVirksomhetInnhold -> begrunnelse
+    is FormkravInnhold -> begrunnelse
+    is KlagevurderingKontorInnhold -> begrunnelse
+    is KlagevurderingNayInnhold -> begrunnelse
+    is Aktivitetsplikt11_7Innhold -> begrunnelse
+    is Aktivitetsplikt11_9Innhold -> begrunnelse
     is VedtakslengdeInnhold ->
         "Vedtak til og med ${sluttdato.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))}.\n\n$begrunnelse"
 }

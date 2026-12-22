@@ -3,8 +3,13 @@ package no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import no.nav.aap.behandlingsflyt.behandling.samordning.Ytelse
 import no.nav.aap.behandlingsflyt.behandling.vilkår.medlemskap.EØSLandEllerLandMedAvtale
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Brudd
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Grunn
+import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Utfall
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.andrestatligeytelservurdering.AndreStatligeYtelser
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.samordning.tjenestepensjon.YtelseTypeCode
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.Hjemmel
+import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.KlageInnstilling
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.yrkesskade.SkadekombinasjonRegister
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ÅrsakBeregningstidspunkt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.ÅrsakYtterligereNedsatt
@@ -405,4 +410,55 @@ data class YrkesskadeSakInnhold(
     val skadekombinasjonerTekst: String?,
 ) {
     override fun toString() = "YrkesskadeSakInnhold"
+}
+
+data class FormkravInnhold(
+    val begrunnelse: String,
+    val erBrukerPart: Boolean,
+    val erFristOverholdt: Boolean,
+    val likevelBehandles: Boolean?,
+    val erKonkret: Boolean,
+    val erSignert: Boolean,
+) : VurderingInnhold {
+    override fun toString() = "FormkravInnhold"
+}
+
+data class KlagevurderingKontorInnhold(
+    val begrunnelse: String,
+    val notat: String?,
+    val innstilling: KlageInnstilling,
+    val vilkårSomOpprettholdes: List<Hjemmel>,
+    val vilkårSomOmgjøres: List<Hjemmel>,
+) : VurderingInnhold {
+    override fun toString() = "KlagevurderingKontorInnhold"
+}
+
+data class KlagevurderingNayInnhold(
+    val begrunnelse: String,
+    val notat: String?,
+    val innstilling: KlageInnstilling,
+    val vilkårSomOpprettholdes: List<Hjemmel>,
+    val vilkårSomOmgjøres: List<Hjemmel>,
+) : VurderingInnhold {
+    override fun toString() = "KlagevurderingNayInnhold"
+}
+
+/** Gjelder fra og med [Periodevurdering.fom] til neste vurdering. */
+data class Aktivitetsplikt11_7Innhold(
+    val begrunnelse: String,
+    val erOppfylt: Boolean,
+    val utfall: Utfall?,
+    val skalIgnorereVarselFrist: Boolean,
+) : VurderingInnhold {
+    override fun toString() = "Aktivitetsplikt11_7Innhold"
+}
+
+/** Ett brudd på én dato, så perioden i [Periodevurdering] er bare denne datoen. */
+data class Aktivitetsplikt11_9Innhold(
+    val begrunnelse: String,
+    val dato: LocalDate,
+    val grunn: Grunn,
+    val brudd: Brudd,
+) : VurderingInnhold {
+    override fun toString() = "Aktivitetsplikt11_9Innhold"
 }
