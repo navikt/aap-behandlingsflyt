@@ -54,6 +54,11 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.Påkla
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetBehandlingVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.påklagetbehandling.PåklagetVedtakType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.inntekt.Grunnbeløp
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Dødsdato
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Fødselsdato
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.PersonStatus
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Personopplysning
+import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.PersonopplysningRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsopptrapping.ArbeidsopptrappingRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.arbeidsopptrapping.ArbeidsopptrappingVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.beregning.BeregningVurderingRepository
@@ -91,7 +96,9 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.StegStatus
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.PersoninfoBulkGateway
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.adapters.Personinfo
+import no.nav.aap.behandlingsflyt.sakogbehandling.sak.db.PersonRepository
 import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.test.april
 import no.nav.aap.behandlingsflyt.test.august
@@ -182,6 +189,51 @@ class BrevUtlederServiceTest {
     )
 
     val virkningstidspunkt = 1 januar 2025
+
+    @Nested
+    inner class Dødsfallsbrev {
+        @Test
+        fun `velger vanlig endringsbrev ved manuell dødsfallsrevurdering uten dødsdato`() {
+            val revurdering = gittManuellDødsfallsrevurdering(dødsdato = null)
+
+            val brevbehov = brevUtlederService.utledBehovForMeldingOmVedtak(revurdering.id, rettighetsperiode)
+
+            assertEquals(VedtakEndring, brevbehov)
+        }
+
+        @Test
+        fun `velger dødsfallsbrev med lagret dødsdato ved manuell dødsfallsrevurdering`() {
+            val dødsdato = 15 januar 2025
+            val revurdering = gittManuellDødsfallsrevurdering(Dødsdato(dødsdato))
+
+            val brevbehov = brevUtlederService.utledBehovForMeldingOmVedtak(revurdering.id, rettighetsperiode)
+
+            assertEquals(VedtakEndringDødsfall(dødsdato, "Test Person"), brevbehov)
+        }
+
+        private fun gittManuellDødsfallsrevurdering(dødsdato: Dødsdato?): Behandling {
+            val person = repositoryProvider.provide<PersonRepository>().finnEllerOpprett(listOf(Ident("12345678910")))
+            val sak = repositoryProvider.provide<SakRepository>().finnEllerOpprett(person, virkningstidspunkt)
+            val forrigeBehandling = gittBehandling(sakId = sak.id, status = Status.AVSLUTTET)
+            val revurdering = gittBehandling(
+                typeBehandling = TypeBehandling.Revurdering,
+                forrigeBehandlingId = forrigeBehandling.id,
+                sakId = sak.id,
+                årsakTilOpprettelse = ÅrsakTilOpprettelse.MANUELL_OPPRETTELSE,
+                vurderingsbehov = listOf(Vurderingsbehov.DØDSFALL_BRUKER)
+            )
+            repositoryProvider.provide<PersonopplysningRepository>().lagre(
+                revurdering.id,
+                Personopplysning(
+                    fødselsdato = Fødselsdato(1 januar 1980),
+                    dødsdato = dødsdato,
+                    status = if (dødsdato == null) PersonStatus.bosatt else PersonStatus.doed,
+                    statsborgerskap = emptyList()
+                )
+            )
+            return revurdering
+        }
+    }
 
     @Nested
     inner class TestGruppe_UtvidVedtakslengde {
