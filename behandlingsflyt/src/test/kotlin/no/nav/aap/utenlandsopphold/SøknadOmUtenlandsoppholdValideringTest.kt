@@ -68,7 +68,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
         }
         assertThrows<UgyldigForespørselException> {
             valider(
-                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(1))),
+                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("SWE", 1, 10))),
                 SKAL_IKKE_VURDERES,
                 "b",
                 vedtatt,
@@ -97,14 +97,48 @@ class SøknadOmUtenlandsoppholdValideringTest {
     }
 
     @Test
-    fun `godkjent og underkjent opphold kan ikke overlappe`() {
-        assertThrows<UgyldigForespørselException> {
+    fun `godkjent og underkjent opphold kan overlappe`() {
+        assertDoesNotThrow {
             valider(
                 nye(
                     godkjente = listOf(NyttOpphold("SWE", periode(1, 10))),
                     underkjente = listOf(NyttOpphold("SWE", periode(10, 20)))
                 ),
                 DELVIS_GODKJENT,
+                "b",
+                null
+            )
+        }
+    }
+
+    @Test
+    fun `to underkjente opphold kan overlappe`() {
+        assertDoesNotThrow {
+            valider(
+                nye(
+                    underkjente = listOf(
+                        NyttOpphold("SWE", periode(1, 10)),
+                        NyttOpphold("DNK", periode(5, 15))
+                    )
+                ),
+                UNDERKJENT,
+                "b",
+                null
+            )
+        }
+    }
+
+    @Test
+    fun `to godkjente opphold kan ikke overlappe`() {
+        assertThrows<UgyldigForespørselException> {
+            valider(
+                nye(
+                    godkjente = listOf(
+                        NyttOpphold("SWE", periode(1, 10)),
+                        NyttOpphold("DNK", periode(10, 20))
+                    )
+                ),
+                GODKJENT,
                 "b",
                 null
             )
@@ -127,18 +161,19 @@ class SøknadOmUtenlandsoppholdValideringTest {
     }
 
     @Test
-    fun `nytt opphold kan ikke overlappe vedtatt underkjent opphold`() {
-        val vedtatt = SøknadOmUtenlandsoppholdGrunnlag(
-            godkjente = emptyList(),
-            underkjente = listOf(
-                Opphold("DNK", periode(5, 15), Bruker("Z1"), LocalDateTime.now(), BehandlingId(1))
-            ),
-            begrunnelser = emptyList(),
+    fun `nytt godkjent opphold kan overlappe vedtatt opphold med motsatt status, men ikke vedtatt godkjent`() {
+        val vedtatt = vedtatt(
+            godkjente = listOf(vedtattOpphold("DNK", 25, 29)),
+            underkjente = listOf(vedtattOpphold("DNK", 5, 15)),
         )
+
+        assertDoesNotThrow {
+            valider(nye(godkjente = listOf(NyttOpphold("SWE", periode(15, 20)))), GODKJENT, "b", vedtatt)
+        }
 
         val feil = assertThrows<UgyldigForespørselException> {
             valider(
-                nye(godkjente = listOf(NyttOpphold("SWE", periode(15, 20)))),
+                nye(godkjente = listOf(NyttOpphold("SWE", periode(27, 31)))),
                 GODKJENT,
                 "b",
                 vedtatt,
@@ -146,10 +181,6 @@ class SøknadOmUtenlandsoppholdValideringTest {
             )
         }
         assertThat(feil.message).endsWith("Vedtatte opphold må endres i en egen, manuelt opprettet behandling.")
-
-        assertDoesNotThrow {
-            valider(nye(godkjente = listOf(NyttOpphold("SWE", periode(16, 20)))), GODKJENT, "b", vedtatt)
-        }
     }
 
     @Test
@@ -197,7 +228,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
             valider(
                 InnsendteUtenlandsoppholdVurderinger(
                     nye = nye(godkjente = listOf(NyttOpphold("DNK", periode(6, 16)))),
-                    slettede = listOf(dato(5)),
+                    slettede = listOf(slett("DNK", 5, 15)),
                 ),
                 ENDRET,
                 "b",
@@ -218,7 +249,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
                             godkjente = listOf(NyttOpphold("SWE", periode(5, 10))),
                             underkjente = listOf(NyttOpphold("SWE", periode(11, 15))),
                         ),
-                        slettede = listOf(dato(5)),
+                        slettede = listOf(slett("DNK", 5, 15)),
                     ),
                     utfall,
                     "b",
@@ -235,7 +266,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
 
         val feil = assertThrows<UgyldigForespørselException> {
             valider(
-                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))),
+                InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("DNK", 5, 15))),
                 ENDRET,
                 "b",
                 vedtatt,
@@ -253,7 +284,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
             valider(
                 InnsendteUtenlandsoppholdVurderinger(
                     nye = nye(godkjente = listOf(NyttOpphold("DNK", periode(5, 20)))),
-                    slettede = listOf(dato(5)),
+                    slettede = listOf(slett("DNK", 5, 15)),
                 ),
                 ENDRET,
                 "b",
@@ -267,10 +298,10 @@ class SøknadOmUtenlandsoppholdValideringTest {
         val vedtatt = vedtatt(godkjente = listOf(vedtattOpphold("DNK", 5, 15)))
 
         assertThrows<UgyldigForespørselException> {
-            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(6))), ENDRET, "b", vedtatt)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("DNK", 6, 15))), ENDRET, "b", vedtatt)
         }
         assertThrows<UgyldigForespørselException> {
-            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", null)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("DNK", 5, 15))), ENDRET, "b", null)
         }
     }
 
@@ -285,7 +316,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
             valider(nye(underkjente = listOf(NyttOpphold("SWE", periode(20, 25)))), ENDRET, "b", vedtatt)
         }
         assertDoesNotThrow {
-            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(dato(5))), ENDRET, "b", vedtatt)
+            valider(InnsendteUtenlandsoppholdVurderinger(NyeOpphold.INGEN, slettede = listOf(slett("DNK", 5, 15))), ENDRET, "b", vedtatt)
         }
         assertDoesNotThrow {
             valider(
@@ -294,7 +325,7 @@ class SøknadOmUtenlandsoppholdValideringTest {
                         godkjente = listOf(NyttOpphold("SWE", periode(20, 25))),
                         underkjente = listOf(NyttOpphold("ESP", periode(5, 10))),
                     ),
-                    slettede = listOf(dato(5)),
+                    slettede = listOf(slett("DNK", 5, 15)),
                 ),
                 ENDRET,
                 "b",
@@ -325,7 +356,8 @@ class SøknadOmUtenlandsoppholdValideringTest {
     private fun vedtattOpphold(land: String, fraDag: Int, tilDag: Int) =
         Opphold(land, periode(fraDag, tilDag), Bruker("Z1"), LocalDateTime.now(), BehandlingId(1))
 
-    private fun dato(dag: Int) = LocalDate.of(2026, 1, dag)
+    private fun slett(land: String, fraDag: Int, tilDag: Int, godkjent: Boolean = true) =
+        OppholdNøkkel(godkjent, land, periode(fraDag, tilDag))
 
     private fun nye(godkjente: List<NyttOpphold> = emptyList(), underkjente: List<NyttOpphold> = emptyList()) =
         NyeOpphold(godkjente, underkjente)

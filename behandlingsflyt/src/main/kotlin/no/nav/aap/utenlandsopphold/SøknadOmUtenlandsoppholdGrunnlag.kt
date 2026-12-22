@@ -3,7 +3,6 @@ package no.nav.aap.utenlandsopphold
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -71,15 +70,16 @@ data class SøknadOmUtenlandsoppholdGrunnlag(
             behandlingId: BehandlingId,
         ): SøknadOmUtenlandsoppholdGrunnlag {
             val slettede = innsending.slettede.toSet()
-            fun List<Opphold>.utenSlettede() = filterNot { it.periode.fom in slettede }
+            fun List<Opphold>.utenSlettede(godkjent: Boolean) =
+                filterNot { OppholdNøkkel(godkjent, it.land, it.periode) in slettede }
             fun List<NyttOpphold>.tilOpphold() = map {
                 Opphold(it.land, it.periode, vurdertAv, vurdertTidspunkt, behandlingId)
             }
 
             return SøknadOmUtenlandsoppholdGrunnlag(
-                godkjente = (vedtatt?.godkjente.orEmpty().utenSlettede() + innsending.nye.godkjente.tilOpphold())
+                godkjente = (vedtatt?.godkjente.orEmpty().utenSlettede(godkjent = true) + innsending.nye.godkjente.tilOpphold())
                     .sortedBy { it.periode.fom },
-                underkjente = (vedtatt?.underkjente.orEmpty().utenSlettede() + innsending.nye.underkjente.tilOpphold())
+                underkjente = (vedtatt?.underkjente.orEmpty().utenSlettede(godkjent = false) + innsending.nye.underkjente.tilOpphold())
                     .sortedBy { it.periode.fom },
                 begrunnelser = vedtatt?.begrunnelser.orEmpty() + SøknadOmUtenlandsoppholdBegrunnelse(
                     utfall = utfall,
@@ -106,6 +106,9 @@ data class SøknadOmUtenlandsoppholdGrunnlag(
     private fun List<Opphold>.utenTidspunkt() = map { it.copy(vurdertTidspunkt = LocalDateTime.MIN) }.toSet()
 }
 
+/** Identifiserer et vedtatt opphold ved alle feltene som beskriver det. */
+data class OppholdNøkkel(val godkjent: Boolean, val land: String, val periode: Periode)
+
 data class NyttOpphold(val land: String, val periode: Periode)
 
 data class NyeOpphold(val godkjente: List<NyttOpphold>, val underkjente: List<NyttOpphold>) {
@@ -122,9 +125,9 @@ data class NyeOpphold(val godkjente: List<NyttOpphold>, val underkjente: List<Ny
  *
  * @param nye opphold fra søknaden og erstatninger for slettede opphold. Utfallet bestemmer hvilke lister som kan
  *   fylles ut.
- * @param slettede `fom` på vedtatte opphold som fjernes. Vedtatte opphold overlapper ikke, så `fom` er unik.
+ * @param slettede vedtatte opphold som fjernes. Et opphold med samme nøkkel i grunnlaget fjernes.
  */
 data class InnsendteUtenlandsoppholdVurderinger(
     val nye: NyeOpphold,
-    val slettede: List<LocalDate> = emptyList(),
+    val slettede: List<OppholdNøkkel> = emptyList(),
 )

@@ -27,17 +27,17 @@ object SøknadOmUtenlandsoppholdValidering {
         validerUtfall(innsending, utfall)
         validerSlettede(innsending, vedtatt)
 
-        val innsendte = innsending.nye.alle()
-        innsendte.firstOrNull { it.land !in gyldigeLandkoder }?.let {
+        innsending.nye.alle().firstOrNull { it.land !in gyldigeLandkoder }?.let {
             throw UgyldigForespørselException("Ugyldig landkode '${it.land}'")
         }
 
+        // Underkjente opphold kan overlappe alt. Bare godkjente opphold kan ikke overlappe hverandre.
         val slettede = innsending.slettede.toSet()
-        val gjenværendeVedtattePerioder = vedtatt?.alleOpphold().orEmpty()
+        val gjenværendeVedtattePerioder = vedtatt?.godkjente.orEmpty()
+            .filterNot { OppholdNøkkel(godkjent = true, it.land, it.periode) in slettede }
             .map { it.periode }
-            .filterNot { it.fom in slettede }
-        
-        finnOverlapp(innsendte.map { it.periode } + gjenværendeVedtattePerioder)?.let { (første, andre) ->
+
+        finnOverlapp(innsending.nye.godkjente.map { it.periode } + gjenværendeVedtattePerioder)?.let { (første, andre) ->
             val gjelderVedtatt = første in gjenværendeVedtattePerioder || andre in gjenværendeVedtattePerioder
             val råd = when {
                 !gjelderVedtatt -> ""
@@ -83,10 +83,12 @@ object SøknadOmUtenlandsoppholdValidering {
     }
 
     private fun validerSlettede(innsending: InnsendteUtenlandsoppholdVurderinger, vedtatt: SøknadOmUtenlandsoppholdGrunnlag?) {
-        val vedtatteFom = vedtatt?.alleOpphold().orEmpty().map { it.periode.fom }.toSet()
-        innsending.slettede.firstOrNull { it !in vedtatteFom }?.let {
+        val vedtatteNøkler = vedtatt?.godkjente.orEmpty().map { OppholdNøkkel(godkjent = true, it.land, it.periode) }.toSet() +
+            vedtatt?.underkjente.orEmpty().map { OppholdNøkkel(godkjent = false, it.land, it.periode) }
+        innsending.slettede.firstOrNull { it !in vedtatteNøkler }?.let {
             throw UgyldigForespørselException(
-                "Finner ikke vedtatt opphold med fra og med-dato ${it.format(datoformat)}."
+                "Finner ikke vedtatt opphold i ${it.land} fra ${it.periode.fom.format(datoformat)} " +
+                    "til ${it.periode.tom.format(datoformat)}."
             )
         }
     }

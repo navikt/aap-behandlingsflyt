@@ -1,6 +1,7 @@
 package no.nav.aap.behandlingsflyt.flyt
 
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SøknadUtenlandsoppholdLøsning
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SlettetUtenlandsoppholdDto
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.UtenlandsoppholdDto
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
@@ -154,7 +155,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         val søknad = sak.sendInnSøknadUtenlandsopphold()
         val endring = løsning(
             underkjente = listOf(opphold("DNK", 1, 7)),
-            slettede = listOf(LocalDate.of(2026, 1, 1)),
+            slettede = listOf(SlettetUtenlandsoppholdDto(true, "DNK", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10))),
             utfall = SøknadOmUtenlandsoppholdUtfall.ENDRET,
         )
         assertThatThrownBy { søknad.løsAvklaringsBehov(endring) }
@@ -182,7 +183,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
     private fun løsning(
         godkjente: List<UtenlandsoppholdDto> = emptyList(),
         underkjente: List<UtenlandsoppholdDto> = emptyList(),
-        slettede: List<LocalDate> = emptyList(),
+        slettede: List<SlettetUtenlandsoppholdDto> = emptyList(),
         utfall: SøknadOmUtenlandsoppholdUtfall = GODKJENT,
     ) = SøknadUtenlandsoppholdLøsning(
         nyeGodkjente = godkjente,
