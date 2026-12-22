@@ -97,14 +97,48 @@ class SøknadOmUtenlandsoppholdValideringTest {
     }
 
     @Test
-    fun `godkjent og underkjent opphold kan ikke overlappe`() {
-        assertThrows<UgyldigForespørselException> {
+    fun `godkjent og underkjent opphold kan overlappe`() {
+        assertDoesNotThrow {
             valider(
                 nye(
                     godkjente = listOf(NyttOpphold("SWE", periode(1, 10))),
                     underkjente = listOf(NyttOpphold("SWE", periode(10, 20)))
                 ),
                 DELVIS_GODKJENT,
+                "b",
+                null
+            )
+        }
+    }
+
+    @Test
+    fun `to underkjente opphold kan overlappe`() {
+        assertDoesNotThrow {
+            valider(
+                nye(
+                    underkjente = listOf(
+                        NyttOpphold("SWE", periode(1, 10)),
+                        NyttOpphold("DNK", periode(5, 15))
+                    )
+                ),
+                UNDERKJENT,
+                "b",
+                null
+            )
+        }
+    }
+
+    @Test
+    fun `to godkjente opphold kan ikke overlappe`() {
+        assertThrows<UgyldigForespørselException> {
+            valider(
+                nye(
+                    godkjente = listOf(
+                        NyttOpphold("SWE", periode(1, 10)),
+                        NyttOpphold("DNK", periode(10, 20))
+                    )
+                ),
+                GODKJENT,
                 "b",
                 null
             )
@@ -127,18 +161,19 @@ class SøknadOmUtenlandsoppholdValideringTest {
     }
 
     @Test
-    fun `nytt opphold kan ikke overlappe vedtatt underkjent opphold`() {
-        val vedtatt = SøknadOmUtenlandsoppholdGrunnlag(
-            godkjente = emptyList(),
-            underkjente = listOf(
-                Opphold("DNK", periode(5, 15), Bruker("Z1"), LocalDateTime.now(), BehandlingId(1))
-            ),
-            begrunnelser = emptyList(),
+    fun `nytt godkjent opphold kan overlappe vedtatt opphold med motsatt status, men ikke vedtatt godkjent`() {
+        val vedtatt = vedtatt(
+            godkjente = listOf(vedtattOpphold("DNK", 25, 29)),
+            underkjente = listOf(vedtattOpphold("DNK", 5, 15)),
         )
+
+        assertDoesNotThrow {
+            valider(nye(godkjente = listOf(NyttOpphold("SWE", periode(15, 20)))), GODKJENT, "b", vedtatt)
+        }
 
         val feil = assertThrows<UgyldigForespørselException> {
             valider(
-                nye(godkjente = listOf(NyttOpphold("SWE", periode(15, 20)))),
+                nye(godkjente = listOf(NyttOpphold("SWE", periode(27, 31)))),
                 GODKJENT,
                 "b",
                 vedtatt,
@@ -146,10 +181,6 @@ class SøknadOmUtenlandsoppholdValideringTest {
             )
         }
         assertThat(feil.message).endsWith("Vedtatte opphold må endres i en egen, manuelt opprettet behandling.")
-
-        assertDoesNotThrow {
-            valider(nye(godkjente = listOf(NyttOpphold("SWE", periode(16, 20)))), GODKJENT, "b", vedtatt)
-        }
     }
 
     @Test
