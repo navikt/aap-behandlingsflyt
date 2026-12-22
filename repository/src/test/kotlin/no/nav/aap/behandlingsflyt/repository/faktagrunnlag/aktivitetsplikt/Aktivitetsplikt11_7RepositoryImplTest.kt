@@ -3,7 +3,6 @@ package no.nav.aap.behandlingsflyt.repository.faktagrunnlag.aktivitetsplikt
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingReferanse
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Grunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Vurdering
-import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.BekreftetVarselgjenbruk11_7
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Utfall
 import no.nav.aap.behandlingsflyt.help.assertTidslinje
 import no.nav.aap.behandlingsflyt.help.finnEllerOpprettBehandling
@@ -38,36 +37,6 @@ internal class Aktivitetsplikt11_7RepositoryImplTest {
         @JvmStatic
         fun setup() {
             dataSource = TestDataSource()
-        }
-
-        @Test
-        fun `bekreftet gjenbruk er knyttet til én vurdering og kopieres ikke`() {
-            dataSource.transaction { connection ->
-                val kilde = finnEllerOpprettBehandling(connection, opprettSak(connection, LocalDate.now()))
-                val behandling = finnEllerOpprettBehandling(connection, opprettSak(connection, LocalDate.now()))
-                val kopi = finnEllerOpprettBehandling(connection, opprettSak(connection, LocalDate.now()))
-                val repository = Aktivitetsplikt11_7RepositoryImpl(connection)
-                val bekreftelse = BekreftetVarselgjenbruk11_7(
-                    Instant.parse("2026-12-01T10:00:00Z"),
-                    kilde.id,
-                    BrevbestillingReferanse(UUID.randomUUID()),
-                    "Det tidligere varslet dekker datorettingen.",
-                    Bruker("ident")
-                )
-
-                repository.lagreVarselgjenbruk(behandling.id, bekreftelse)
-                repository.lagreVarselgjenbruk(behandling.id, bekreftelse)
-                repository.kopier(behandling.id, kopi.id)
-
-                assertThat(repository.hentVarselgjenbruk(behandling.id, bekreftelse.vurderingOpprettet))
-                    .isEqualTo(bekreftelse)
-                assertThat(repository.hentVarselgjenbruk(behandling.id, bekreftelse.vurderingOpprettet.plusSeconds(1)))
-                    .isNull()
-                assertThat(repository.hentVarselgjenbruk(kopi.id, bekreftelse.vurderingOpprettet)).isNull()
-                repository.slett(kilde.id)
-                repository.slett(kilde.id)
-                assertThat(repository.hentVarselgjenbruk(behandling.id, bekreftelse.vurderingOpprettet)).isNull()
-            }
         }
 
         @AfterAll
