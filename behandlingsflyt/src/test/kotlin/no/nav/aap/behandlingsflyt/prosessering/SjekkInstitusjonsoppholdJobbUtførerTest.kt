@@ -83,6 +83,28 @@ class SjekkInstitusjonsoppholdJobbUtførerTest {
     }
 
     @Test
+    fun `Skal ikke opprette revurdering for soning som har vart i to måneder`() {
+        val startdato = LocalDate.now().minusMonths(2)
+        val soningsopphold = Institusjonsopphold(
+            Institusjonstype.FO,
+            Oppholdstype.S,
+            startdato,
+            startdato.plusMonths(4),
+            orgnr = "123",
+            institusjonsnavn = "Fengsel"
+        )
+        val (utfører, behandlingService) = mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
+            hentInstitusjonsoppholdReturn = InstitusjonsoppholdGrunnlag(
+                Oppholdene(listOf(soningsopphold.tilInstitusjonSegment()))
+            )
+        )
+
+        utfører.utfør(JobbInput(SjekkInstitusjonsOppholdJobbUtfører).forSak(sakId.id))
+
+        verify(exactly = 0) { behandlingService.finnEllerOpprettOrdinærBehandling(any<SakId>(), any()) }
+    }
+
+    @Test
     fun `Skal opprette revurdering pga institusjonsopphold som har vart i to måneder`() {
         val (utfører, sakOgBehandlingServiceMock) =
             mockAvhengigheterForInstitusjonsoppholdJobbUtfører(
