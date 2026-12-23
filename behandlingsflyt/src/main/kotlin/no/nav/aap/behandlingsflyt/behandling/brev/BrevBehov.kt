@@ -3,8 +3,6 @@ package no.nav.aap.behandlingsflyt.behandling.brev
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Avslagsårsak
 import no.nav.aap.barnetillegg.VurderingAvForeldreAnsvar
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagevurderingKontor
-import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.nay.KlagevurderingNay
 import no.nav.aap.meldeplikt.MeldepliktGrunnlag
 import java.time.LocalDate
 
@@ -108,10 +106,16 @@ data class KlageOpprettholdelse(
 
 object VedtakEndring : BrevBehov(TypeBrev.VEDTAK_ENDRING)
 
-class VedtakUtenlandsopphold(typeBrev: TypeBrev) : BrevBehov(typeBrev) {
+class VedtakUtenlandsopphold(
+    typeBrev: TypeBrev,
+    val søknadMottattDato: LocalDate?,
+    val søkteOpphold: List<SøktOpphold>
+) : BrevBehov(typeBrev) {
     init {
         check(typeBrev.erUtenlandsoppholdsvedtak()) { "[Utviklerfeil] Ugyldig brevtype for utenlandsopphold: $typeBrev" }
     }
+
+    data class SøktOpphold(val land: String, val fom: LocalDate, val tom: LocalDate)
 }
 object BarnetilleggSatsRegulering : BrevBehov(TypeBrev.BARNETILLEGG_SATS_REGULERING)
 object VarselOmBestilling : BrevBehov(TypeBrev.VARSEL_OM_BESTILLING)
