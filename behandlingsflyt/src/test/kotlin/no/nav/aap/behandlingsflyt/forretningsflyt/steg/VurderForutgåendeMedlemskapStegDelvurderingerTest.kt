@@ -47,7 +47,7 @@ class VurderForutgåendeMedlemskapStegDelvurderingerTest {
     private val dato3 = 1 januar 2026
 
     @Test
-    fun `lagrer delvurdering for ny og migrert stønadsperiode og sporer beregningen`() {
+    fun `lagrer delvurdering for ny stønadsperiode, gjeninntreden og migrert stønadsperiode og sporer beregningen`() {
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = dato1)
         gjørPotensieltOppfyltRettighetstype(behandling, sak.rettighetsperiode)
         stønadsperioder(
@@ -61,7 +61,7 @@ class VurderForutgåendeMedlemskapStegDelvurderingerTest {
         steg.utfør(kontekst)
 
         val lagret = repository.hentAlle(behandling.id)
-        assertThat(lagret.map { it.relevantDato }).containsExactly(dato1, dato3)
+        assertThat(lagret.map { it.relevantDato }).containsExactly(dato1, dato2, dato3)
         assertThat(lagret.map { it.vurdertIBehandling }).containsOnly(behandling.id)
 
         val sporing = InMemorySporingRepository.hent(behandling.id, BeregnForutgåendeDelvurderinger.sporingsnøkkel)
@@ -69,7 +69,7 @@ class VurderForutgåendeMedlemskapStegDelvurderingerTest {
         val sporetGrunnlag = DefaultJsonMapper.fromJson<ForutgåendeDelvurderingerSporingGrunnlag>(
             sporing!!.grunnlag.toString()
         )
-        assertThat(sporetGrunnlag.relevanteDatoer).containsExactly(dato1, dato3)
+        assertThat(sporetGrunnlag.relevanteDatoer).containsExactly(dato1, dato2, dato3)
         assertThat(BeregnForutgåendeDelvurderinger.kjørMedSporing(sporetGrunnlag)).isEqualTo(lagret)
     }
 
