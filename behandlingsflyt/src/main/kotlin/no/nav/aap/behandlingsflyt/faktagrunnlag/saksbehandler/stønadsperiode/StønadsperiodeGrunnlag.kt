@@ -3,6 +3,8 @@ package no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.annotation.JsonTypeName
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Avslagsårsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.vilkårstyper
+import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.VurderingForKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.VurderingForKravGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravGrunnlag
@@ -19,6 +21,13 @@ import java.time.LocalDate
 data class StønadsperiodeGrunnlag(
     override val vurderinger: Set<StønadsperiodeVurdering>
 ) : VurderingForKravGrunnlag<StønadsperiodeVurdering> {
+    /**
+     * Stønadsperiodene som en tidslinje. Vurderinger for krav som ikke finnes i [kravGrunnlag] ("orphans") droppes.
+     *
+     * [kravGrunnlag] må derfor høre til samme behandling og samme tidspunkt som dette grunnlaget. Skal du
+     * sammenligne mot et tidligere tidspunkt eller en tidligere behandling, bruk [StønadsperiodeTidslinjeService]
+     * i stedet for å sette sammen grunnlagene selv.
+     */
     override fun tilTidslinje(kravGrunnlag: KravGrunnlag): Tidslinje<StønadsperiodeVurdering> {
         val gjeldendeKravreferanser = kravGrunnlag.gjeldendeRelevanteKravInkludertMigrerteKrav().map { it.referanse }
 
@@ -30,6 +39,11 @@ data class StønadsperiodeGrunnlag(
 
     fun gjeldendeVurderingerForGjeldendeKrav(kravGrunnlag: KravGrunnlag) =
         this.tilTidslinje(kravGrunnlag).segmenter().map { it.verdi }
+
+    /** Grunnlaget slik det så ut da [tidspunkt] var, med bare vurderinger opprettet til og med [tidspunkt]. */
+    fun vedTidspunkt(tidspunkt: Instant): StønadsperiodeGrunnlag {
+        return StønadsperiodeGrunnlag(vurderinger.filter { it.opprettet <= tidspunkt }.toSet())
+    }
 }
 
 data class StønadsperiodeVurdering(
@@ -95,11 +109,33 @@ enum class RelevantKravTypeNavn {
 sealed interface RelevantKravType {
     val type: RelevantKravTypeNavn
 
+    /**
+     * Må en ikke-periodisert vurdering av [definisjon] gjøres på nytt når dette kravet kommer inn?
+     *
+     * Ny og migrert stønadsperiode krever det alltid. Gjeninntreden krever det, med unntak av definisjoner
+     * som ikke må revurderes etter opphør ([Definisjon.måRevurderesEtterOpphør]). Gjenopptak krever det bare når
+     * stansen var på vilkåret [definisjon] vurderer ([GJENOPPTAK_ETTER_STANS.stansetPå]).
+     */
+    fun kreverNyVurdering(definisjon: Definisjon): Boolean {
+        return when (this) {
+            NY_STØNADSPERIODE, MIGRERT_STØNADSPERIODE -> true
+            GJENINNTREDEN_ETTER_OPPHØR -> definisjon.måRevurderesEtterOpphør
+            is GJENOPPTAK_ETTER_STANS -> stansetPå(definisjon)
+            AVSLAG -> throw NotImplementedError("AVSLAG er ikke i bruk som stønadsperiode ennå")
+        }
+    }
+
     @JsonTypeName("GJENOPPTAK_ETTER_STANS")
     data class GJENOPPTAK_ETTER_STANS(
         val gjennopptakEtter: List<Avslagsårsak>,
     ) : RelevantKravType {
         override val type = RelevantKravTypeNavn.GJENOPPTAK_ETTER_STANS
+
+        /** Var det vilkåret [definisjon] vurderer som stanset ytelsen? Definisjoner uten vilkår gir alltid usann. */
+        fun stansetPå(definisjon: Definisjon): Boolean {
+            val stansensVilkår = gjennopptakEtter.flatMap { it.vilkårstyper }.map { it.kontraktversjon }.toSet()
+            return definisjon.vurdererVilkår?.let { it in stansensVilkår } ?: false
+        }
     }
 
     @JsonTypeName("GJENINNTREDEN_ETTER_OPPHØR")
