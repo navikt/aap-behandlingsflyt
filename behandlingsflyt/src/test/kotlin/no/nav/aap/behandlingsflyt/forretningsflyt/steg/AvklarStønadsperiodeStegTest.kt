@@ -48,6 +48,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.time.Instant
 import java.time.LocalDate
 
@@ -660,6 +662,75 @@ class AvklarStønadsperiodeStegTest {
         utførMedKravOgMaksdato(behandling.id, setOf(lagRelevantKrav(behandling.id, 5 august 2024)), MAKSDATO_FREDAG)
 
         assertThat(sakService.hent(sak.id).rettighetsperiode).isEqualTo(Periode(5 august 2024, Tid.MAKS))
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        VurderingType::class,
+        mode = EnumSource.Mode.EXCLUDE,
+        names = ["FØRSTEGANGSBEHANDLING", "REVURDERING", "MIGRER_RETTIGHETSPERIODE", "MIGERING_FRA_ARENA"],
+    )
+    fun `automatisk behandling - beholder kopiert grunnlag selv om toggle er slått av etter vedtaket`(
+        vurderingType: VurderingType,
+    ) {
+        val sak = opprettInMemorySak()
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val krav = lagRelevantKrav(forrigeBehandling.id, 1 juni 2024)
+        utførMedKravOgMaksdato(forrigeBehandling.id, setOf(krav), MAKSDATO)
+        val vedtattGrunnlag = InMemoryStønadsperiodeRepository.hentHvisEksisterer(forrigeBehandling.id)
+
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav))
+        InMemoryStønadsperiodeRepository.kopier(forrigeBehandling.id, behandling.id)
+
+        lagSteg(KravStegPåskruddUnleash).utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = vurderingType
+        })
+
+        assertThat(InMemoryStønadsperiodeRepository.hentHvisEksisterer(behandling.id)).isEqualTo(vedtattGrunnlag)
+        assertKantIKant(hentVurdering(behandling.id, krav))
+    }
+
+    @Test
+    fun `meldekort - sperren for tidligere krav stopper ikke behandlingen`() {
+        val sak = opprettInMemorySak()
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val tidligereKrav = lagRelevantKrav(forrigeBehandling.id, 1 juni 2024)
+        val kravVedOvergang = lagRelevantKrav(forrigeBehandling.id, DAGEN_ETTER_MAKSDATO)
+        val vedtatteVurderinger = setOf(tidligereKrav, kravVedOvergang)
+            .map { lagStønadsperiodeVurdering(it.referanse, forrigeBehandling.id, it.muligRettFra) }
+            .toSet()
+        InMemoryStønadsperiodeRepository.lagre(forrigeBehandling.id, vedtatteVurderinger)
+
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        InMemoryKravRepository.lagre(behandling.id, setOf(tidligereKrav, kravVedOvergang))
+        InMemoryArenaMaksdatoRepository.lagre(behandling.id, lagArenaMaksdato(MAKSDATO))
+        InMemoryStønadsperiodeRepository.kopier(forrigeBehandling.id, behandling.id)
+
+        steg.utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.MELDEKORT
+        })
+
+        assertThat(InMemoryStønadsperiodeRepository.hentHvisEksisterer(behandling.id)!!.vurderinger)
+            .isEqualTo(vedtatteVurderinger)
+    }
+
+    @Test
+    fun `migrering av rettighetsperiode uten vedtatt stønadsperiode - oppretter stønadsperiode`() {
+        val sak = opprettInMemorySak()
+        val forrigeBehandling = opprettFørstegangsbehandling(sak.id)
+        val behandling = opprettRevurdering(sak.id, forrigeBehandling.id)
+        val krav = lagRelevantKrav(forrigeBehandling.id, 1 juni 2024)
+        InMemoryKravRepository.lagre(behandling.id, setOf(krav))
+
+        steg.utfør(flytKontekstMedPerioder {
+            this.behandling = behandling
+            this.vurderingType = VurderingType.MIGRER_RETTIGHETSPERIODE
+        })
+
+        assertVanligVurdering(hentVurdering(behandling.id, krav), 1 juni 2024)
     }
 
     private fun utførMedKravOgMaksdato(behandlingId: BehandlingId, krav: Set<RelevantSøknadKrav>, maksdato: LocalDate?) {
