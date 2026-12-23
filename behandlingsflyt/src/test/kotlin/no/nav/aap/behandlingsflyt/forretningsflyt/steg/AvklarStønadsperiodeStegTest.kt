@@ -684,7 +684,7 @@ class AvklarStønadsperiodeStegTest {
         InMemoryKravRepository.lagre(behandling.id, setOf(krav))
         InMemoryStønadsperiodeRepository.kopier(forrigeBehandling.id, behandling.id)
 
-        lagSteg(KravStegPåskruddUnleash).utfør(flytKontekstMedPerioder {
+        lagSteg(AlleAvskruddUnleash).utfør(flytKontekstMedPerioder {
             this.behandling = behandling
             this.vurderingType = vurderingType
         })
