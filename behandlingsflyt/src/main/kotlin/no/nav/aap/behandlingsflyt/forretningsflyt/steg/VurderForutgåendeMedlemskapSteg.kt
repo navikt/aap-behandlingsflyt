@@ -209,6 +209,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
             .filter {
                 it.relevantKravType in setOf(
                     RelevantKravType.NY_STØNADSPERIODE,
+                    RelevantKravType.GJENINNTREDEN_ETTER_OPPHØR,
                     RelevantKravType.MIGRERT_STØNADSPERIODE,
                 )
             }
