@@ -612,16 +612,16 @@ class BrevUtlederService(
         return yrkesskader?.oppgittYrkesskadeISøknad == true && !yrkesskader.yrkesskader.harYrkesskade()
     }
 
-    private fun brevBehovDødsfall(behandling: Behandling): VedtakEndringDødsfall {
-        val behandling = behandlingRepository.hent(behandling.id)
-        val ident = sakRepository.hent(behandling.sakId).person.aktivIdent()
-
+    private fun brevBehovDødsfall(behandling: Behandling): BrevBehov {
         val dødsdato = personOpplysningRepository
             .hentBrukerPersonOpplysningHvisEksisterer(behandling.id)
             ?.dødsdato
-            ?: error("Mangler dødsdato for dødsfallsbrev i behandling ${behandling.id}")
+            ?: return VedtakEndring
+
+        val ident = sakRepository.hent(behandling.sakId).person.aktivIdent()
         val personinfo = personinfoBulkGateway.hentPersoninfoForIdenter(listOf(ident)).singleOrNull()
             ?: error("Mangler personinfo for ident i behandling ${behandling.id}")
+
         return VedtakEndringDødsfall(dødsdato.toLocalDate(), personinfo.fulltNavn())
     }
 
