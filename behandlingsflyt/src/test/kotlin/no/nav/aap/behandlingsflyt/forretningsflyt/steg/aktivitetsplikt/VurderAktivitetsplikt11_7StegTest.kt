@@ -1,5 +1,9 @@
 package no.nav.aap.behandlingsflyt.forretningsflyt.steg.aktivitetsplikt
 
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKontekst
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SkrivBrevAvklaringsbehovLøsning
+import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SkrivForhåndsvarselBruddAktivitetspliktBrevLøsning
+import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingGateway
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingReferanse
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.Status
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
@@ -24,11 +28,15 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAvklaringsbehovRepos
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBrevbestillingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
 import no.nav.aap.komponenter.verdityper.Bruker
+import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.*
 
 @Suppress("ClassName")
@@ -247,13 +255,76 @@ class VurderAktivitetsplikt11_7StegTest {
         )
     }
 
-    private fun opprettVurderAktivitetsplikt11_7Steg(): VurderAktivitetsplikt11_7Steg =
-        VurderAktivitetsplikt11_7Steg.konstruer(
-            inMemoryRepositoryProvider,
-            createGatewayProvider {
-                register<AlleAvskruddUnleash>()
-                register<FakeBrevbestillingGateway>()
-                register<FakeOppgavestyringGateway>()
-            }
+    @Test
+    fun `kan avbryte utkastet med begrunnelse og fortsette uten svarfrist eller nytt varsel`() {
+        val gatewayProvider = opprettGatewayProvider()
+        val steg = VurderAktivitetsplikt11_7Steg.konstruer(inMemoryRepositoryProvider, gatewayProvider)
+        val repo = InMemoryAktivitetsplikt11_7Repository
+        val behandlingId = kontekst.behandlingId
+        val brevbehov = Definisjon.SKRIV_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT_BREV
+        val bruker = Bruker("A987652")
+        val oslo = ZoneId.of("Europe/Oslo")
+        steg.utfør(kontekst)
+        opprettAktivitetspliktIkkeOppfyltVurdering()
+        val vurdering = requireNotNull(repo.hentHvisEksisterer(behandlingId)).vurderinger.single().copy(
+            opprettet = LocalDateTime.now().minusMinutes(1).atZone(oslo).toInstant()
         )
+        repo.lagre(behandlingId, listOf(vurdering))
+        steg.utfør(kontekst)
+        val utkast = InMemoryBrevbestillingRepository.hent(behandlingId).single()
+        val løserkontekst = AvklaringsbehovKontekst(bruker, behandling.flytKontekst())
+
+        fun avbryt(begrunnelse: String, referanse: UUID = utkast.referanse.brevbestillingReferanse) =
+            SkrivForhåndsvarselBruddAktivitetspliktBrevLøsning(
+                brevbestillingReferanse = referanse,
+                handling = SkrivBrevAvklaringsbehovLøsning.Handling.AVBRYT,
+                begrunnelse = begrunnelse
+            ).løs(inMemoryRepositoryProvider, løserkontekst, gatewayProvider)
+
+        assertThatThrownBy { avbryt(" ") }.isInstanceOf(UgyldigForespørselException::class.java)
+        assertThatThrownBy { avbryt("Skal ikke sendes", UUID.randomUUID()) }
+            .isInstanceOf(UgyldigForespørselException::class.java)
+        assertThat(InMemoryBrevbestillingRepository.hent(behandlingId).single().status)
+            .isEqualTo(Status.FORHÅNDSVISNING_KLAR)
+
+        val begrunnelse = "Behandlingen kan fortsette uten forhåndsvarsel."
+        val resultat = avbryt(begrunnelse)
+        val avklaringsbehov = InMemoryAvklaringsbehovRepository.hentAvklaringsbehovene(behandlingId)
+        avklaringsbehov.løsAvklaringsbehov(brevbehov, resultat.begrunnelse, bruker)
+
+        repeat(2) {
+            assertThat(steg.utfør(kontekst)).isEqualTo(Fullført)
+            assertThat(avklaringsbehov.måLøses()).isEmpty()
+            assertThat(InMemoryBrevbestillingRepository.hent(behandlingId).single().status).isEqualTo(Status.AVBRUTT)
+        }
+        assertThat(DeltBrevbestillingGateway.hent(utkast.referanse).status)
+            .isEqualTo(no.nav.aap.brev.kontrakt.Status.AVBRUTT)
+        assertThat(avklaringsbehov.hentBehovForDefinisjon(brevbehov)?.aktivHistorikk?.last()?.begrunnelse)
+            .contains(begrunnelse)
+        assertThat(repo.hentVarselHvisEksisterer(behandlingId)?.svarfrist).isNull()
+        assertThat(avklaringsbehov.hentÅpneVentebehov()).isEmpty()
+
+        val nyVurdering = vurdering.copy(
+            opprettet = LocalDateTime.now().plusMinutes(1).atZone(oslo).toInstant(),
+            fom = vurdering.fom.plusDays(1)
+        )
+        repo.lagre(behandlingId, listOf(nyVurdering))
+        steg.utfør(kontekst)
+        assertThat(avklaringsbehov.måLøses().map { it.definisjon }).containsExactly(brevbehov)
+        assertThat(InMemoryBrevbestillingRepository.hent(behandlingId).single().status)
+            .isEqualTo(Status.FORHÅNDSVISNING_KLAR)
+        assertThat(DeltBrevbestillingGateway.hent(utkast.referanse).status)
+            .isEqualTo(no.nav.aap.brev.kontrakt.Status.UNDER_ARBEID)
+    }
+
+    private fun opprettVurderAktivitetsplikt11_7Steg(): VurderAktivitetsplikt11_7Steg =
+        VurderAktivitetsplikt11_7Steg.konstruer(inMemoryRepositoryProvider, opprettGatewayProvider())
+
+    private fun opprettGatewayProvider() = createGatewayProvider {
+        register<AlleAvskruddUnleash>()
+        register<DeltBrevbestillingGateway>()
+        register<FakeOppgavestyringGateway>()
+    }
+
+    object DeltBrevbestillingGateway : BrevbestillingGateway by FakeBrevbestillingGateway()
 }

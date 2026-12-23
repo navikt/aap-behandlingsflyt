@@ -29,6 +29,8 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.lookup.repository.RepositoryProvider
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 class VurderAktivitetsplikt11_7Steg(
     private val avklaringsbehovRepository: AvklaringsbehovRepository,
@@ -46,6 +48,12 @@ class VurderAktivitetsplikt11_7Steg(
         val venteBehov =
             avklaringsbehovene.hentBehovForDefinisjon(Definisjon.VENTE_PÅ_FRIST_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT)
         val varsel = aktivitetsplikt11_7Repository.hentVarselHvisEksisterer(kontekst.behandlingId)
+        val skrivForhåndsvarsel = Definisjon.SKRIV_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT_BREV
+        val brevbehov = avklaringsbehovene.hentBehovForDefinisjon(skrivForhåndsvarsel)
+        val manueltAvbrutt = vurderingForBehandling != null &&
+            brevbehov != null && brevbehov.status() == AVSLUTTET &&
+            hentBrevbestilling(kontekst.behandlingId)?.status == Status.AVBRUTT &&
+            brevbehov.erManueltLøst(etter = LocalDateTime.ofInstant(vurderingForBehandling.opprettet, ZoneId.of("Europe/Oslo")))
 
         avklaringsbehovService.oppdaterAvklaringsbehov(
             definisjon = Definisjon.VURDER_BRUDD_11_7,
@@ -56,9 +64,11 @@ class VurderAktivitetsplikt11_7Steg(
         )
 
         avklaringsbehovService.oppdaterAvklaringsbehov(
-            definisjon = Definisjon.SKRIV_FORHÅNDSVARSEL_BRUDD_AKTIVITETSPLIKT_BREV,
-            vedtakBehøverVurdering = { vedtakBehøverForhåndsvarselVurdering(vurderingForBehandling, kontekst) },
-            erTilstrekkeligVurdert = { erForhåndsvarselTilstrekkeligVurdert(kontekst) },
+            definisjon = skrivForhåndsvarsel,
+            vedtakBehøverVurdering = {
+                vedtakBehøverForhåndsvarselVurdering(vurderingForBehandling, kontekst, manueltAvbrutt)
+            },
+            erTilstrekkeligVurdert = { manueltAvbrutt || erForhåndsvarselTilstrekkeligVurdert(kontekst) },
             tilbakestillGrunnlag = { avbrytBrevbestilling(kontekst.behandlingId) },
             kontekst = kontekst
         )
@@ -105,12 +115,13 @@ class VurderAktivitetsplikt11_7Steg(
 
     private fun vedtakBehøverForhåndsvarselVurdering(
         vurderingForBehandling: Aktivitetsplikt11_7Vurdering?,
-        kontekst: FlytKontekstMedPerioder
+        kontekst: FlytKontekstMedPerioder,
+        manueltAvbrutt: Boolean
     ): Boolean {
         if (vurderingForBehandling == null || vurderingForBehandling.erOppfylt || avbrytAktivitetspliktbehandlingService.behandlingErAvbrutt(kontekst.behandlingId)) {
             return false
         } else {
-            bestillEllerGjenopprettBrev(kontekst)
+            if (!manueltAvbrutt) bestillEllerGjenopprettBrev(kontekst)
             return true
         }
     }
@@ -124,11 +135,7 @@ class VurderAktivitetsplikt11_7Steg(
             val brevReferanse = bestillForhåndsvarselBrev(kontekst.behandlingId)
             aktivitetsplikt11_7Repository.lagreVarsel(kontekst.behandlingId, brevReferanse)
         } else if (brevbestilling.status == Status.AVBRUTT) {
-            brevbestillingService.oppdaterStatus(
-                kontekst.behandlingId,
-                brevbestilling.referanse,
-                Status.FORHÅNDSVISNING_KLAR
-            )
+            brevbestillingService.gjenopptaBestilling(kontekst.behandlingId, brevbestilling.referanse)
         }
     }
 

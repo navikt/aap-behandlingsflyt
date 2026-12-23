@@ -3,42 +3,62 @@ package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løser
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.AvklaringsbehovKontekst
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SkrivBrevAvklaringsbehovLøsning
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SkrivForhåndsvarselBruddAktivitetspliktBrevLøsning
+import no.nav.aap.behandlingsflyt.behandling.brev.ForhåndsvarselBruddAktivitetsplikt
+import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingReferanse
+import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.BrevbestillingService
+import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.Status
 import no.nav.aap.behandlingsflyt.faktagrunnlag.aktivitetsplikt.Aktivitetsplikt11_7Repository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.lookup.repository.RepositoryProvider
 import java.time.LocalDate
 
 class SkrivForhåndsvarselBruddAktivitetspliktBrevLøser(
     private val skrivBrevAvklaringsbehovLøser: SkrivBrevAvklaringsbehovLøser,
-    private val aktivitetsplikt11_7Repository: Aktivitetsplikt11_7Repository
+    private val aktivitetsplikt11_7Repository: Aktivitetsplikt11_7Repository,
+    private val brevbestillingService: BrevbestillingService
 ) :
     AvklaringsbehovsLøser<SkrivForhåndsvarselBruddAktivitetspliktBrevLøsning> {
 
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         skrivBrevAvklaringsbehovLøser = SkrivBrevAvklaringsbehovLøser(repositoryProvider, gatewayProvider),
-        aktivitetsplikt11_7Repository = repositoryProvider.provide()
+        aktivitetsplikt11_7Repository = repositoryProvider.provide(),
+        brevbestillingService = BrevbestillingService(repositoryProvider, gatewayProvider)
     )
 
     override fun løs(
         kontekst: AvklaringsbehovKontekst,
         løsning: SkrivForhåndsvarselBruddAktivitetspliktBrevLøsning
     ): LøsningsResultat {
+        if (løsning.handling == SkrivBrevAvklaringsbehovLøsning.Handling.AVBRYT) {
+            return avbrytForhåndsvarsel(kontekst, løsning)
+        }
         val generellLøsning = skrivBrevAvklaringsbehovLøser.løs(
             kontekst,
             SkrivBrevAvklaringsbehovLøsning(løsning.brevbestillingReferanse, løsning.handling, løsning.mottakere)
         )
-        when (løsning.handling) {
-            SkrivBrevAvklaringsbehovLøsning.Handling.FERDIGSTILL -> aktivitetsplikt11_7Repository.lagreFrist(
-                kontekst.kontekst.behandlingId,
-                LocalDate.now(),
-                LocalDate.now().plusWeeks(3)
-            )
-
-            else -> {}
-        }
+        val sendtDato = LocalDate.now()
+        aktivitetsplikt11_7Repository.lagreFrist(kontekst.behandlingId(), sendtDato, sendtDato.plusWeeks(3))
 
         return generellLøsning
+    }
+
+    private fun avbrytForhåndsvarsel(
+        kontekst: AvklaringsbehovKontekst,
+        løsning: SkrivForhåndsvarselBruddAktivitetspliktBrevLøsning
+    ): LøsningsResultat {
+        val behandlingId = kontekst.behandlingId()
+        val begrunnelse = løsning.begrunnelse?.trim()?.takeIf { it.isNotEmpty() }
+            ?: throw UgyldigForespørselException("Begrunn hvorfor behandlingen kan fortsette uten forhåndsvarsel")
+        val referanse = BrevbestillingReferanse(løsning.brevbestillingReferanse)
+        val utkast = brevbestillingService.hentBestillinger(behandlingId, ForhåndsvarselBruddAktivitetsplikt.typeBrev)
+            .maxByOrNull { it.opprettet }
+        if (utkast == null || utkast.referanse != referanse || utkast.status != Status.FORHÅNDSVISNING_KLAR) {
+            throw UgyldigForespørselException("Fant ikke et usendt forhåndsvarsel på behandlingen")
+        }
+        brevbestillingService.avbryt(behandlingId, referanse)
+        return LøsningsResultat("Forhåndsvarsel avbrutt. Behandlingen fortsetter uten nytt varsel.\n$begrunnelse")
     }
 
     override fun forBehov(): Definisjon {
