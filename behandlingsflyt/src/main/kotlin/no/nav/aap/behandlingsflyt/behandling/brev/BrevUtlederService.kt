@@ -241,7 +241,7 @@ class BrevUtlederService(
             is SøknadUtenlandsoppholdV1 -> VedtakUtenlandsopphold(
                 typeBrev,
                 søknad.mottattDato,
-                søknad.omsøkteOpphold.map { VedtakUtenlandsopphold.OmsøktOpphold(it.land, it.fom, it.tom) }
+                søknad.omsøkteOpphold.map { VedtakUtenlandsopphold.SøktOpphold(it.land, it.fom, it.tom) }
             )
 
             is SøknadUtenlandsoppholdV0 -> VedtakUtenlandsopphold(typeBrev, søknad.mottattDato, emptyList())

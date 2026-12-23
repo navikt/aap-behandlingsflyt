@@ -96,7 +96,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
                 val brevbehov = hentBrevbehov()
                 assertThat(brevbehov.søknadMottattDato).isEqualTo(mottattDato)
                 assertThat(brevbehov.omsøkteOpphold)
-                    .containsExactly(VedtakUtenlandsopphold.OmsøktOpphold("SWE", 1 januar 2026, 10 januar 2026))
+                    .containsExactly(VedtakUtenlandsopphold.SøktOpphold("SWE", 1 januar 2026, 10 januar 2026))
             }
             .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_DELVIS_INNVILGELSE)
             .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }

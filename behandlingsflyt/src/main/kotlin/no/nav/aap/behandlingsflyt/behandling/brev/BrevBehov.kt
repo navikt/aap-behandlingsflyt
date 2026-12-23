@@ -111,13 +111,13 @@ object VedtakEndring : BrevBehov(TypeBrev.VEDTAK_ENDRING)
 class VedtakUtenlandsopphold(
     typeBrev: TypeBrev,
     val søknadMottattDato: LocalDate?,
-    val omsøkteOpphold: List<OmsøktOpphold>
+    val omsøkteOpphold: List<SøktOpphold>
 ) : BrevBehov(typeBrev) {
     init {
         check(typeBrev.erUtenlandsoppholdsvedtak()) { "[Utviklerfeil] Ugyldig brevtype for utenlandsopphold: $typeBrev" }
     }
 
-    data class OmsøktOpphold(val land: String, val fom: LocalDate, val tom: LocalDate)
+    data class SøktOpphold(val land: String, val fom: LocalDate, val tom: LocalDate)
 }
 object BarnetilleggSatsRegulering : BrevBehov(TypeBrev.BARNETILLEGG_SATS_REGULERING)
 object VarselOmBestilling : BrevBehov(TypeBrev.VARSEL_OM_BESTILLING)
