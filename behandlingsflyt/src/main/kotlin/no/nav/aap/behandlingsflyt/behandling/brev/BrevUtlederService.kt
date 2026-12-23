@@ -201,16 +201,30 @@ class BrevUtlederService(
             TypeBehandling.SvarFraAndreinstans,
             TypeBehandling.OppfølgingsBehandling -> null // TODO
 
-            // TODO: Placeholder til egne brevmaler for søknad om opphold i utlandet er på plass
-            TypeBehandling.Utenlandsopphold -> {
-                val utfall = søknadOmUtenlandsoppholdRepository.hentHvisEksisterer(behandlingId)
-                    ?.begrunnelser
-                    ?.firstOrNull { it.vurdertIBehandling == behandlingId }
-                    ?.utfall
-                val utenBrev = setOf(SøknadOmUtenlandsoppholdUtfall.ENDRET, SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES)
-                if (utfall != null && utfall !in utenBrev) VedtakEndring else null
-            }
+            TypeBehandling.Utenlandsopphold -> utledBrevbehovForUtenlandsopphold(behandlingId)
         }
+    }
+
+    private fun utledBrevbehovForUtenlandsopphold(behandlingId: BehandlingId): BrevBehov? {
+        val grunnlag = søknadOmUtenlandsoppholdRepository.hentHvisEksisterer(behandlingId) ?: return null
+        val utfall = grunnlag.begrunnelser.firstOrNull { it.vurdertIBehandling == behandlingId }?.utfall
+        val typeBrev = when (utfall) {
+            SøknadOmUtenlandsoppholdUtfall.GODKJENT -> TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE
+            SøknadOmUtenlandsoppholdUtfall.UNDERKJENT -> TypeBrev.UTENLANDSOPPHOLD_AVSLAG
+            SøknadOmUtenlandsoppholdUtfall.DELVIS_GODKJENT -> TypeBrev.UTENLANDSOPPHOLD_DELVIS_INNVILGELSE
+            SøknadOmUtenlandsoppholdUtfall.ENDRET -> when {
+                grunnlag.godkjente.any { it.vurdertIBehandling == behandlingId } ->
+                    TypeBrev.UTENLANDSOPPHOLD_ENDRET_INNVILGELSE
+
+                grunnlag.underkjente.any { it.vurdertIBehandling == behandlingId } ->
+                    TypeBrev.UTENLANDSOPPHOLD_ENDRET_AVSLAG
+
+                else -> return null
+            }
+
+            SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES, null -> return null
+        }
+        return VedtakUtenlandsopphold(typeBrev)
     }
 
     private fun utledBrevbehovForFørstegangsbehandling(

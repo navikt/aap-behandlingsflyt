@@ -180,16 +180,15 @@ class MeldingOmVedtakBrevSteg(
     }
 
     private fun brukApiV3(behandlingId: BehandlingId, typeBrev: TypeBrev): Boolean {
-        val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandlingId)
+        if (typeBrev == TypeBrev.VEDTAK_AVSLAG_11_5 || typeBrev.erUtenlandsoppholdsvedtak()) {
+            return true
+        }
 
-        if (typeBrev == TypeBrev.VEDTAK_AVSLAG_11_5) {
-          return true
-        } else if (typeBrev != TypeBrev.KLAGE_OPPRETTHOLDELSE &&
-            avklaringsbehovene.hentBehovForDefinisjon(Definisjon.FATTE_VEDTAK) == null
-        ) {
+        val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(behandlingId)
+        val avklaringsbehov = avklaringsbehovene.hentBehovForDefinisjon(Definisjon.FATTE_VEDTAK)
+        if (typeBrev != TypeBrev.KLAGE_OPPRETTHOLDELSE && avklaringsbehov == null) {
             return false
         }
-        val avklaringsbehov = avklaringsbehovene.hentBehovForDefinisjon(Definisjon.FATTE_VEDTAK)
         val endretAv = Bruker(avklaringsbehov?.endretAv()?.ident ?: "Ukjent bruker")
         val brukBrevbyggerTogglePåKunBrevtype =
             unleashGateway.isEnabled(BehandlingsflytFeature.BrevtyperTilNyBrevbygger, typeBrev)
