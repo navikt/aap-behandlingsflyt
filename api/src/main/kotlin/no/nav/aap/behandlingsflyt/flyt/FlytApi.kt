@@ -101,14 +101,11 @@ fun NormalOpenAPIRoute.flytApi(
                     // Henter denne ut etter status er utledet for å være sikker på at dataene er i rett tilstand
                     behandling = BehandlingReferanseService(behandlingRepository).behandling(req)
                     val flyt = behandling.flyt()
-
-                    val skalViseKravSteg =
-                        unleashGateway.isEnabled(BehandlingsflytFeature.KravSteg)
+                    
                     val skalViseAvslag11_27 = unleashGateway.isEnabled(BehandlingsflytFeature.KravManuellVurdering)
 
                     val stegGrupper =
                         flyt.stegene().groupBy { steg -> steg.gruppe }
-                            .filter { it.key != StegGruppe.KRAV || skalViseKravSteg }
                             .filter { it.key != StegGruppe.AVSLAG_11_27 || skalViseAvslag11_27 }
                     val aktivtSteg = behandling.aktivtSteg()
                     val aktivtStegDefinisjon = Definisjon.fraStegType(aktivtSteg)

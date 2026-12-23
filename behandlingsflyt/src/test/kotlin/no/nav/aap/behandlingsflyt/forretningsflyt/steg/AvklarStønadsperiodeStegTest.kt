@@ -26,6 +26,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.VurderingType
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakService
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySakRepository
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Tid
@@ -411,7 +412,7 @@ class AvklarStønadsperiodeStegTest {
 
     @Test
     fun `toggle av - maksdato fra Arena brukes ikke og sperren slår ikke til`() {
-        val stegUtenToggle = lagSteg(KravStegPåskruddUnleash)
+        val stegUtenToggle = lagSteg(AlleAvskruddUnleash)
         val behandling = opprettFørstegangsbehandling(opprettInMemorySak().id)
         val førsteKrav = lagRelevantKrav(behandling.id, 1 januar 2024)
         val andreKrav = lagRelevantKrav(behandling.id, 1 juni 2024)
@@ -540,7 +541,7 @@ class AvklarStønadsperiodeStegTest {
         val krav = lagRelevantKrav(behandling.id, 1 juni 2024)
         utførMedKravOgMaksdato(behandling.id, setOf(krav), MAKSDATO)
 
-        lagSteg(KravStegPåskruddUnleash).utfør(flytKontekstMedPerioder { this.behandling = behandling })
+        lagSteg(AlleAvskruddUnleash).utfør(flytKontekstMedPerioder { this.behandling = behandling })
 
         assertThat(sakService.hent(sak.id).rettighetsperiode.fom).isEqualTo(DAGEN_ETTER_MAKSDATO)
     }
@@ -785,12 +786,8 @@ class AvklarStønadsperiodeStegTest {
         startDato = startDato,
     )
 
-    private object KravStegPåskruddUnleash : FakeUnleashBaseWithDefaultDisabled(
-        listOf(BehandlingsflytFeature.KravSteg)
-    )
-
     private object KantIKantPåskruddUnleash : FakeUnleashBaseWithDefaultDisabled(
-        listOf(BehandlingsflytFeature.KravSteg, BehandlingsflytFeature.HandtereMaksdatoForKantTilKant)
+        listOf(BehandlingsflytFeature.HandtereMaksdatoForKantTilKant)
     )
 
     private companion object {

@@ -1322,7 +1322,7 @@ class KravStegTest {
     private object AlleAvskruddUnleash : FakeUnleashBaseWithDefaultDisabled(emptyList())
 
     private object KravMigreringAutomatiskUnleash : FakeUnleashBaseWithDefaultDisabled(
-        listOf(BehandlingsflytFeature.KravSteg, BehandlingsflytFeature.MigrererKravFraArenaAutomatisk)
+        listOf(BehandlingsflytFeature.MigrererKravFraArenaAutomatisk)
     )
 
     /**
@@ -1330,6 +1330,6 @@ class KravStegTest {
      * slik at KravSteg tar veien via when(vurderingType)-grenen (inkl. migrering fra Arena).
      */
     private object KravManuellVurderingUnleash : FakeUnleashBaseWithDefaultDisabled(
-        listOf(BehandlingsflytFeature.KravSteg, BehandlingsflytFeature.KravManuellVurdering)
+        listOf(BehandlingsflytFeature.KravManuellVurdering)
     )
 }

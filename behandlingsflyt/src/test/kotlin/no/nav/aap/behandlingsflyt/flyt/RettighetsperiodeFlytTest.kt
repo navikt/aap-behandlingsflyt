@@ -269,31 +269,29 @@ class RettighetsperiodeFlytTest(val unleashGateway: KClass<UnleashGateway>) :
         val nyStartDato = sak.rettighetsperiode.fom.minusDays(7)
         behandling
             .medKontekst {
-                if (unleashGateway.objectInstance!!.isEnabled(BehandlingsflytFeature.KravSteg)) {
-                    val kravGrunnlag = repositoryProvider.provide<KravRepository>().hentHvisEksisterer(behandling.id)
-                    assertThat(kravGrunnlag?.vurderinger).hasSize(1)
-                    assertThat(kravGrunnlag?.vurderinger?.first())
-                        .usingRecursiveComparison()
-                        .ignoringFields("opprettet")
-                        .ignoringFields("referanse")
-                        .isEqualTo(
-                            RelevantSøknadKrav(
-                                muligRettFra = nå.toLocalDate(),
-                                søknadsdato = Søknadsdato(
-                                    årsak = SøknadsdatoÅrsak.SøknadMottatt,
-                                    dato = nå.toLocalDate(),
-                                    begrunnelse = "Automatisk vurdert"
-                                ),
-                                journalpostId = journalpostId,
-                                vurdertAv = SYSTEMBRUKER,
-                                begrunnelse = "Automatisk vurdert",
-                                opprettet = Instant.now(), //Ignorert
-                                overstyrMuligRettFra = null,
-                                vurdertIBehandling = behandling.id,
-                                referanse = Kravreferanse.ny() // Ignorert
-                            )
+                val kravGrunnlag = repositoryProvider.provide<KravRepository>().hentHvisEksisterer(behandling.id)
+                assertThat(kravGrunnlag?.vurderinger).hasSize(1)
+                assertThat(kravGrunnlag?.vurderinger?.first())
+                    .usingRecursiveComparison()
+                    .ignoringFields("opprettet")
+                    .ignoringFields("referanse")
+                    .isEqualTo(
+                        RelevantSøknadKrav(
+                            muligRettFra = nå.toLocalDate(),
+                            søknadsdato = Søknadsdato(
+                                årsak = SøknadsdatoÅrsak.SøknadMottatt,
+                                dato = nå.toLocalDate(),
+                                begrunnelse = "Automatisk vurdert"
+                            ),
+                            journalpostId = journalpostId,
+                            vurdertAv = SYSTEMBRUKER,
+                            begrunnelse = "Automatisk vurdert",
+                            opprettet = Instant.now(), //Ignorert
+                            overstyrMuligRettFra = null,
+                            vurdertIBehandling = behandling.id,
+                            referanse = Kravreferanse.ny() // Ignorert
                         )
-                }
+                    )
             }
             .løsSykdom(sak.rettighetsperiode.fom)
             .løsBistand(sak.rettighetsperiode.fom)
@@ -326,41 +324,37 @@ class RettighetsperiodeFlytTest(val unleashGateway: KClass<UnleashGateway>) :
                 assertThat(åpneAvklaringsbehov).hasSize(2)
                 assertThat(åpneAvklaringsbehov.first().definisjon).isEqualTo(Definisjon.AVKLAR_SYKDOM)
 
-                if (unleashGateway.objectInstance!!.isEnabled(BehandlingsflytFeature.KravSteg)) {
-                    val kravGrunnlag = repositoryProvider.provide<KravRepository>().hentHvisEksisterer(behandling.id)
-                    assertThat(kravGrunnlag?.vurderinger).hasSize(1)
-                    assertThat(kravGrunnlag?.vurderinger?.first())
-                        .usingRecursiveComparison()
-                        .ignoringFields("opprettet")
-                        .ignoringFields("referanse")
-                        .isEqualTo(
-                            RelevantSøknadKrav(
-                                muligRettFra = rettighetsperiodeVurdering.first,
-                                søknadsdato = Søknadsdato(
-                                    årsak = SøknadsdatoÅrsak.SøknadMottatt,
-                                    dato = nå.toLocalDate(),
-                                    begrunnelse = "Automatisk vurdert"
-                                ),
-                                journalpostId = journalpostId,
-                                vurdertAv = Bruker("SAKSBEHANDLER"),
-                                begrunnelse = rettighetsperiodeVurdering.second,
-                                opprettet = Instant.now(), //Ignorert
-                                overstyrMuligRettFra = OverstyrMuligRettFra(
-                                    dato = rettighetsperiodeVurdering.first,
-                                    årsak = rettighetsperiodeVurdering.third.tilOverstyrMuligRettFraÅrsak(),
-                                    begrunnelse = "Var ikke i stand til å søke tidligere"
-                                ),
-                                vurdertIBehandling = behandling.id,
-                                referanse = Kravreferanse.ny() // Ignorert
-                            )
+                val kravGrunnlag = repositoryProvider.provide<KravRepository>().hentHvisEksisterer(behandling.id)
+                assertThat(kravGrunnlag?.vurderinger).hasSize(1)
+                assertThat(kravGrunnlag?.vurderinger?.first())
+                    .usingRecursiveComparison()
+                    .ignoringFields("opprettet")
+                    .ignoringFields("referanse")
+                    .isEqualTo(
+                        RelevantSøknadKrav(
+                            muligRettFra = rettighetsperiodeVurdering.first,
+                            søknadsdato = Søknadsdato(
+                                årsak = SøknadsdatoÅrsak.SøknadMottatt,
+                                dato = nå.toLocalDate(),
+                                begrunnelse = "Automatisk vurdert"
+                            ),
+                            journalpostId = journalpostId,
+                            vurdertAv = Bruker("SAKSBEHANDLER"),
+                            begrunnelse = rettighetsperiodeVurdering.second,
+                            opprettet = Instant.now(), //Ignorert
+                            overstyrMuligRettFra = OverstyrMuligRettFra(
+                                dato = rettighetsperiodeVurdering.first,
+                                årsak = rettighetsperiodeVurdering.third.tilOverstyrMuligRettFraÅrsak(),
+                                begrunnelse = "Var ikke i stand til å søke tidligere"
+                            ),
+                            vurdertIBehandling = behandling.id,
+                            referanse = Kravreferanse.ny() // Ignorert
                         )
-                    assertThat(kravGrunnlag?.gjeldendeVurderinger()).hasSize(1)
-                    assertThat(
-                        kravGrunnlag?.gjeldendeVurderinger()?.first()?.vurdertAv
-                    ).isEqualTo(Bruker("SAKSBEHANDLER"))
-
-                }
-
+                    )
+                assertThat(kravGrunnlag?.gjeldendeVurderinger()).hasSize(1)
+                assertThat(
+                    kravGrunnlag?.gjeldendeVurderinger()?.first()?.vurdertAv
+                ).isEqualTo(Bruker("SAKSBEHANDLER"))
             }
             .løsSykdom(nyStartDato)
             .løsBistand(nyStartDato)
@@ -419,7 +413,8 @@ class RettighetsperiodeFlytTest(val unleashGateway: KClass<UnleashGateway>) :
         val (underveisGrunnlagFørEndring, tilkjentYtelseFørEndring) = dataSource.transaction {
             val repositoryProvider = postgresRepositoryRegistry.provider(it)
             val behandlingService = BehandlingService(repositoryProvider, gatewayProvider)
-            val behandling = behandlingService.finnSisteGjeldendeEllerÅpneYtelsesbehandling(sak.id) ?: error("Fant ikke behandling")
+            val behandling =
+                behandlingService.finnSisteGjeldendeEllerÅpneYtelsesbehandling(sak.id) ?: error("Fant ikke behandling")
             val underveisGrunnlag = UnderveisRepositoryImpl(it).hent(behandling.id)
             val tilkjentYtelse =
                 TilkjentYtelseRepositoryImpl(it).hentHvisEksisterer(behandling.id) ?: error("Fant ikke tilkjent ytelse")

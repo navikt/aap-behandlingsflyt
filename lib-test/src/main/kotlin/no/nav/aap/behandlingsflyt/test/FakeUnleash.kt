@@ -87,7 +87,6 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.BarnetilleggSatsendring to true,
 
         // --- Krav ---
-        BehandlingsflytFeature.KravSteg to true,
         BehandlingsflytFeature.KravManuellVurdering to true,
         BehandlingsflytFeature.NyttKravPeriodiserteAvklaringsbehov to true,
 

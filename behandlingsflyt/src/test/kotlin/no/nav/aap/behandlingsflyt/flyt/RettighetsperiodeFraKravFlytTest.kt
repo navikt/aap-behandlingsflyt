@@ -32,7 +32,6 @@ class RettighetsperiodeFraKravFlytTest : AbstraktFlytOrkestratorTest(Avslag11_27
             assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                 .doesNotContain(Definisjon.VURDER_RETTIGHETSPERIODE)
         }
-        assertThat(unleashGateway().objectInstance!!.isEnabled(BehandlingsflytFeature.KravSteg)).isTrue()
     }
 
     @Test

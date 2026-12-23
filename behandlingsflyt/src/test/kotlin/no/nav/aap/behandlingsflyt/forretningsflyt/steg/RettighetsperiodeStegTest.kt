@@ -332,5 +332,5 @@ class RettighetsperiodeStegTest {
 }
 
 object KravManuellVurderingUnleash : FakeUnleashBaseWithDefaultDisabled(
-    listOf(BehandlingsflytFeature.KravSteg, BehandlingsflytFeature.KravManuellVurdering)
+    listOf(BehandlingsflytFeature.KravManuellVurdering)
 )
