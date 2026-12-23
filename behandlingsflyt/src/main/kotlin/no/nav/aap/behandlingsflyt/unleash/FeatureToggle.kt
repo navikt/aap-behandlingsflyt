@@ -52,9 +52,6 @@ enum class BehandlingsflytFeature(
     BackfillRedusertDagsats,
     VilkaarsoppsummeringForeslaaVedtak,
 
-    // -- Lovvalg
-    HentInnLovvalgRegisterdataForNyesteAktuelleKrav,
-
     // -- Forutgående medlemskap
     ForutgaaendeMedlemskapFraDelvurderinger,
     ;

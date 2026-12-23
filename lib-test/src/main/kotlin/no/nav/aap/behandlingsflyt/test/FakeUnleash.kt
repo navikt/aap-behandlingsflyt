@@ -109,7 +109,6 @@ object LokalUnleash : FakeUnleashBase(
         BehandlingsflytFeature.KunEnAktivKlagebehandling to true,
         BehandlingsflytFeature.KlagePaaTilbakekreving to true,
         BehandlingsflytFeature.DatadelingBehandlingVisning to true,
-        BehandlingsflytFeature.HentInnLovvalgRegisterdataForNyesteAktuelleKrav to true,
         BehandlingsflytFeature.ForutgaaendeMedlemskapFraDelvurderinger to false,
         BehandlingsflytFeature.OvergangUfoereBrevbygger to true,
         BehandlingsflytFeature.VilkaarsoppsummeringForeslaaVedtak to true,
