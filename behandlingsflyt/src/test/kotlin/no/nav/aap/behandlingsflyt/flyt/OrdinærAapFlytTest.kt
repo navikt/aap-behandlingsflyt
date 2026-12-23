@@ -228,22 +228,11 @@ class OrdinærAapFlytTest(val unleashGateway: KClass<UnleashGateway>) : Abstrakt
             ),
         ).medKontekst {
             assertThat(behandling.status()).isEqualTo(Status.UTREDES)
-
-            val unleash = unleashGateway.objectInstance!!
-            if (unleash.isEnabled(BehandlingsflytFeature.KravSteg)
-                && unleash.isDisabled(BehandlingsflytFeature.KravManuellVurdering)
-            ) {
-                assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
-                    .containsExactlyInAnyOrder(
-                        Definisjon.VURDER_KRAV,
-                        Definisjon.MANUELT_SATT_PÅ_VENT,
-                        Definisjon.AVKLAR_SYKDOM
-                    )
-            } else {
-                assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
-                    .containsExactlyInAnyOrder(Definisjon.MANUELT_SATT_PÅ_VENT, Definisjon.AVKLAR_SYKDOM)
-            }
-
+            assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
+                .containsExactlyInAnyOrder(
+                    Definisjon.MANUELT_SATT_PÅ_VENT,
+                    Definisjon.AVKLAR_SYKDOM
+                )
         }
     }
 }

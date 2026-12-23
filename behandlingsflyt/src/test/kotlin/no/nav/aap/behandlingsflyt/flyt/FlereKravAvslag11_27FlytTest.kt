@@ -272,7 +272,6 @@ class FlereKravAvslag11_27FlytTest : AbstraktFlytOrkestratorTest(FlereKravAvslag
 object FlereKravAvslag11_27FlytTestUnleash : FakeUnleashBaseWithDefaultDisabled(
     enabledFlags = listOf(
         BehandlingsflytFeature.IngenValidering,
-        BehandlingsflytFeature.KravSteg,
         BehandlingsflytFeature.KravManuellVurdering,
     )
 )
