@@ -2,11 +2,14 @@ package no.nav.aap.behandlingsflyt.flyt
 
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.SøknadUtenlandsoppholdLøsning
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.UtenlandsoppholdDto
+import no.nav.aap.behandlingsflyt.behandling.brev.BrevUtlederService
+import no.nav.aap.behandlingsflyt.behandling.brev.VedtakUtenlandsopphold
 import no.nav.aap.behandlingsflyt.behandling.brev.bestilling.TypeBrev
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingReferanse
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.SøknadUtenlandsoppholdV1
 import no.nav.aap.behandlingsflyt.kontrakt.steg.StegType
 import no.nav.aap.behandlingsflyt.repository.postgresRepositoryRegistry
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
@@ -15,8 +18,10 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingService
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
+import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.utenlandsopphold.SøknadOmUtenlandsoppholdRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -41,8 +46,9 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
     @Test
     fun `søknad om opphold i utlandet gir egen behandling som avsluttes etter vurdering og vedtaksbrev`() {
         val førstegangsbehandling = hentSisteOpprettedeBehandlingForSak(sak.id)
+        val mottattDato = 1 januar 2026
 
-        sak.sendInnSøknadUtenlandsopphold()
+        sak.sendInnSøknadUtenlandsopphold(mottattTidspunkt = mottattDato.atStartOfDay())
             .medKontekst {
                 assertThat(behandling.typeBehandling()).isEqualTo(TypeBehandling.Utenlandsopphold)
                 assertThat(behandling.referanse).isNotEqualTo(førstegangsbehandling.referanse)
@@ -56,6 +62,9 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
                 assertThat(behandling.aktivtSteg()).isEqualTo(StegType.BREV)
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .containsOnly(Definisjon.SKRIV_VEDTAKSBREV)
+                val brevbehov = hentBrevbehov()
+                assertThat(brevbehov.søknadMottattDato).isEqualTo(mottattDato)
+                assertThat(brevbehov.omsøkteOpphold).isEmpty()
             }
             .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
             .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }
@@ -66,7 +75,14 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
 
     @Test
     fun `delvis godkjenning av utenlandsopphold bruker brevmalen for delvis innvilgelse`() {
-        sak.sendInnSøknadUtenlandsopphold()
+        val mottattDato = 1 januar 2026
+        val søknad = SøknadUtenlandsoppholdV1(
+            mottattDato = mottattDato,
+            omsøkteOpphold = listOf(
+                SøknadUtenlandsoppholdV1.OmsøktOpphold("SWE", 1 januar 2026, 10 januar 2026)
+            )
+        )
+        sak.sendInnSøknadUtenlandsopphold(mottattTidspunkt = mottattDato.atStartOfDay(), søknad = søknad)
             .løsAvklaringsBehov(
                 løsning(
                     godkjente = listOf(opphold("SWE", 1, 5)),
@@ -77,6 +93,10 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
             .medKontekst {
                 assertThat(avklaringsbehovSomMåLøses.map { it.definisjon })
                     .containsOnly(Definisjon.SKRIV_VEDTAKSBREV)
+                val brevbehov = hentBrevbehov()
+                assertThat(brevbehov.søknadMottattDato).isEqualTo(mottattDato)
+                assertThat(brevbehov.omsøkteOpphold)
+                    .containsExactly(VedtakUtenlandsopphold.OmsøktOpphold("SWE", 1 januar 2026, 10 januar 2026))
             }
             .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_DELVIS_INNVILGELSE)
             .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }
@@ -186,6 +206,11 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
         prosesserBehandling(manuell)
         hentBehandling(manuell.referanse)
             .løsAvklaringsBehov(endring)
+            .medKontekst {
+                val brevbehov = hentBrevbehov()
+                assertThat(brevbehov.søknadMottattDato).isNull()
+                assertThat(brevbehov.omsøkteOpphold).isEmpty()
+            }
             .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_ENDRET_AVSLAG)
             .medKontekst {
                 assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET)
@@ -253,6 +278,12 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
 
     private fun opphold(land: String, fraDag: Int, tilDag: Int) =
         UtenlandsoppholdDto(land, LocalDate.of(2026, 1, fraDag), LocalDate.of(2026, 1, tilDag))
+
+    private fun BehandlingInfo.hentBrevbehov(): VedtakUtenlandsopphold {
+        val brevbehov = BrevUtlederService(repositoryProvider, gatewayProvider)
+            .utledBehovForMeldingOmVedtak(behandling.id, Periode(1 januar 2026, 31 januar 2026))
+        return brevbehov as VedtakUtenlandsopphold
+    }
 
     private fun hentGrunnlag(behandlingId: BehandlingId) = dataSource.transaction(readOnly = true) { connection ->
         postgresRepositoryRegistry.provider(connection).provide<SøknadOmUtenlandsoppholdRepository>()

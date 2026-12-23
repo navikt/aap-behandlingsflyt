@@ -35,6 +35,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Re
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Utfall
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårsresultatRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
+import no.nav.aap.behandlingsflyt.faktagrunnlag.dokument.MottattDokumentRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.dokument.KlagedokumentInformasjonUtleder
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.kontor.KlagebehandlingKontorRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.klage.klagebehandling.nay.KlagebehandlingNayRepository
@@ -61,6 +62,10 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.student.sykestipen
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrevRepository
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.InnsendingType
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.SøknadUtenlandsopphold
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.SøknadUtenlandsoppholdV0
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.SøknadUtenlandsoppholdV1
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
@@ -139,7 +144,8 @@ class BrevUtlederService(
     private val påklagetBehandlingRepository: PåklagetBehandlingRepository,
     private val tilbakekrevingRepository: TilbakekrevingRepository,
     private val vedtakService: VedtakService,
-    private val søknadOmUtenlandsoppholdRepository: SøknadOmUtenlandsoppholdRepository
+    private val søknadOmUtenlandsoppholdRepository: SøknadOmUtenlandsoppholdRepository,
+    private val mottattDokumentRepository: MottattDokumentRepository
 ) {
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         behandlingRepository = repositoryProvider.provide(),
@@ -181,7 +187,8 @@ class BrevUtlederService(
         påklagetBehandlingRepository = repositoryProvider.provide(),
         tilbakekrevingRepository = repositoryProvider.provide(),
         vedtakService = VedtakService(repositoryProvider, gatewayProvider),
-        søknadOmUtenlandsoppholdRepository = repositoryProvider.provide()
+        søknadOmUtenlandsoppholdRepository = repositoryProvider.provide(),
+        mottattDokumentRepository = repositoryProvider.provide()
     )
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -224,7 +231,22 @@ class BrevUtlederService(
 
             SøknadOmUtenlandsoppholdUtfall.SKAL_IKKE_VURDERES, null -> return null
         }
-        return VedtakUtenlandsopphold(typeBrev)
+        val søknad = mottattDokumentRepository
+            .hentDokumenterAvType(behandlingId, InnsendingType.SØKNAD_UTENLANDSOPPHOLD)
+            .singleOrNull()
+            ?.strukturerteData<SøknadUtenlandsopphold>()
+            ?.data
+
+        return when (søknad) {
+            is SøknadUtenlandsoppholdV1 -> VedtakUtenlandsopphold(
+                typeBrev,
+                søknad.mottattDato,
+                søknad.omsøkteOpphold.map { VedtakUtenlandsopphold.OmsøktOpphold(it.land, it.fom, it.tom) }
+            )
+
+            is SøknadUtenlandsoppholdV0 -> VedtakUtenlandsopphold(typeBrev, søknad.mottattDato, emptyList())
+            null -> VedtakUtenlandsopphold(typeBrev, null, emptyList())
+        }
     }
 
     private fun utledBrevbehovForFørstegangsbehandling(
