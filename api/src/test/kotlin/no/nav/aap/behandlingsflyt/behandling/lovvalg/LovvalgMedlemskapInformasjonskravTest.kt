@@ -44,16 +44,11 @@ import java.util.UUID
 
 @Fakes
 class LovvalgMedlemskapInformasjonskravTest {
-
-    object LovvalgInformasjonskravPå : FakeUnleashBaseWithDefaultDisabled(
-        listOf(BehandlingsflytFeature.HentInnLovvalgRegisterdataForNyesteAktuelleKrav)
-    )
-
     @Test
     fun `Skal hente inn inntekt for alle nye`() {
         val informasjonskrav = LovvalgMedlemskapInformasjonskrav.konstruer(
             inMemoryRepositoryProvider,
-            testGatewayProvider(LovvalgInformasjonskravPå::class)
+            testGatewayProvider()
         )
 
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025)
@@ -82,7 +77,7 @@ class LovvalgMedlemskapInformasjonskravTest {
     fun `Skal hente inn inntekt kun for nyeste vedtatte krav dersom ingen endring i eksisterende krav`() {
         val informasjonskrav = LovvalgMedlemskapInformasjonskrav.konstruer(
             inMemoryRepositoryProvider,
-            testGatewayProvider(LovvalgInformasjonskravPå::class)
+            testGatewayProvider()
         )
 
         val (sak, førstegangsbehandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025)
@@ -159,7 +154,7 @@ class LovvalgMedlemskapInformasjonskravTest {
     fun `Skal hente inn inntekt for alle vedtatte krav som har endret dato`() {
         val informasjonskrav = LovvalgMedlemskapInformasjonskrav.konstruer(
             inMemoryRepositoryProvider,
-            testGatewayProvider(LovvalgInformasjonskravPå::class)
+            testGatewayProvider()
         )
 
         val (sak, førstegangsbehandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025)
@@ -216,7 +211,7 @@ class LovvalgMedlemskapInformasjonskravTest {
     fun `Det skal ikke hentes inn data for gjenopptak etter stans`() {
         val informasjonskrav = LovvalgMedlemskapInformasjonskrav.konstruer(
             inMemoryRepositoryProvider,
-            testGatewayProvider(LovvalgInformasjonskravPå::class)
+            testGatewayProvider()
         )
 
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025)
@@ -251,7 +246,7 @@ class LovvalgMedlemskapInformasjonskravTest {
     fun `Tom inntektsliste for en dato to ganger på rad skal ikke gi endring`() {
         val informasjonskrav = LovvalgMedlemskapInformasjonskrav.konstruer(
             inMemoryRepositoryProvider,
-            testGatewayProvider(LovvalgInformasjonskravPå::class)
+            testGatewayProvider()
         )
 
         val (sak, behandling) = opprettInMemorySakOgBehandling(søknadsdato = 1 mars 2025)

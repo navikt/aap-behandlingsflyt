@@ -61,7 +61,6 @@ class LovvalgMedlemskapInformasjonskrav internal constructor(
         val datoerSomInntektSkalHentesIForholdTil: Set<LocalDate>,
         val kravViKreverVurderingFor: List<StønadsperiodeVurdering>,
         val eksisterendeData: LovvalgMedlemskapGrunnlag?,
-        val skalHentePerKrav: Boolean
     ) : InformasjonskravInput
 
     data class LovvalgRegisterData(
@@ -107,9 +106,6 @@ class LovvalgMedlemskapInformasjonskrav internal constructor(
             ),
             kravViKreverVurderingFor = relevanteKrav,
             eksisterendeData = eksisterendeData,
-            skalHentePerKrav = unleashGateway.isEnabled(
-                BehandlingsflytFeature.HentInnLovvalgRegisterdataForNyesteAktuelleKrav
-            )
         )
     }
 
@@ -151,7 +147,7 @@ class LovvalgMedlemskapInformasjonskrav internal constructor(
         val medlemskapPerioderFuture = CompletableFuture
             .supplyAsync(withMdc { medlemskapGateway.innhent(sak.person, sak.rettighetsperiode) }, executor)
 
-        val inntektGrunnlagFutures = if (input.skalHentePerKrav) {
+        val inntektGrunnlagFutures =
             datoerSomInntektSkalHentesIForholdTil.map { dato ->
                 Pair(dato, CompletableFuture.supplyAsync(withMdc {
                     innhentAInntekt(
@@ -161,14 +157,6 @@ class LovvalgMedlemskapInformasjonskrav internal constructor(
                     )
                 }, executor))
             }
-        } else {
-            listOf(
-                Pair(
-                    sak.rettighetsperiode.fom,
-                    CompletableFuture.supplyAsync(withMdc { innhentAInntektGrunnlag(sak) }, executor)
-                )
-            )
-        }
 
         val medlemskapPerioder = medlemskapPerioderFuture.get()
 
