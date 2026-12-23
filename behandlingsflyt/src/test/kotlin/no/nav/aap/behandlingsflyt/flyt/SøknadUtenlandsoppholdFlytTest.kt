@@ -64,7 +64,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
                     .containsOnly(Definisjon.SKRIV_VEDTAKSBREV)
                 val brevbehov = hentBrevbehov()
                 assertThat(brevbehov.søknadMottattDato).isEqualTo(mottattDato)
-                assertThat(brevbehov.omsøkteOpphold).isEmpty()
+                assertThat(brevbehov.søkteOpphold).isEmpty()
             }
             .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_INNVILGELSE)
             .medKontekst { assertThat(behandling.status()).isEqualTo(Status.AVSLUTTET) }
@@ -95,7 +95,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
                     .containsOnly(Definisjon.SKRIV_VEDTAKSBREV)
                 val brevbehov = hentBrevbehov()
                 assertThat(brevbehov.søknadMottattDato).isEqualTo(mottattDato)
-                assertThat(brevbehov.omsøkteOpphold)
+                assertThat(brevbehov.søkteOpphold)
                     .containsExactly(VedtakUtenlandsopphold.SøktOpphold("SWE", 1 januar 2026, 10 januar 2026))
             }
             .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_DELVIS_INNVILGELSE)
@@ -209,7 +209,7 @@ class SøknadUtenlandsoppholdFlytTest : AbstraktFlytOrkestratorSnapshotTest(Alle
             .medKontekst {
                 val brevbehov = hentBrevbehov()
                 assertThat(brevbehov.søknadMottattDato).isNull()
-                assertThat(brevbehov.omsøkteOpphold).isEmpty()
+                assertThat(brevbehov.søkteOpphold).isEmpty()
             }
             .løsVedtaksbrev(TypeBrev.UTENLANDSOPPHOLD_ENDRET_AVSLAG)
             .medKontekst {
