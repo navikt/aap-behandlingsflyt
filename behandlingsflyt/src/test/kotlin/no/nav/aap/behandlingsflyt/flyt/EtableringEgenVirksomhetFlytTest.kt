@@ -29,6 +29,7 @@ class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskrud
                 EtableringEgenVirksomhetLøsning(
                     listOf(
                         EtableringEgenVirksomhetLøsningDto(
+                            versjon = EtableringVersjon.V1,
                             begrunnelse = "meee",
                             fom = sak.rettighetsperiode.fom.plusDays(1),
                             tom = null,
@@ -38,24 +39,13 @@ class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskrud
                             virksomhetErNy = true,
                             brukerEierVirksomheten = EierVirksomhet.EIER_MINST_50_PROSENT,
                             kanFøreTilSelvforsørget = true,
-                            utviklingsPerioder = listOf(
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusDays(1),
-                                    sak.rettighetsperiode.fom.plusDays(4)
-                                ),
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusDays(2),
-                                    sak.rettighetsperiode.fom.plusDays(3)
-                                )
-                            ),
-                            oppstartsPerioder = listOf(
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusMonths(5),
-                                    sak.rettighetsperiode.fom.plusMonths(6)
-                                )
-                            )
+                            fase = EtableringFase.UTVIKLING,
+                            erRegistrertINødvendigeOffentligeRegister = null,
+                            jobberBrukerAktivMedVirksomheten = true
                         ),
+                        // Ikke oppfylt vurdering
                         EtableringEgenVirksomhetLøsningDto(
+                            versjon = EtableringVersjon.V1,
                             begrunnelse = "meee",
                             fom = sak.rettighetsperiode.fom.plusMonths(1),
                             tom = null,
@@ -65,18 +55,9 @@ class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskrud
                             virksomhetErNy = false,
                             brukerEierVirksomheten = EierVirksomhet.EIER_MINST_50_PROSENT,
                             kanFøreTilSelvforsørget = true,
-                            utviklingsPerioder = listOf(
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusMonths(1),
-                                    sak.rettighetsperiode.fom.plusMonths(2)
-                                )
-                            ),
-                            oppstartsPerioder = listOf(
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusMonths(3),
-                                    sak.rettighetsperiode.fom.plusMonths(4)
-                                )
-                            )
+                            erRegistrertINødvendigeOffentligeRegister = true,
+                            jobberBrukerAktivMedVirksomheten = true,
+                            fase = null
                         )
                     )
                 )
@@ -136,51 +117,35 @@ class EtableringEgenVirksomhetFlytTest : AbstraktFlytOrkestratorTest(AlleAvskrud
             .løsAvklaringsBehov(
                 EtableringEgenVirksomhetLøsning(
                     listOf(
+                        // Oppfylt
                         EtableringEgenVirksomhetLøsningDto(
+                            versjon = EtableringVersjon.V1,
                             begrunnelse = "meee",
                             fom = sak.rettighetsperiode.fom.plusDays(1),
                             tom = null,
                             virksomhetNavn = "peppas peppers",
                             orgNr = null,
                             foreliggerFagligVurdering = true,
+                            fase = EtableringFase.UTVIKLING,
+                            jobberBrukerAktivMedVirksomheten = true,
                             virksomhetErNy = true,
                             brukerEierVirksomheten = EierVirksomhet.EIER_MINST_50_PROSENT,
                             kanFøreTilSelvforsørget = true,
-                            utviklingsPerioder = listOf(
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusDays(1),
-                                    sak.rettighetsperiode.fom.plusDays(4)
-                                )
-                            ),
-                            oppstartsPerioder = listOf(
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusMonths(5),
-                                    sak.rettighetsperiode.fom.plusMonths(6)
-                                )
-                            )
                         ),
+                        // Ikke oppfylt
                         EtableringEgenVirksomhetLøsningDto(
+                            versjon = EtableringVersjon.V1,
                             begrunnelse = "meee",
                             fom = sak.rettighetsperiode.fom.plusMonths(1),
                             tom = null,
                             virksomhetNavn = "peppas peppers",
                             orgNr = null,
                             foreliggerFagligVurdering = true,
+                            fase = null,
                             virksomhetErNy = false,
+                            jobberBrukerAktivMedVirksomheten = true,
                             brukerEierVirksomheten = EierVirksomhet.EIER_MINST_50_PROSENT,
                             kanFøreTilSelvforsørget = true,
-                            utviklingsPerioder = listOf(
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusMonths(1),
-                                    sak.rettighetsperiode.fom.plusMonths(2)
-                                )
-                            ),
-                            oppstartsPerioder = listOf(
-                                Periode(
-                                    sak.rettighetsperiode.fom.plusMonths(3),
-                                    sak.rettighetsperiode.fom.plusMonths(4)
-                                )
-                            )
                         )
                     )
                 )

@@ -4,7 +4,6 @@ import no.nav.aap.bistandsbehov.Bistandsvurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Sykdomsvurdering
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgBehandling
-import no.nav.aap.behandlingsflyt.help.opprettInMemorySakOgRevurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EierVirksomhet
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringEgenVirksomhetVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.avsluttUtviklingVedFørsteOppstart
@@ -12,15 +11,16 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirk
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.EtableringVersjon
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.perioderForFase
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.somFasetidslinje
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.tellDager
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.etableringegenvirksomhet.tilNyttFormat
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
-import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.behandlingsflyt.test.august
+import no.nav.aap.behandlingsflyt.test.februar
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBistandRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryEtableringEgenVirksomRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomRepository
+import no.nav.aap.behandlingsflyt.test.januar
+import no.nav.aap.behandlingsflyt.test.juli
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
@@ -112,22 +112,16 @@ class EtableringEgenVirksomhetServiceTest {
         val utvikling = fasevurdering(EtableringFase.UTVIKLING, 2 januar 2026, 31 januar 2026)
         val oppstart = fasevurdering(EtableringFase.OPPSTART, 10 januar 2026, 20 januar 2026)
             .copy(vurdertIBehandling = BehandlingId(2L), opprettet = Instant.parse("2026-01-02T00:00:00Z"))
-        val legacyUtvikling = utvikling.copy(
-            fase = null,
-            versjon = EtableringVersjon.V0,
-            utviklingsPerioder = listOf(Periode(2 januar 2026, 31 januar 2026)),
-        )
 
-        listOf(utvikling, legacyUtvikling).forEach { arvet ->
-            val vurderinger = listOf(arvet, oppstart)
-            val tidslinje = vurderinger.somFasetidslinje()
+        val vurderinger = listOf(utvikling, oppstart)
+        val tidslinje = vurderinger.somFasetidslinje()
 
-            assertThat(tidslinje.perioderForFase(EtableringFase.UTVIKLING))
-                .containsExactly(Periode(2 januar 2026, 9 januar 2026))
-            assertThat(tidslinje.perioderForFase(EtableringFase.OPPSTART))
-                .containsExactly(Periode(10 januar 2026, 20 januar 2026))
-            assertThat(arvet.tom).isEqualTo(31 januar 2026)
-        }
+        assertThat(tidslinje.perioderForFase(EtableringFase.UTVIKLING))
+            .containsExactly(Periode(2 januar 2026, 9 januar 2026))
+        assertThat(tidslinje.perioderForFase(EtableringFase.OPPSTART))
+            .containsExactly(Periode(10 januar 2026, 20 januar 2026))
+        assertThat(utvikling.tom).isEqualTo(31 januar 2026)
+
     }
 
     @Test
@@ -158,12 +152,7 @@ class EtableringEgenVirksomhetServiceTest {
         val utvikling = fasevurdering(EtableringFase.UTVIKLING, fom.plusDays(6), fom.plusDays(10))
             .copy(vurdertIBehandling = behandling.id)
         val vurderinger = listOf(oppstart, utvikling)
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository,
-        )
+        val service = etableringEgenVirksomhetService()
 
         assertThat(vurderinger.somFasetidslinje().perioderForFase(EtableringFase.UTVIKLING))
             .containsExactly(Periode(utvikling.fom, requireNotNull(utvikling.tom)))
@@ -172,44 +161,44 @@ class EtableringEgenVirksomhetServiceTest {
     }
 
     @Test
-    fun `kvoter inkluderer migrerte vurderinger fra forrige behandling`() {
-        val (_, forrige, behandling) = opprettInMemorySakOgRevurdering()
-        oppfyllSykdomOgBistand(behandling)
-        val periode = Periode(LocalDate.now().plusDays(1), LocalDate.now().plusDays(200))
-        val gammel = EtableringEgenVirksomhetVurdering(
-            begrunnelse = "Historisk vurdering",
-            virksomhetNavn = "Virksomhet",
-            foreliggerFagligVurdering = true,
-            virksomhetErNy = true,
-            brukerEierVirksomheten = EierVirksomhet.EIER_MINST_50_PROSENT,
-            kanFøreTilSelvforsørget = true,
-            utviklingsPerioder = listOf(periode),
-            oppstartsPerioder = emptyList(),
-            vurdertAv = Bruker("Z123456"),
-            opprettet = Instant.now(),
-            vurdertIBehandling = forrige.id,
-            fom = periode.fom,
-            tom = periode.tom,
-            fase = null,
-            erRegistrertINødvendigeOffentligeRegister = null,
-            jobberBrukerAktivMedVirksomheten = null,
-            versjon = EtableringVersjon.V0,
-        )
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository,
-        )
-        val forventet = VirksomhetEtableringResultat.Ugyldig.OverstigerKvoter(
-            EtableringFase.UTVIKLING, listOf(gammel).tellDager { it.utviklingsPerioder }
-        )
-        assertThat(forventet.brukteDager).isGreaterThan(131)
+    fun `flere nye utviklingsvurderinger uten tom deler samme kvote`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
+        oppfyllSykdomOgBistand(behandling, 1 januar 2026)
+        val første = fasevurdering(EtableringFase.UTVIKLING, 2 januar 2026, null)
+            .copy(vurdertIBehandling = behandling.id)
+        val neste = fasevurdering(EtableringFase.UTVIKLING, 2 februar 2026, null)
+            .copy(vurdertIBehandling = behandling.id)
+        val service = etableringEgenVirksomhetService()
 
-        listOf(listOf(gammel), listOf(gammel).tilNyttFormat()).forEach { vurderinger ->
-            InMemoryEtableringEgenVirksomRepository.lagre(forrige.id, vurderinger)
-            assertThat(service.beregnOgValider(behandling.id, emptyList())).isEqualTo(forventet)
-        }
+        assertThat(service.beregnOgValider(behandling.id, listOf(første, neste)))
+            .isEqualTo(
+                VirksomhetEtableringResultat.Gyldig(
+                    EtableringEgenVirksomhetService.Beregning(
+                        listOf(
+                            første.copy(tom = 1 februar 2026),
+                            neste.copy(tom = 5 juli 2026),
+                        )
+                    )
+                )
+            )
+    }
+
+    @Test
+    fun `oppbrukt kvote teller bare dagene i den beregnede perioden`() {
+        val (_, behandling) = opprettInMemorySakOgBehandling(1 januar 2026)
+        val første = fasevurdering(EtableringFase.UTVIKLING, 2 januar 2026, null)
+            .copy(vurdertIBehandling = behandling.id)
+        val neste = fasevurdering(EtableringFase.UTVIKLING, 3 august 2026, null)
+            .copy(vurdertIBehandling = behandling.id)
+        val service = etableringEgenVirksomhetService()
+
+        assertThat(service.beregnOgValider(behandling.id, listOf(første, neste)))
+            .isEqualTo(
+                VirksomhetEtableringResultat.Ugyldig.OverstigerKvoter(
+                    EtableringFase.UTVIKLING,
+                    brukteDager = 151,
+                )
+            )
     }
 
     @Test
@@ -217,12 +206,7 @@ class EtableringEgenVirksomhetServiceTest {
         val (_, behandling) = opprettInMemorySakOgBehandling(LocalDate.now())
         oppfyllSykdomOgBistand(behandling)
 
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository
-        )
+        val service = etableringEgenVirksomhetService()
 
         val res = service.beregnOgValider(behandling.id, emptyList())
 
@@ -233,12 +217,7 @@ class EtableringEgenVirksomhetServiceTest {
     fun `tom liste av vurderinger gyldig, også når sykdom og bistand ikke er oppfylt`() {
         val (_, behandling) = opprettInMemorySakOgBehandling(LocalDate.now())
 
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository
-        )
+        val service = etableringEgenVirksomhetService()
 
         val res = service.beregnOgValider(behandling.id, emptyList())
 
@@ -300,12 +279,7 @@ class EtableringEgenVirksomhetServiceTest {
             )
         )
 
-        val service = EtableringEgenVirksomhetService(
-            InMemoryEtableringEgenVirksomRepository,
-            InMemoryBehandlingRepository,
-            InMemoryBistandRepository,
-            InMemorySykdomRepository
-        )
+        val service = etableringEgenVirksomhetService()
 
         val ikkeVurderbarePerioder = service.utledIkkeVurderbarePerioder(behandling.id)
 
@@ -337,13 +311,13 @@ class EtableringEgenVirksomhetServiceTest {
         versjon = EtableringVersjon.V1,
     )
 
-    private fun oppfyllSykdomOgBistand(behandling: Behandling) {
+    private fun oppfyllSykdomOgBistand(behandling: Behandling, fom: LocalDate = LocalDate.now()) {
         InMemorySykdomRepository.lagre(
             behandling.id, listOf(
                 Sykdomsvurdering(
                     begrunnelse = "...",
-                    vurderingenGjelderFra = LocalDate.now(),
-                    vurderingenGjelderTil = LocalDate.now().plusMonths(6),
+                    vurderingenGjelderFra = fom,
+                    vurderingenGjelderTil = fom.plusMonths(6),
                     harSkadeSykdomEllerLyte = true,
                     erSkadeSykdomEllerLyteVesentligdel = true,
                     erNedsettelseIArbeidsevneMerEnnHalvparten = true,
@@ -367,8 +341,8 @@ class EtableringEgenVirksomhetServiceTest {
                     overgangBegrunnelse = null,
                     skalVurdereAapIOvergangTilArbeid = false,
                     vurdertAv = Bruker("saks"),
-                    fom = LocalDate.now(),
-                    tom = LocalDate.now().plusMonths(6),
+                    fom = fom,
+                    tom = fom.plusMonths(6),
                     opprettet = Instant.now(),
                     vurdertIBehandling = behandling.id
                 )
@@ -377,3 +351,11 @@ class EtableringEgenVirksomhetServiceTest {
     }
 
 }
+
+
+private fun etableringEgenVirksomhetService(): EtableringEgenVirksomhetService = EtableringEgenVirksomhetService(
+    InMemoryEtableringEgenVirksomRepository,
+    InMemoryBehandlingRepository,
+    InMemoryBistandRepository,
+    InMemorySykdomRepository,
+)
