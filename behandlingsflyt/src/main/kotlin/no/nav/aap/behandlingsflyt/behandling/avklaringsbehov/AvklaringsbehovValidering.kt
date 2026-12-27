@@ -1,12 +1,13 @@
 package no.nav.aap.behandlingsflyt.behandling.avklaringsbehov
 
 import no.nav.aap.behandlingsflyt.behandling.avklaringsbehov.løsning.PeriodisertAvklaringsbehovLøsning
-import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.vilkårstyper
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.PeriodisertVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.VurderingsPunkt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.gjeldendeVurderinger
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeTidslinjeService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeVurdering
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.FlytKontekst
@@ -34,7 +35,24 @@ class AvklaringsbehovValidering(
     private val sakRepository: SakRepository = repositoryProvider.provide()
     private val kravRepository: KravRepository = repositoryProvider.provide()
     private val stønadsperiodeRepository: StønadsperiodeRepository = repositoryProvider.provide()
+    private val stønadsperiodeTidslinjeService = StønadsperiodeTidslinjeService(repositoryProvider)
 
+    /**
+     * Ikke-periodisert motstykke til [nårKravHarLøsning]: der dagens stønadsperiodetidslinje har en ny stønadsperiode
+     * som krever ny vurdering av [definisjon] siden [vurdering] ble gjort.
+     */
+    fun nårNyStønadsperiodeSidenVurdering(
+        definisjon: Definisjon,
+        vurdering: VurderingsPunkt,
+        kontekst: FlytKontekst,
+    ): Tidslinje<Boolean> {
+        return stønadsperiodeTidslinjeService.nårNyStønadsperiodeSidenVurdering(
+            behandlingId = kontekst.behandlingId,
+            forrigeBehandlingId = kontekst.forrigeBehandlingId,
+            vurdering = vurdering,
+            definisjon = definisjon,
+        )
+    }
     fun validerPerioder(
         bruker: Bruker,
         avklaringsbehovene: Avklaringsbehovene,
@@ -153,12 +171,8 @@ class AvklaringsbehovValidering(
         return when (stønadsperiodeVurdering.relevantKravType) {
             RelevantKravType.NY_STØNADSPERIODE, RelevantKravType.MIGRERT_STØNADSPERIODE -> harVurderingForKrav(gjeldendeVurderinger, kravPeriode)
 
-            is RelevantKravType.GJENOPPTAK_ETTER_STANS -> {
-                val stansensVilkår = stønadsperiodeVurdering.relevantKravType.gjennopptakEtter.flatMap { it.vilkårstyper } .toSet()
-                    .map { it.kontraktversjon }.toSet()
-                val definisjonensVilkår = setOfNotNull(definisjon.vurdererVilkår)
-                stansensVilkår.disjoint(definisjonensVilkår)
-            }
+            is RelevantKravType.GJENOPPTAK_ETTER_STANS ->
+                !stønadsperiodeVurdering.relevantKravType.stansetPå(definisjon)
 
             RelevantKravType.GJENINNTREDEN_ETTER_OPPHØR -> !definisjon.måRevurderesEtterOpphør || harVurderingForKrav(
                 gjeldendeVurderinger,
@@ -175,8 +189,4 @@ class AvklaringsbehovValidering(
     ): Boolean = gjeldendeVurderinger.segmenter().any { (vurderingPeriode, _) ->
         kravPeriode.inneholder(vurderingPeriode.fom)
     }
-}
-
-fun <A> Set<A>.disjoint(other: Set<A>): Boolean {
-    return this.intersect(other).isEmpty()
 }

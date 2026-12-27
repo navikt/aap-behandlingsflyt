@@ -4,6 +4,7 @@ import no.nav.aap.komponenter.tidslinje.Tidslinje
 import no.nav.aap.komponenter.tidslinje.somTidslinje
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Tid
+import java.time.Instant
 import kotlin.collections.filterIsInstance
 
 data class KravGrunnlag(
@@ -11,6 +12,11 @@ data class KravGrunnlag(
 ) {
     fun gjeldendeVurderinger(): Set<KravVurdering> {
         return vurderinger.gjeldendeVurderinger()
+    }
+
+    /** Kravgrunnlaget slik det så ut da [tidspunkt] var, med bare vurderinger opprettet til og med [tidspunkt]. */
+    fun vedTidspunkt(tidspunkt: Instant): KravGrunnlag {
+        return KravGrunnlag(vurderinger.filter { it.opprettet <= tidspunkt }.toSet())
     }
 
     /** Alle gjeldende relevante krav, både fra søknad og fra migrering. */

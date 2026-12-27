@@ -5,6 +5,7 @@ import no.nav.aap.behandlingsflyt.behandling.søknad.TrukketSøknadService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.VilkårsresultatRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.delvurdering.vilkårsresultat.Vilkårtype
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.PeriodisertVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.VurderingsPunkt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.GradBehov
@@ -75,6 +76,56 @@ class AvklaringsbehovService(
             tilbakestillGrunnlag = tilbakestillGrunnlag,
             kontekst = kontekst
         )
+    }
+
+    /**
+     * Som [oppdaterAvklaringsbehovMedGrad], men for en ikke-periodisert vurdering som også må gjøres på nytt
+     * når det er kommet en ny stønadsperiode etter at vurderingen ble gjort.
+     *
+     * Et behov som allerede har en løsning gjenåpnes når dagens stønadsperiodetidslinje har et segment med annen
+     * kravreferanse enn da vurderingen ble gjort, og typen krav krever ny vurdering av [definisjon]
+     * (se [no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType.kreverNyVurdering]).
+     * Behovet opprettes ikke av dette alene: [behov] avgjør fortsatt om vedtaket trenger en vurdering.
+     *
+     * @param gjeldendeVurdering Når og hvordan stegets gjeldende vurdering ble gjort. `null` når det ikke finnes
+     * noen vurdering ennå, eller tidspunktet er ukjent. Da regnes kravet som uendret.
+     */
+    fun oppdaterAvklaringsbehovMedKravendring(
+        definisjon: Definisjon,
+        behov: () -> Behov,
+        erTilstrekkeligVurdert: () -> Boolean,
+        tilbakestillGrunnlag: () -> Unit,
+        gjeldendeVurdering: () -> VurderingsPunkt?,
+        kontekst: FlytKontekstMedPerioder
+    ) {
+        oppdaterAvklaringsbehov(
+            definisjon,
+            behov = behov,
+            perioderSomIkkeErTilstrekkeligVurdert = { null },
+            perioderVedtaketBehøverVurdering = { null },
+            erTilstrekkeligVurdert = erTilstrekkeligVurdert,
+            tilbakestillGrunnlag = tilbakestillGrunnlag,
+            kravErEndretSidenVurdering = { erNyStønadsperiodeSidenVurdering(definisjon, gjeldendeVurdering(), kontekst) },
+            kontekst = kontekst
+        )
+    }
+
+    private fun erNyStønadsperiodeSidenVurdering(
+        definisjon: Definisjon,
+        vurdering: VurderingsPunkt?,
+        kontekst: FlytKontekstMedPerioder
+    ): Boolean {
+        if (vurdering == null) {
+            return false
+        }
+        return avklaringsbehovValidering.nårNyStønadsperiodeSidenVurdering(
+            definisjon,
+            vurdering,
+            kontekst.tilFlytKontekst()
+        )
+            .begrensetTil(kontekst.rettighetsperiode)
+            .segmenter()
+            .any { it.verdi }
     }
 
     @Deprecated("Bruk oppdater")
@@ -176,7 +227,9 @@ class AvklaringsbehovService(
          *   uansett i denne callbacken.
          */
         tilbakestillGrunnlag: () -> Unit,
-        kontekst: FlytKontekstMedPerioder
+        kontekst: FlytKontekstMedPerioder,
+        /** Er det kommet ny stønadsperiode siden vurderingen ble gjort? Gjenåpner et behov som har en løsning. */
+        kravErEndretSidenVurdering: () -> Boolean = { false },
     ) {
         require(definisjon.løsesISteg != StegType.UDEFINERT)
         val avklaringsbehovene = avklaringsbehovRepository.hentAvklaringsbehovene(kontekst.behandlingId)
@@ -189,6 +242,7 @@ class AvklaringsbehovService(
                 kontekst,
                 avklaringsbehov
             ) || !(erTilstrekkeligVurdert() || perioderSomIkkeErTilstrekkeligVurdert()?.isEmpty() == true)
+                    || kravErEndretSidenVurdering()
         }
         val behov = behov()
         if (behov != Behov.INGEN_BEHOV) {
