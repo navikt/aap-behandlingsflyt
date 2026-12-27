@@ -22,6 +22,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.lovvalgmedlemskap.utenlandsoppho
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.PersonopplysningForutgåendeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.NyeStønadsperioder
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.RelevantKravType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.stønadsperiode.StønadsperiodeRepository
 import no.nav.aap.behandlingsflyt.flyt.steg.BehandlingSteg
@@ -63,6 +64,7 @@ class VurderForutgåendeMedlemskapSteg private constructor(
     private val arenaMigreringService: ArenaMigreringService,
     private val unleashGateway: UnleashGateway,
 ) : BehandlingSteg, AvklaringsbehovMetadataUtleder, MigrerVurderingFraArena {
+    private val kravsjekk = NyeStønadsperioder(kravRepository, stønadsperiodeRepository)
 
     constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         vilkårsresultatRepository = repositoryProvider.provide(),
@@ -229,10 +231,30 @@ class VurderForutgåendeMedlemskapSteg private constructor(
         val grunnlag = hentGrunnlag(kontekst.sakId, kontekst.behandlingId)
         val relevantTidslinje = nårVurderingErRelevant(kontekst)
         val automatiskVilkårsvurderingLovvalg = automatiskOppfylt(kontekst, grunnlag)
-        val manuelleVurderinger = grunnlag.gjeldendeManuelleVurderinger()
+        val manuelleVurderinger = grunnlag.gjeldendeManuelleVurderinger().orEmpty()
 
-        return Tidslinje.map3(relevantTidslinje, manuelleVurderinger.orEmpty(), automatiskVilkårsvurderingLovvalg) { relevant, manuellVurdering, automatiskVurdering ->
+        val manglerManuellVurdering = Tidslinje.map3(relevantTidslinje, manuelleVurderinger, automatiskVilkårsvurderingLovvalg) { relevant, manuellVurdering, automatiskVurdering ->
             relevant == true && manuellVurdering == null && automatiskVurdering != true
+        }
+
+        // En manuell vurdering fra et tidligere krav gjelder til Tid.MAKS og dekker dermed også en ny stønadsperiode.
+        // Den nye stønadsperioden må ha en egen vurdering, med mindre den er automatisk oppfylt.
+        val nyeStønadsperioder = kravsjekk.sidenForrigeBehandling(
+            behandlingId = kontekst.behandlingId,
+            forrigeBehandlingId = kontekst.forrigeBehandlingId,
+            rettighetsperiode = kontekst.rettighetsperiode,
+            definisjon = Definisjon.AVKLAR_FORUTGÅENDE_MEDLEMSKAP,
+        )
+        val manglerVurderingForNyStønadsperiode = Tidslinje.map3(
+            relevantTidslinje,
+            automatiskVilkårsvurderingLovvalg,
+            kravsjekk.udekketAvManuellVurdering(nyeStønadsperioder, manuelleVurderinger),
+        ) { relevant, automatiskVurdering, udekket ->
+            relevant == true && automatiskVurdering != true && udekket == true
+        }
+
+        return Tidslinje.map2(manglerManuellVurdering, manglerVurderingForNyStønadsperiode) { a, b ->
+            a == true || b == true
         }.filter { it.verdi }.perioder().toSet()
     }
 
