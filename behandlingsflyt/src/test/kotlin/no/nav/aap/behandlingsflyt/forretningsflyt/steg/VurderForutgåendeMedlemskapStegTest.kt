@@ -152,6 +152,22 @@ class VurderForutgåendeMedlemskapStegTest {
 
     @Test
     fun `Med delvurderinger fra toggle gir lagrede delvurderinger oppfylt og avklaringsbehov for riktige perioder`() {
+        val (sak, behandling, andreKrav) = revurderingMedAndreKrav(RelevantKravType.MIGRERT_STØNADSPERIODE)
+
+        assertAndreKravKreverVurdering(sak, behandling, andreKrav)
+    }
+
+    @Test
+    fun `Med delvurderinger fra toggle krever gjeninntreden etter opphør ny automatisk vurdering og avklaringsbehov`() {
+        val (sak, behandling, andreKrav) = revurderingMedAndreKrav(RelevantKravType.GJENINNTREDEN_ETTER_OPPHØR)
+
+        assertAndreKravKreverVurdering(sak, behandling, andreKrav)
+    }
+
+    private data class RevurderingMedAndreKrav(val sak: Sak, val behandling: Behandling, val andreKrav: LocalDate)
+
+    /** Første krav er automatisk oppfylt i forrige behandling og gjenbrukes. Revurderingen kjører steget. */
+    private fun revurderingMedAndreKrav(andreKravType: RelevantKravType): RevurderingMedAndreKrav {
         val steg = VurderForutgåendeMedlemskapSteg(
             inMemoryRepositoryProvider,
             testGatewayProvider(DelvurderingerPåskruddUnleash::class)
@@ -173,9 +189,8 @@ class VurderForutgåendeMedlemskapStegTest {
         stønadsperioder(
             behandling,
             1 januar 2025 to RelevantKravType.NY_STØNADSPERIODE,
-            andreKrav to RelevantKravType.MIGRERT_STØNADSPERIODE,
+            andreKrav to andreKravType,
         )
-        // Første krav ble vurdert som automatisk oppfylt i forrige behandling og gjenbrukes
         InMemoryForutgåendeDelvurderingRepository.lagre(
             forrigeBehandling.id,
             listOf(
@@ -190,6 +205,10 @@ class VurderForutgåendeMedlemskapStegTest {
 
         steg.utfør(kontekst(sak, behandling, VurderingType.REVURDERING))
 
+        return RevurderingMedAndreKrav(sak, behandling, andreKrav)
+    }
+
+    private fun assertAndreKravKreverVurdering(sak: Sak, behandling: Behandling, andreKrav: LocalDate) {
         assertThat(medlemskapPerioder(behandling)).containsExactly(
             Periode(sak.rettighetsperiode.fom, andreKrav.minusDays(1)) to Utfall.OPPFYLT,
             Periode(andreKrav, sak.rettighetsperiode.tom) to Utfall.IKKE_VURDERT,
@@ -268,8 +287,8 @@ class VurderForutgåendeMedlemskapStegTest {
                 vurdertIBehandling = behandling.id,
                 vurdertAv = SYSTEMBRUKER,
                 begrunnelse = "Test",
-                harHattOrdinærSiste52Uker = false,
-                harGjenværendeKvote = false,
+                harHattOrdinærSiste52Uker = type == RelevantKravType.GJENINNTREDEN_ETTER_OPPHØR,
+                harGjenværendeKvote = type == RelevantKravType.GJENINNTREDEN_ETTER_OPPHØR,
                 relevantKravType = type,
                 startDato = startDato,
             )
