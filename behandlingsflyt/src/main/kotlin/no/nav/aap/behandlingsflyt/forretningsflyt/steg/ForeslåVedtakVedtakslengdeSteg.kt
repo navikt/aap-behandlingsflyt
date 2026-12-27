@@ -65,7 +65,7 @@ class ForeslåVedtakVedtakslengdeSteg internal constructor(
             return false
         }
 
-        return avklaringsbehovLøstAvNay.all { it.sistEndret().isBefore(sistForeslåttVedtak) }
+        return avklaringsbehovLøstAvNay.all { it.sistEndretUtenBeslutterGodkjenning().isBefore(sistForeslåttVedtak) }
     }
 
     private fun skalInnomForeslåVedtak(
