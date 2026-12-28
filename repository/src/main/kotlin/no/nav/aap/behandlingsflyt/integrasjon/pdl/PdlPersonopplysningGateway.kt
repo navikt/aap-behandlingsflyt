@@ -19,6 +19,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.Stat
 import no.nav.aap.behandlingsflyt.faktagrunnlag.register.personopplysninger.UtenlandsAdresse
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Person
 import org.intellij.lang.annotations.Language
+import java.time.LocalDateTime
 
 object PdlPersonopplysningGateway : PersonopplysningGateway {
 
@@ -64,7 +65,7 @@ object PdlPersonopplysningGateway : PersonopplysningGateway {
     override fun innhentMedHistorikk(person: Person): PersonopplysningMedHistorikk {
         val request = PdlRequest(PERSON_QUERY_HISTORIKK, IdentVariables(person.aktivIdent().identifikator))
         val response: PdlPersoninfoDataResponse = PdlGatewayImpl.query(request)
-       
+
         val foedselsdato = PdlParser.utledFødselsdato(response.data?.hentPerson?.foedselsdato)
             ?: error("fødselsdato skal alltid eksistere i PDL")
 
@@ -94,37 +95,17 @@ object PdlPersonopplysningGateway : PersonopplysningGateway {
     }
 }
 
-private fun mapUtenlandsAdresser(personInfo: PdlPersoninfo?): List<UtenlandsAdresse>? {
+internal fun mapUtenlandsAdresser(personInfo: PdlPersoninfo?): List<UtenlandsAdresse>? {
     if (personInfo == null) return null
 
     val bostedsAdresser = personInfo.bostedsadresse.orEmpty().mapNotNull {
-        it.utenlandskAdresse?.let { adresse ->
-            UtenlandsAdresse(
-                gyldigFraOgMed = it.gyldigFraOgMed?.toLocalDate(),
-                gyldigTilOgMed = it.gyldigTilOgMed?.toLocalDate(),
-                adresseNavn = adresse.adressenavnNummer,
-                postkode = adresse.postkode,
-                bySted = adresse.bySted,
-                landkode = adresse.landkode,
-                adresseType = AdresseType.BOSTEDS_ADRESSE
-            )
-        }
+        it.utenlandskAdresse?.tilDomene(it.gyldigFraOgMed, it.gyldigTilOgMed, AdresseType.BOSTEDS_ADRESSE)
     }
 
     val kontaktAdresser = personInfo.kontaktadresse.orEmpty().mapNotNull {
         when {
-            it.utenlandskAdresse != null -> {
-                val adresse = it.utenlandskAdresse
-                UtenlandsAdresse(
-                    gyldigFraOgMed = it.gyldigFraOgMed?.toLocalDate(),
-                    gyldigTilOgMed = it.gyldigTilOgMed?.toLocalDate(),
-                    adresseNavn = adresse.adressenavnNummer,
-                    postkode = adresse.postkode,
-                    bySted = adresse.bySted,
-                    landkode = adresse.landkode,
-                    adresseType = AdresseType.KONTAKT_ADRESSE
-                )
-            }
+            it.utenlandskAdresse != null ->
+                it.utenlandskAdresse.tilDomene(it.gyldigFraOgMed, it.gyldigTilOgMed, AdresseType.KONTAKT_ADRESSE)
 
             it.utenlandskAdresseIFrittFormat != null -> {
                 val frittFormat = it.utenlandskAdresseIFrittFormat
@@ -150,21 +131,25 @@ private fun mapUtenlandsAdresser(personInfo: PdlPersoninfo?): List<UtenlandsAdre
     }
 
     val oppholdsAdresser = personInfo.oppholdsadresse.orEmpty().mapNotNull {
-        it.utenlandskAdresse?.let { adresse ->
-            UtenlandsAdresse(
-                gyldigFraOgMed = it.gyldigFraOgMed?.toLocalDate(),
-                gyldigTilOgMed = it.gyldigTilOgMed?.toLocalDate(),
-                adresseNavn = adresse.adressenavnNummer,
-                postkode = adresse.postkode,
-                bySted = adresse.bySted,
-                landkode = adresse.landkode,
-                adresseType = AdresseType.OPPHOLDS_ADRESSE
-            )
-        }
+        it.utenlandskAdresse?.tilDomene(it.gyldigFraOgMed, it.gyldigTilOgMed, AdresseType.OPPHOLDS_ADRESSE)
     }
 
     return oppholdsAdresser + kontaktAdresser + bostedsAdresser
 }
+
+private fun UtenlandskAdresse.tilDomene(
+    gyldigFraOgMed: LocalDateTime?,
+    gyldigTilOgMed: LocalDateTime?,
+    adresseType: AdresseType
+) = UtenlandsAdresse(
+    gyldigFraOgMed = gyldigFraOgMed?.toLocalDate(),
+    gyldigTilOgMed = gyldigTilOgMed?.toLocalDate(),
+    adresseNavn = adressenavnNummer,
+    postkode = postkode.takeIf { it != adressenavnNummer },
+    bySted = bySted,
+    landkode = landkode,
+    adresseType = adresseType
+)
 
 @Suppress("GraphQLUnresolvedReference")
 @Language("GraphQL")
