@@ -64,7 +64,7 @@ object PdlPersonopplysningGateway : PersonopplysningGateway {
     override fun innhentMedHistorikk(person: Person): PersonopplysningMedHistorikk {
         val request = PdlRequest(PERSON_QUERY_HISTORIKK, IdentVariables(person.aktivIdent().identifikator))
         val response: PdlPersoninfoDataResponse = PdlGatewayImpl.query(request)
-       
+
         val foedselsdato = PdlParser.utledFødselsdato(response.data?.hentPerson?.foedselsdato)
             ?: error("fødselsdato skal alltid eksistere i PDL")
 
@@ -94,7 +94,7 @@ object PdlPersonopplysningGateway : PersonopplysningGateway {
     }
 }
 
-private fun mapUtenlandsAdresser(personInfo: PdlPersoninfo?): List<UtenlandsAdresse>? {
+internal fun mapUtenlandsAdresser(personInfo: PdlPersoninfo?): List<UtenlandsAdresse>? {
     if (personInfo == null) return null
 
     val bostedsAdresser = personInfo.bostedsadresse.orEmpty().mapNotNull {
@@ -155,7 +155,7 @@ private fun mapUtenlandsAdresser(personInfo: PdlPersoninfo?): List<UtenlandsAdre
                 gyldigFraOgMed = it.gyldigFraOgMed?.toLocalDate(),
                 gyldigTilOgMed = it.gyldigTilOgMed?.toLocalDate(),
                 adresseNavn = adresse.adressenavnNummer,
-                postkode = adresse.postkode,
+                postkode = adresse.postkode.takeIf { adresse.adressenavnNummer != adresse.postkode },
                 bySted = adresse.bySted,
                 landkode = adresse.landkode,
                 adresseType = AdresseType.OPPHOLDS_ADRESSE
