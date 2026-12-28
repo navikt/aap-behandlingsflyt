@@ -13,6 +13,7 @@ import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NomInfoGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NorgGateway
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
+import no.nav.aap.behandlingsflyt.test.AzureTokenGen
 import no.nav.aap.behandlingsflyt.test.Fakes
 import no.nav.aap.behandlingsflyt.test.MockDataSource
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVedtakslengdeRepository
@@ -136,8 +137,9 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
             }
 
             val klient = createClient()
+            val tilgangstoken = AzureTokenGen("behandlingsflyt").generate(false, "behandlingsflyt", "Z123456")
             val response = klient.get("/api/behandling/${revurdering.referanse.referanse}/grunnlag/vedtakslengde") {
-                header("Authorization", "******")
+                bearerAuth(tilgangstoken)
             }
 
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
@@ -158,7 +160,7 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
             val nesteRespons = klient.get(
                 "/api/behandling/${nesteRevurdering.referanse.referanse}/grunnlag/vedtakslengde"
             ) {
-                header("Authorization", "******")
+                bearerAuth(tilgangstoken)
             }
             assertThat(nesteRespons.status).isEqualTo(HttpStatusCode.OK)
             assertThat(nesteRespons.body<VedtakslengdeGrunnlagResponse>().sisteVedtatteVurderinger)
@@ -267,4 +269,3 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
         }
     }
 }
-
