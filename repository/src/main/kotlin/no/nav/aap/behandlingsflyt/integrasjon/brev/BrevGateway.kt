@@ -13,6 +13,7 @@ import no.nav.aap.behandlingsflyt.behandling.brev.UtvidVedtakslengde
 import no.nav.aap.behandlingsflyt.behandling.brev.Vedtak11_18OpphørDelvisUfør
 import no.nav.aap.behandlingsflyt.behandling.brev.Vedtak11_18OpphørFullUfør
 import no.nav.aap.behandlingsflyt.behandling.brev.VedtakEndringDødsfall
+import no.nav.aap.behandlingsflyt.behandling.brev.VedtakUtenlandsopphold
 import no.nav.aap.behandlingsflyt.behandling.brev.VurderesForUføretrygd
 import no.nav.aap.behandlingsflyt.behandling.brev.VurderesForUføretrygdV2
 import no.nav.aap.behandlingsflyt.behandling.brev.YrkesskadeBeregningBrev
@@ -563,6 +564,24 @@ class BrevGateway : BrevbestillingGateway {
 
             is VedtakEndringDødsfall ->
                 setOf(Faktagrunnlag.Dødsfall(brevBehov.dødsdato, brevBehov.navn))
+
+            is VedtakUtenlandsopphold -> {
+                val søknadsdato = brevBehov.søknadMottattDato
+                val opphold = brevBehov.søkteOpphold.singleOrNull()
+
+                if (søknadsdato == null || opphold == null) {
+                    emptySet()
+                } else {
+                    setOf(
+                        Faktagrunnlag.SøknadUtenlandsopphold(
+                            søknadsdato = søknadsdato,
+                            fraOgMed = opphold.fom,
+                            tilOgMed = opphold.tom,
+                            land = opphold.land
+                        )
+                    )
+                }
+            }
 
             is KlageOpprettholdelse -> setOf(
                 Faktagrunnlag.Klage(

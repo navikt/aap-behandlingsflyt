@@ -15,3 +15,17 @@ public sealed interface SøknadUtenlandsopphold : Melding
 public data class SøknadUtenlandsoppholdV0(
     public val mottattDato: LocalDate,
 ) : SøknadUtenlandsopphold
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public data class SøknadUtenlandsoppholdV1(
+    public val mottattDato: LocalDate,
+    public val omsøkteOpphold: List<OmsøktOpphold>
+) : SøknadUtenlandsopphold {
+    /** @param land Landkode etter ISO 3166-1 alfa-3. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public data class OmsøktOpphold(
+        public val land: String,
+        public val fom: LocalDate,
+        public val tom: LocalDate
+    )
+}

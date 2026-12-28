@@ -118,6 +118,7 @@ import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.Melding
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.NyÅrsakTilBehandlingV0
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.OppfølgingsoppgaveV0
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.Søknad
+import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.SøknadUtenlandsopphold
 import no.nav.aap.behandlingsflyt.kontrakt.hendelse.dokumenter.SøknadUtenlandsoppholdV0
 import no.nav.aap.behandlingsflyt.kontrakt.sak.Saksnummer
 import no.nav.aap.behandlingsflyt.kontrakt.statistikk.Vurderingsbehov
@@ -1067,7 +1068,7 @@ open class AbstraktFlytOrkestratorTest(
     protected fun Sak.sendInnSøknadUtenlandsopphold(
         referanse: InnsendingReferanse = InnsendingReferanse(journalpostId()),
         mottattTidspunkt: LocalDateTime = LocalDateTime.now(),
-        søknad: SøknadUtenlandsoppholdV0 = SøknadUtenlandsoppholdV0(mottattDato = mottattTidspunkt.toLocalDate()),
+        søknad: SøknadUtenlandsopphold = SøknadUtenlandsoppholdV0(mottattDato = mottattTidspunkt.toLocalDate()),
     ): Behandling {
         sendInn(
             referanse = referanse,
