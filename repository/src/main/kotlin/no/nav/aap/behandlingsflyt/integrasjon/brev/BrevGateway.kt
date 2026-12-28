@@ -565,14 +565,23 @@ class BrevGateway : BrevbestillingGateway {
             is VedtakEndringDødsfall ->
                 setOf(Faktagrunnlag.Dødsfall(brevBehov.dødsdato, brevBehov.navn))
 
-            is VedtakUtenlandsopphold -> setOf(
-                Faktagrunnlag.Utenlandsopphold(
-                    søknadMottattDato = brevBehov.søknadMottattDato,
-                    søkteOpphold = brevBehov.søkteOpphold.map {
-                        Faktagrunnlag.Utenlandsopphold.SøktOpphold(land = it.land, fom = it.fom, tom = it.tom)
-                    }
-                )
-            )
+            is VedtakUtenlandsopphold -> {
+                val søknadsdato = brevBehov.søknadMottattDato
+                val opphold = brevBehov.søkteOpphold.singleOrNull()
+
+                if (søknadsdato == null || opphold == null) {
+                    emptySet()
+                } else {
+                    setOf(
+                        Faktagrunnlag.SøknadUtenlandsopphold(
+                            søknadsdato = søknadsdato,
+                            fraOgMed = opphold.fom,
+                            tilOgMed = opphold.tom,
+                            land = opphold.land
+                        )
+                    )
+                }
+            }
 
             is KlageOpprettholdelse -> setOf(
                 Faktagrunnlag.Klage(
