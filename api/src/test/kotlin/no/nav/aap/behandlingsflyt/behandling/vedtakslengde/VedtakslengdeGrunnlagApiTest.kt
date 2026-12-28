@@ -101,6 +101,72 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
     }
 
     @Test
+    fun `viser ny manuell vurdering med samme sluttdato som tidligere vedtak`() {
+        val søknadsdato = LocalDate.of(2024, 1, 1)
+        val sak = opprettInMemorySak(søknadsdato = søknadsdato)
+        val førstegangsbehandling = opprettBehandling(sak, TypeBehandling.Førstegangsbehandling)
+        val revurdering = opprettBehandling(sak, TypeBehandling.Revurdering, førstegangsbehandling.id)
+        val nesteRevurdering = opprettBehandling(sak, TypeBehandling.Revurdering, revurdering.id)
+        val sluttdato = LocalDate.of(2025, 1, 1)
+        val vedtatt = VedtakslengdeVurdering(
+            sluttdato = sluttdato,
+            utvidetMed = ÅrMedHverdager.FØRSTE_ÅR,
+            årsaker = listOf(VedtakslengdeÅrsak.AUTOMATISK),
+            vurdertAv = SYSTEMBRUKER,
+            vurdertIBehandling = førstegangsbehandling.id,
+            opprettet = Instant.parse("2024-01-01T12:00:00Z"),
+            begrunnelse = "Automatisk vurdert"
+        )
+        val manuell = vedtatt.copy(
+            årsaker = listOf(VedtakslengdeÅrsak.MAKS_ETT_ÅR),
+            vurdertAv = Bruker("Saksbehandler"),
+            vurdertIBehandling = revurdering.id,
+            opprettet = vedtatt.opprettet.plusSeconds(1),
+            begrunnelse = "Beholder vedtatt sluttdato"
+        )
+        InMemoryVedtakslengdeRepository.lagre(førstegangsbehandling.id, listOf(vedtatt))
+        InMemoryVedtakslengdeRepository.lagre(revurdering.id, listOf(vedtatt, manuell))
+
+        testApplication {
+            installApplication {
+                vedtakslengdeGrunnlagApi(MockDataSource(), inMemoryRepositoryRegistry, createGatewayProvider {
+                    register<NomInfoGateway>()
+                    register<NorgGateway>()
+                })
+            }
+
+            val klient = createClient()
+            val response = klient.get("/api/behandling/${revurdering.referanse.referanse}/grunnlag/vedtakslengde") {
+                header("Authorization", "******")
+            }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+
+            val body = response.body<VedtakslengdeGrunnlagResponse>()
+            val historiskVurdering = body.sisteVedtatteVurderinger.single()
+            assertThat(historiskVurdering.fom).isEqualTo(søknadsdato)
+            assertThat(historiskVurdering.tom).isEqualTo(sluttdato)
+            assertThat(historiskVurdering.begrunnelse).isEqualTo(vedtatt.begrunnelse)
+
+            val nyVurdering = body.nyeVurderinger.single()
+            assertThat(nyVurdering.fom).isEqualTo(sluttdato)
+            assertThat(nyVurdering.tom).isEqualTo(sluttdato)
+            assertThat(nyVurdering.sluttdato).isEqualTo(sluttdato)
+            assertThat(nyVurdering.manuellVurdering).isTrue()
+            assertThat(nyVurdering.begrunnelse).isEqualTo(manuell.begrunnelse)
+
+            val nesteRespons = klient.get(
+                "/api/behandling/${nesteRevurdering.referanse.referanse}/grunnlag/vedtakslengde"
+            ) {
+                header("Authorization", "******")
+            }
+            assertThat(nesteRespons.status).isEqualTo(HttpStatusCode.OK)
+            assertThat(nesteRespons.body<VedtakslengdeGrunnlagResponse>().sisteVedtatteVurderinger)
+                .containsExactly(historiskVurdering)
+        }
+    }
+
+    @Test
     fun `henter vedtakslengde grunnlag med vedtatte vurderinger og nye vurderinger`() {
         val søknadsDato = LocalDate.of(2024, 1, 1)
         val sak = opprettInMemorySak(søknadsdato = søknadsDato)
@@ -201,6 +267,4 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
         }
     }
 }
-
-
 

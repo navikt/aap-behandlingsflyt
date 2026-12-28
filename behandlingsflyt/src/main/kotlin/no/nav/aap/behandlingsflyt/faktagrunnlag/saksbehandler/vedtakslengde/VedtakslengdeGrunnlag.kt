@@ -35,18 +35,17 @@ data class VedtakslengdeGrunnlag(
             .values
             .sortedBy { it.opprettet }
 
-        // Utleder fom fra sluttdato til forrige vurdering, eller fraDato for første vurdering
-        val segmenter = sortert.mapIndexed { index, vurdering ->
-            val fom = if (index == 0) fraDato else sortert[index - 1].sluttdato.plusDays(1)
-            /**
-             * I noen sære tilfeller kan fraDato være etter sluttdato - da gir ikke disse periodene mening lenger. Setter de derfor til å løpe i 1 dag.
-             */
-            val vedtakslengdePeriode = if (fom > vurdering.sluttdato) {
-                Periode(vurdering.sluttdato, vurdering.sluttdato)
-            } else {
-                Periode(fom, vurdering.sluttdato)
+        val segmenter = buildList<Segment<VedtakslengdeVurdering>> {
+            for (vurdering in sortert) {
+                val sluttdato = vurdering.sluttdato
+                val forrigeTom = lastOrNull()?.tom()
+
+                if (forrigeTom != null && sluttdato <= forrigeTom) continue
+
+                // Behold første vurdering som én dag hvis virkningstidspunktet er etter sluttdatoen.
+                val fom = forrigeTom?.plusDays(1) ?: fraDato.coerceAtMost(sluttdato)
+                add(Segment(Periode(fom, sluttdato), vurdering))
             }
-            Segment(vedtakslengdePeriode, vurdering)
         }
 
         return Tidslinje(segmenter)
