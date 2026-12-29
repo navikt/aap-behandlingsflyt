@@ -6,6 +6,7 @@ import com.papsign.ktor.openapigen.route.route
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.VirkningstidspunktService
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedtakslengdeendring
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
@@ -55,21 +56,20 @@ fun NormalOpenAPIRoute.vedtakslengdeGrunnlagApi(
                         virkningstidspunktService.finnVirkningstidspunkt(behandling)
                             ?: sak.rettighetsperiode.fom
 
-                    // Startdato i nye vurderinger fortsetter fra forrige vedtatte grunnlag
-                    val startdatoNyeVurderinger = vedtattGrunnlag?.gjeldendeVurdering()?.sluttdato?.plusDays(1) ?: vedtakslengdeStartdato
+                    // Samme sluttdato som AvklarVedtakslengdeLøser validerer mot
+                    val vedtattSluttdato = vedtattGrunnlag?.gjeldendeVurdering()?.sluttdato
 
                     VedtakslengdeGrunnlagResponse(
                         harTilgangTilÅSaksbehandle = kanSaksbehandle(),
                         kanVurderes = listOf(Periode(vedtakslengdeStartdato, Tid.MAKS)),
                         behøverVurderinger = emptyList(),
-                        nyeVurderinger = nyeVurderinger.map { it.toResponse(vurdertAvService,
-                            Periode(startdatoNyeVurderinger, it.sluttdato)
-                        ) },
-                        sisteVedtatteVurderinger = vedtattGrunnlag
-                            ?.gjeldendeVurderinger(vedtakslengdeStartdato)
-                            ?.segmenter()
-                            ?.map { it.verdi.toResponse(vurdertAvService, it.periode) }
-                            ?: emptyList(),
+                        vedtattSluttdato = vedtattSluttdato,
+                        nyeVurderinger = nyeVurderinger.map {
+                            Vedtakslengdeendring(it, vedtattSluttdato)
+                                .toResponse(vurdertAvService, vedtakslengdeStartdato)
+                        },
+                        sisteVedtatteVurderinger = vedtattGrunnlag?.historikk().orEmpty()
+                            .map { it.toResponse(vurdertAvService, vedtakslengdeStartdato) },
                         ikkeRelevantePerioder = emptyList(),
                     )
                 }

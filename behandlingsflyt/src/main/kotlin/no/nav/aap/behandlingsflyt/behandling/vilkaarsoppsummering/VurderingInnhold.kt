@@ -168,6 +168,8 @@ data class EtableringEgenVirksomhetInnhold(
 data class VedtakslengdeInnhold(
     val begrunnelse: String,
     val sluttdato: LocalDate,
+    /** Sluttdatoen som gjaldt før vurderingen. Lik [sluttdato] når vurderingen beholder den, null for den første. */
+    val forrigeSluttdato: LocalDate?,
     val årsaker: List<VedtakslengdeÅrsak>,
     val vurdertManuelt: Boolean,
 ) : VurderingInnhold {

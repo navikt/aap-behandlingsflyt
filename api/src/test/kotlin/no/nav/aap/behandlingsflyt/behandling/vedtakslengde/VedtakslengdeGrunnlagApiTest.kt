@@ -101,6 +101,64 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
     }
 
     @Test
+    fun `viser vurderinger som beholder sluttdatoen, både som nye og vedtatte`() {
+        val søknadsdato = LocalDate.of(2024, 1, 1)
+        val sluttdato = LocalDate.of(2025, 1, 1)
+        val sak = opprettInMemorySak(søknadsdato = søknadsdato)
+        val førstegangsbehandling = opprettBehandling(sak, TypeBehandling.Førstegangsbehandling)
+        val revurdering = opprettBehandling(sak, TypeBehandling.Revurdering, førstegangsbehandling.id)
+        val nesteRevurdering = opprettBehandling(sak, TypeBehandling.Revurdering, revurdering.id)
+        val vedtatt = VedtakslengdeVurdering(
+            sluttdato = sluttdato,
+            utvidetMed = ÅrMedHverdager.FØRSTE_ÅR,
+            årsaker = listOf(VedtakslengdeÅrsak.AUTOMATISK),
+            vurdertAv = SYSTEMBRUKER,
+            vurdertIBehandling = førstegangsbehandling.id,
+            opprettet = Instant.parse("2024-01-01T12:00:00Z"),
+            begrunnelse = "Automatisk vurdert"
+        )
+        val beholdt = vedtatt.copy(
+            vurdertAv = Bruker("Saksbehandler"),
+            vurdertIBehandling = revurdering.id,
+            opprettet = Instant.parse("2024-06-01T12:00:00Z"),
+            begrunnelse = "Beholder sluttdatoen"
+        )
+        InMemoryVedtakslengdeRepository.lagre(førstegangsbehandling.id, listOf(vedtatt))
+        InMemoryVedtakslengdeRepository.lagre(revurdering.id, listOf(vedtatt, beholdt))
+
+        testApplication {
+            installApplication {
+                vedtakslengdeGrunnlagApi(MockDataSource(), inMemoryRepositoryRegistry, createGatewayProvider {
+                    register<NomInfoGateway>()
+                    register<NorgGateway>()
+                })
+            }
+            val klient = createClient()
+
+            val response = klient.get("/api/behandling/${revurdering.referanse.referanse}/grunnlag/vedtakslengde") {
+                header("Authorization", "Bearer ${getToken().token()}")
+            }
+            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+            val body = response.body<VedtakslengdeGrunnlagResponse>()
+            assertThat(body.vedtattSluttdato).isEqualTo(sluttdato)
+            assertThat(body.sisteVedtatteVurderinger.map { it.sluttdato to it.forrigeSluttdato })
+                .containsExactly(sluttdato to null)
+            assertThat(body.nyeVurderinger.map { it.sluttdato to it.forrigeSluttdato })
+                .containsExactly(sluttdato to sluttdato)
+            assertThat(body.nyeVurderinger.single().fom).isEqualTo(sluttdato)
+
+            val nesteResponse =
+                klient.get("/api/behandling/${nesteRevurdering.referanse.referanse}/grunnlag/vedtakslengde") {
+                    header("Authorization", "Bearer ${getToken().token()}")
+                }
+            assertThat(nesteResponse.status).isEqualTo(HttpStatusCode.OK)
+            assertThat(nesteResponse.body<VedtakslengdeGrunnlagResponse>().sisteVedtatteVurderinger)
+                .extracting<String> { it.begrunnelse }
+                .containsExactly("Automatisk vurdert", "Beholder sluttdatoen")
+        }
+    }
+
+    @Test
     fun `henter vedtakslengde grunnlag med vedtatte vurderinger og nye vurderinger`() {
         val søknadsDato = LocalDate.of(2024, 1, 1)
         val sak = opprettInMemorySak(søknadsdato = søknadsDato)

@@ -158,24 +158,21 @@ internal class Vilkårsvurderinger(
         val grunnlag = repositories.provide<VedtakslengdeRepository>().hentHvisEksisterer(behandling.id)
             ?: return emptyList()
         val rettighetsperiodeFom = repositories.provide<SakRepository>().hent(behandling.sakId).rettighetsperiode.fom
-        // Samme periodeutledning som i vedtakslengdesteget: fom er forrige sluttdato + 1 dag.
-        val perioder = grunnlag.gjeldendeVurderinger(rettighetsperiodeFom).segmenter()
-            .associate { it.verdi.vurdertIBehandling to it.periode }
-        return grunnlag.vurderinger.groupBy { it.vurdertIBehandling }.values.mapNotNull { vurderinger ->
-            val vurdering = vurderinger.filter { it.vurdertManuelt }.maxByOrNull { it.opprettet }
-                ?: vurderinger.maxByOrNull { it.opprettet }
-                ?: return@mapNotNull null
+        return grunnlag.historikk().map { endring ->
+            val vurdering = endring.vurdering
             val sluttdato = vurdering.sluttdato.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))
-            val fom = perioder[vurdering.vurdertIBehandling]?.fom
             Oppsummeringsvurdering(
-                periode = fom?.let { Periode(minOf(it, vurdering.sluttdato), vurdering.sluttdato) },
+                // Null når sluttdatoen beholdes. Da har ikke vurderingen lagt til en periode.
+                periode = endring.utvidelse(rettighetsperiodeFom),
                 status = if (vurdering.vurdertManuelt) VurderingStatus.VEDTAKSPERIODE_MANUELL
                 else VurderingStatus.VEDTAKSPERIODE_AUTOMATISK,
                 begrunnelse = slåSammen("Vedtak til og med $sluttdato.", vurdering.begrunnelse),
                 bruker = vurdering.vurdertAv,
                 opprettet = vurdering.opprettet,
                 vurdertIBehandling = vurdering.vurdertIBehandling,
-                innhold = vurdering.tilInnhold()
+                // Vedtakslengder erstatter ikke hverandre. Uten egen gruppe vises bare den siste uten periode.
+                gruppe = vurdering.vurdertIBehandling,
+                innhold = endring.tilInnhold()
             )
         }
     }

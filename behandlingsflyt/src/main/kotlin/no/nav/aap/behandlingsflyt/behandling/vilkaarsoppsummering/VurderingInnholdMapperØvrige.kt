@@ -6,7 +6,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.KravType
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantMigrertKrav
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.krav.RelevantSøknadKrav
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedtakslengdeendring
 import no.nav.aap.meldeplikt.Fritaksvurdering
 import no.nav.aap.meldeplikt.OverstyringMeldepliktVurderingPeriode
 
@@ -27,7 +27,13 @@ internal fun EtableringEgenVirksomhetVurdering.tilInnhold() = EtableringEgenVirk
     erRegistrertINødvendigeOffentligeRegister = erRegistrertINødvendigeOffentligeRegister,
 )
 
-internal fun VedtakslengdeVurdering.tilInnhold() = VedtakslengdeInnhold(begrunnelse, sluttdato, årsaker, vurdertManuelt)
+internal fun Vedtakslengdeendring.tilInnhold() = VedtakslengdeInnhold(
+    begrunnelse = vurdering.begrunnelse,
+    sluttdato = vurdering.sluttdato,
+    forrigeSluttdato = forrigeSluttdato,
+    årsaker = vurdering.årsaker,
+    vurdertManuelt = vurdering.vurdertManuelt
+)
 
 internal fun Avslag11_27Vurdering.tilInnhold(krav: RelevantKrav?) = Avslag11_27Innhold(
     begrunnelse = begrunnelse,

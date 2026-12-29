@@ -382,6 +382,48 @@ class VilkårsoppsummeringServiceTest {
     }
 
     @Test
+    fun `vedtakslengde viser alle vurderinger som beholder sluttdatoen`() {
+        val første = nyBehandling()
+        val andre = nyBehandling(første)
+        val tredje = nyBehandling(andre)
+        val fjerde = nyBehandling(tredje)
+        val automatisk = VedtakslengdeVurdering(
+            sluttdato = 31 desember 2026,
+            utvidetMed = ÅrMedHverdager.FØRSTE_ÅR,
+            årsaker = listOf(VedtakslengdeÅrsak.AUTOMATISK),
+            vurdertAv = SYSTEMBRUKER,
+            vurdertIBehandling = første.id,
+            opprettet = tidspunkt,
+            begrunnelse = "Automatisk"
+        )
+        val beholdt = automatisk.copy(
+            vurdertAv = saksbehandler, vurdertIBehandling = andre.id, opprettet = tidspunkt.plusSeconds(60)
+        )
+        val beholdtIgjen = beholdt.copy(vurdertIBehandling = tredje.id, opprettet = tidspunkt.plusSeconds(120))
+        val forlenget = beholdt.copy(
+            sluttdato = 30 juni 2027, vurdertIBehandling = fjerde.id, opprettet = tidspunkt.plusSeconds(180)
+        )
+        InMemoryVedtakslengdeRepository.lagre(andre.id, listOf(automatisk, beholdt))
+        InMemoryVedtakslengdeRepository.lagre(fjerde.id, listOf(automatisk, beholdt, beholdtIgjen, forlenget))
+        opprettBehov(andre, Definisjon.AVKLAR_VEDTAKSLENGDE)
+        opprettBehov(fjerde, Definisjon.AVKLAR_VEDTAKSLENGDE)
+
+        val iAndre = service.utled(andre).single().vurderinger.single()
+        assertThat(iAndre.fom).isNull()
+        assertThat(iAndre.vurdertIDenneBehandlingen).isTrue()
+        assertThat((iAndre.innhold as VedtakslengdeInnhold).forrigeSluttdato).isEqualTo(31 desember 2026)
+
+        val iFjerde = service.utled(fjerde).single().vurderinger
+        assertThat(iFjerde.map { it.innhold as VedtakslengdeInnhold }.map { it.sluttdato to it.forrigeSluttdato })
+            .containsExactly(
+                (31 desember 2026) to (31 desember 2026),
+                (31 desember 2026) to (31 desember 2026),
+                (30 juni 2027) to (31 desember 2026)
+            )
+        assertThat(iFjerde.last().fom).isEqualTo(1 januar 2027)
+    }
+
+    @Test
     fun `vedtakslengde viser ikke automatisk vedtaksperiode`() {
         val behandling = nyBehandling()
         opprettBehov(behandling, Definisjon.AVKLAR_VEDTAKSLENGDE)
