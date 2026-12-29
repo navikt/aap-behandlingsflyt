@@ -6,7 +6,6 @@ import com.papsign.ktor.openapigen.route.route
 import no.nav.aap.behandlingsflyt.behandling.tilkjentytelse.VirkningstidspunktService
 import no.nav.aap.behandlingsflyt.behandling.vurdering.VurdertAvService
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
-import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedtakslengdeendring
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.BehandlingReferanse
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
@@ -15,6 +14,8 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingRef
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.behandlingsflyt.tilgang.kanSaksbehandle
 import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryRegistry
@@ -29,6 +30,8 @@ fun NormalOpenAPIRoute.vedtakslengdeGrunnlagApi(
     repositoryRegistry: RepositoryRegistry,
     gatewayProvider: GatewayProvider
 ) {
+    val unleashGateway = gatewayProvider.provide<UnleashGateway>()
+
     route("/api/behandling/{referanse}/grunnlag/vedtakslengde") {
         getGrunnlag<BehandlingReferanse, VedtakslengdeGrunnlagResponse>(
             relevanteIdenterResolver = relevanteIdenterForBehandlingResolver(repositoryRegistry, dataSource),
@@ -56,21 +59,25 @@ fun NormalOpenAPIRoute.vedtakslengdeGrunnlagApi(
                         virkningstidspunktService.finnVirkningstidspunkt(behandling)
                             ?: sak.rettighetsperiode.fom
 
-                    // Samme sluttdato som AvklarVedtakslengdeLøser validerer mot
-                    val vedtattSluttdato = vedtattGrunnlag?.gjeldendeVurdering()?.sluttdato
+                    // Startdato i nye vurderinger fortsetter fra forrige vedtatte grunnlag
+                    val startdatoNyeVurderinger = vedtattGrunnlag?.gjeldendeVurdering()?.sluttdato?.plusDays(1) ?: vedtakslengdeStartdato
 
                     VedtakslengdeGrunnlagResponse(
                         harTilgangTilÅSaksbehandle = kanSaksbehandle(),
                         kanVurderes = listOf(Periode(vedtakslengdeStartdato, Tid.MAKS)),
                         behøverVurderinger = emptyList(),
-                        vedtattSluttdato = vedtattSluttdato,
-                        nyeVurderinger = nyeVurderinger.map {
-                            Vedtakslengdeendring(it, vedtattSluttdato)
-                                .toResponse(vurdertAvService, vedtakslengdeStartdato)
-                        },
-                        sisteVedtatteVurderinger = vedtattGrunnlag?.historikk().orEmpty()
-                            .map { it.toResponse(vurdertAvService, vedtakslengdeStartdato) },
+                        nyeVurderinger = nyeVurderinger.map { it.toResponse(vurdertAvService,
+                            Periode(startdatoNyeVurderinger, it.sluttdato)
+                        ) },
+                        sisteVedtatteVurderinger = vedtattGrunnlag
+                            ?.gjeldendeVurderinger(vedtakslengdeStartdato)
+                            ?.segmenter()
+                            ?.map { it.verdi.toResponse(vurdertAvService, it.periode) }
+                            ?: emptyList(),
                         ikkeRelevantePerioder = emptyList(),
+                        beslutninger = if (unleashGateway.isEnabled(BehandlingsflytFeature.VedtakslengdeBeslutninger))
+                            utledBeslutninger(vedtattGrunnlag, nyeVurderinger, vurdertAvService)
+                        else null,
                     )
                 }
 

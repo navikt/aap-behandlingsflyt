@@ -14,6 +14,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.Arbeidsevne
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykdomRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerErstatningRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdomsvurderingbrev.SykdomsvurderingForBrevRepository
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeGrunnlag
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
@@ -25,11 +26,13 @@ import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.meldeplikt.MeldepliktRepository
 import no.nav.aap.overgangarbeid.OvergangArbeidRepository
 import no.nav.aap.student.StudentRepository
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 internal class Vilkårsvurderinger(
     private val repositories: RepositoryProvider,
-    private val definisjon: Definisjon
+    private val definisjon: Definisjon,
+    private val visVedtakslengdeBeslutninger: Boolean
 ) {
     // AVKLAR_STUDENT er utfaset, men gamle behandlinger kan ha vurderinger under den.
     @Suppress("DEPRECATION")
@@ -158,23 +161,49 @@ internal class Vilkårsvurderinger(
         val grunnlag = repositories.provide<VedtakslengdeRepository>().hentHvisEksisterer(behandling.id)
             ?: return emptyList()
         val rettighetsperiodeFom = repositories.provide<SakRepository>().hent(behandling.sakId).rettighetsperiode.fom
-        return grunnlag.historikk().map { endring ->
-            val vurdering = endring.vurdering
+        if (visVedtakslengdeBeslutninger) return vedtakslengdeBeslutninger(grunnlag, rettighetsperiodeFom)
+        // Samme periodeutledning som i vedtakslengdesteget: fom er forrige sluttdato + 1 dag.
+        val perioder = grunnlag.gjeldendeVurderinger(rettighetsperiodeFom).segmenter()
+            .associate { it.verdi.vurdertIBehandling to it.periode }
+        return grunnlag.vurderinger.groupBy { it.vurdertIBehandling }.values.mapNotNull { vurderinger ->
+            val vurdering = vurderinger.filter { it.vurdertManuelt }.maxByOrNull { it.opprettet }
+                ?: vurderinger.maxByOrNull { it.opprettet }
+                ?: return@mapNotNull null
             val sluttdato = vurdering.sluttdato.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))
+            val fom = perioder[vurdering.vurdertIBehandling]?.fom
             Oppsummeringsvurdering(
-                // Null når sluttdatoen beholdes. Da har ikke vurderingen lagt til en periode.
-                periode = endring.utvidelse(rettighetsperiodeFom),
+                periode = fom?.let { Periode(minOf(it, vurdering.sluttdato), vurdering.sluttdato) },
                 status = if (vurdering.vurdertManuelt) VurderingStatus.VEDTAKSPERIODE_MANUELL
                 else VurderingStatus.VEDTAKSPERIODE_AUTOMATISK,
                 begrunnelse = slåSammen("Vedtak til og med $sluttdato.", vurdering.begrunnelse),
                 bruker = vurdering.vurdertAv,
                 opprettet = vurdering.opprettet,
                 vurdertIBehandling = vurdering.vurdertIBehandling,
-                // Vedtakslengder erstatter ikke hverandre. Uten egen gruppe vises bare den siste uten periode.
-                gruppe = vurdering.vurdertIBehandling,
-                innhold = endring.tilInnhold()
+                innhold = vurdering.tilInnhold()
             )
         }
+    }
+
+    private fun vedtakslengdeBeslutninger(
+        grunnlag: VedtakslengdeGrunnlag,
+        startdato: LocalDate
+    ): List<Oppsummeringsvurdering> = grunnlag.historikk().map { endring ->
+        val vurdering = endring.vurdering
+        val sluttdato = vurdering.sluttdato.format(DateTimeFormatter.ofPattern("dd.MM.uuuu"))
+        Oppsummeringsvurdering(
+            // Null når sluttdatoen beholdes. Da har ikke vurderingen lagt til en periode.
+            periode = endring.utvidelse(startdato),
+            status = if (vurdering.vurdertManuelt) VurderingStatus.VEDTAKSPERIODE_MANUELL
+            else VurderingStatus.VEDTAKSPERIODE_AUTOMATISK,
+            begrunnelse = slåSammen("Vedtak til og med $sluttdato.", vurdering.begrunnelse),
+            bruker = vurdering.vurdertAv,
+            opprettet = vurdering.opprettet,
+            vurdertIBehandling = vurdering.vurdertIBehandling,
+            // Vedtakslengder erstatter ikke hverandre. Uten egen gruppe vises bare den siste uten periode.
+            gruppe = vurdering.vurdertIBehandling,
+            innhold = vurdering.tilInnhold()
+                .copy(endring = endring.type, forrigeSluttdato = endring.forrigeSluttdato)
+        )
     }
 }
 
