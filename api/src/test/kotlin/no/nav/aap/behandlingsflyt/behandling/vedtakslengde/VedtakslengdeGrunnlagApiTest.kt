@@ -9,10 +9,13 @@ import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.ÅrMedHverdager
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedtakslengdeendringstype
 import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NomInfoGateway
 import no.nav.aap.behandlingsflyt.integrasjon.organisasjon.NorgGateway
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.test.Fakes
 import no.nav.aap.behandlingsflyt.test.MockDataSource
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVedtakslengdeRepository
@@ -22,6 +25,9 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovMedP
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
+import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -42,6 +48,7 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
                 vedtakslengdeGrunnlagApi(MockDataSource(), inMemoryRepositoryRegistry, createGatewayProvider {
                     register<NomInfoGateway>()
                     register<NorgGateway>()
+                    register<AlleAvskruddUnleash>()
                 })
             }
 
@@ -83,6 +90,7 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
                 vedtakslengdeGrunnlagApi(MockDataSource(), inMemoryRepositoryRegistry, createGatewayProvider {
                     register<NomInfoGateway>()
                     register<NorgGateway>()
+                    register<AlleAvskruddUnleash>()
                 })
             }
 
@@ -101,15 +109,14 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
     }
 
     @Test
-    fun `viser vurderinger som beholder sluttdatoen, både som nye og vedtatte`() {
+    fun `returnerer beslutninger bare når toggelen er på`() {
         val søknadsdato = LocalDate.of(2024, 1, 1)
-        val sluttdato = LocalDate.of(2025, 1, 1)
+        val vedtattSluttdato = LocalDate.of(2025, 1, 1)
         val sak = opprettInMemorySak(søknadsdato = søknadsdato)
         val førstegangsbehandling = opprettBehandling(sak, TypeBehandling.Førstegangsbehandling)
         val revurdering = opprettBehandling(sak, TypeBehandling.Revurdering, førstegangsbehandling.id)
-        val nesteRevurdering = opprettBehandling(sak, TypeBehandling.Revurdering, revurdering.id)
         val vedtatt = VedtakslengdeVurdering(
-            sluttdato = sluttdato,
+            sluttdato = vedtattSluttdato,
             utvidetMed = ÅrMedHverdager.FØRSTE_ÅR,
             årsaker = listOf(VedtakslengdeÅrsak.AUTOMATISK),
             vurdertAv = SYSTEMBRUKER,
@@ -117,45 +124,47 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
             opprettet = Instant.parse("2024-01-01T12:00:00Z"),
             begrunnelse = "Automatisk vurdert"
         )
-        val beholdt = vedtatt.copy(
+        val forlenget = vedtatt.copy(
+            sluttdato = LocalDate.of(2025, 6, 1),
             vurdertAv = Bruker("Saksbehandler"),
             vurdertIBehandling = revurdering.id,
             opprettet = Instant.parse("2024-06-01T12:00:00Z"),
-            begrunnelse = "Beholder sluttdatoen"
+            begrunnelse = "Forlenger"
         )
         InMemoryVedtakslengdeRepository.lagre(førstegangsbehandling.id, listOf(vedtatt))
-        InMemoryVedtakslengdeRepository.lagre(revurdering.id, listOf(vedtatt, beholdt))
+        InMemoryVedtakslengdeRepository.lagre(revurdering.id, listOf(vedtatt, forlenget))
 
+        val av = hentGrunnlag<AlleAvskruddUnleash>(revurdering)
+        val på = hentGrunnlag<VedtakslengdeBeslutningerPåskrudd>(revurdering)
+
+        assertThat(av.beslutninger).isNull()
+        assertThat(på.copy(beslutninger = null)).isEqualTo(av)
+
+        val beslutninger = på.beslutninger!!
+        assertThat(beslutninger.vedtattSluttdato).isEqualTo(vedtattSluttdato)
+        assertThat(beslutninger.vedtatte.map { Triple(it.endring, it.sluttdato, it.forrigeSluttdato) })
+            .containsExactly(Triple(Vedtakslengdeendringstype.FØRSTE, vedtattSluttdato, null))
+        assertThat(beslutninger.nye.map { Triple(it.endring, it.sluttdato, it.forrigeSluttdato) })
+            .containsExactly(Triple(Vedtakslengdeendringstype.FORLENGET, forlenget.sluttdato, vedtattSluttdato))
+    }
+
+    private inline fun <reified T : UnleashGateway> hentGrunnlag(behandling: Behandling): VedtakslengdeGrunnlagResponse {
+        lateinit var grunnlag: VedtakslengdeGrunnlagResponse
         testApplication {
             installApplication {
                 vedtakslengdeGrunnlagApi(MockDataSource(), inMemoryRepositoryRegistry, createGatewayProvider {
                     register<NomInfoGateway>()
                     register<NorgGateway>()
+                    register<T>()
                 })
             }
-            val klient = createClient()
-
-            val response = klient.get("/api/behandling/${revurdering.referanse.referanse}/grunnlag/vedtakslengde") {
+            val response = createClient().get("/api/behandling/${behandling.referanse.referanse}/grunnlag/vedtakslengde") {
                 header("Authorization", "Bearer ${getToken().token()}")
             }
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
-            val body = response.body<VedtakslengdeGrunnlagResponse>()
-            assertThat(body.vedtattSluttdato).isEqualTo(sluttdato)
-            assertThat(body.sisteVedtatteVurderinger.map { it.sluttdato to it.forrigeSluttdato })
-                .containsExactly(sluttdato to null)
-            assertThat(body.nyeVurderinger.map { it.sluttdato to it.forrigeSluttdato })
-                .containsExactly(sluttdato to sluttdato)
-            assertThat(body.nyeVurderinger.single().fom).isEqualTo(sluttdato)
-
-            val nesteResponse =
-                klient.get("/api/behandling/${nesteRevurdering.referanse.referanse}/grunnlag/vedtakslengde") {
-                    header("Authorization", "Bearer ${getToken().token()}")
-                }
-            assertThat(nesteResponse.status).isEqualTo(HttpStatusCode.OK)
-            assertThat(nesteResponse.body<VedtakslengdeGrunnlagResponse>().sisteVedtatteVurderinger)
-                .extracting<String> { it.begrunnelse }
-                .containsExactly("Automatisk vurdert", "Beholder sluttdatoen")
+            grunnlag = response.body()
         }
+        return grunnlag
     }
 
     @Test
@@ -234,6 +243,7 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
                 vedtakslengdeGrunnlagApi(MockDataSource(), inMemoryRepositoryRegistry, createGatewayProvider {
                     register<NomInfoGateway>()
                     register<NorgGateway>()
+                    register<AlleAvskruddUnleash>()
                 })
             }
 
@@ -260,5 +270,5 @@ class VedtakslengdeGrunnlagApiTest : BaseApiTest() {
     }
 }
 
-
-
+object VedtakslengdeBeslutningerPåskrudd :
+    FakeUnleashBaseWithDefaultDisabled(listOf(BehandlingsflytFeature.VedtakslengdeBeslutninger))

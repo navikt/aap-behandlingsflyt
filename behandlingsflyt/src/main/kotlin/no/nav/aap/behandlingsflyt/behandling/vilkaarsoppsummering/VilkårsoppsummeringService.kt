@@ -9,6 +9,9 @@ import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
+import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryProvider
 import no.nav.aap.komponenter.tidslinje.somTidslinje
 import no.nav.aap.komponenter.type.Periode
@@ -89,7 +92,11 @@ internal fun slåSammen(vararg tekster: String?): String =
 @Suppress("DEPRECATION")
 private val ikkeIOppsummering = setOf(Definisjon.EFFEKTUER_11_7, Definisjon.VURDER_KRAV)
 
-class VilkårsoppsummeringService(private val repositoryProvider: RepositoryProvider) {
+class VilkårsoppsummeringService(
+    private val repositoryProvider: RepositoryProvider,
+    gatewayProvider: GatewayProvider,
+) {
+    private val unleashGateway = gatewayProvider.provide<UnleashGateway>()
     private val behandlingRepository = repositoryProvider.provide<BehandlingRepository>()
     private val avklaringsbehovRepository = repositoryProvider.provide<AvklaringsbehovRepository>()
 
@@ -101,10 +108,11 @@ class VilkårsoppsummeringService(private val repositoryProvider: RepositoryProv
         if (kandidater.isEmpty()) return emptyList()
 
         val forrigeBehandling = behandling.forrigeBehandlingId?.let { behandlingRepository.hent(it) }
+        val visVedtakslengdeBeslutninger = unleashGateway.isEnabled(BehandlingsflytFeature.VedtakslengdeBeslutninger)
         return kandidater.distinctBy { it.definisjon }
             .sortedWith(behandling.flyt().avklaringsbehovComparator)
             .mapNotNull { behov ->
-                val mapper = Vilkårsvurderinger(repositoryProvider, behov.definisjon)
+                val mapper = Vilkårsvurderinger(repositoryProvider, behov.definisjon, visVedtakslengdeBeslutninger)
                 val gjeldende = mapper.hent(behandling)
                 if (gjeldende.isEmpty()) return@mapNotNull null
                 val vurderingerFraForrigeBehandling = forrigeBehandling?.let { mapper.hent(it) }.orEmpty()

@@ -31,6 +31,9 @@ import no.nav.aap.behandlingsflyt.test.juni
 import no.nav.aap.behandlingsflyt.test.mars
 import no.nav.aap.behandlingsflyt.test.november
 import no.nav.aap.behandlingsflyt.test.september
+import no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering.VedtakslengdeBeslutningerPåskrudd
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.komponenter.tidslinje.Segment
@@ -466,6 +469,7 @@ class VedtakslengdeServiceTest {
                 stansOpphørRepository = stansOpphørRepository,
                 clock = clock,
                 virkningstidspunktService = virkningstidspunktService,
+                unleashGateway = AlleAvskruddUnleash,
             )
             return service.lagreAutomatiskVedtakslengde(nåværendeId, forrigeBehandlingId, rettighetsperiode)
         }
@@ -695,10 +699,17 @@ class VedtakslengdeServiceTest {
             assertThat(nesteUtvidelse()).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
         }
 
-        private fun nesteUtvidelse() = vedtakslengdeService().hentNesteVedtakslengdeUtvidelse(
-            behandlingId = behandlingId,
-            forrigeBehandlingId = forrigeBehandlingId
-        )
+        @Test
+        fun `utvider som før når toggelen er av`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(10))
+            assertThat(nesteUtvidelse(AlleAvskruddUnleash)).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
+        }
+
+        private fun nesteUtvidelse(unleashGateway: UnleashGateway = VedtakslengdeBeslutningerPåskrudd) =
+            vedtakslengdeService(unleashGateway).hentNesteVedtakslengdeUtvidelse(
+                behandlingId = behandlingId,
+                forrigeBehandlingId = forrigeBehandlingId
+            )
 
         private fun setupManuellVurdering(vurdertDato: LocalDate, forrigeSluttdato: LocalDate = sluttdato) =
             setupVurderinger(listOf(førsteVurdering(forrigeSluttdato), manuell(sluttdato, vurdertDato)), sluttdato)
@@ -726,7 +737,7 @@ class VedtakslengdeServiceTest {
 
     // -- Hjelpefunksjoner --
 
-    private fun vedtakslengdeService() =
+    private fun vedtakslengdeService(unleashGateway: UnleashGateway = AlleAvskruddUnleash) =
         VedtakslengdeService(
             vedtakslengdeRepository = vedtakslengdeRepository,
             underveisRepository = underveisRepository,
@@ -734,6 +745,7 @@ class VedtakslengdeServiceTest {
             stansOpphørRepository = stansOpphørRepository,
             clock = clock,
             virkningstidspunktService = VirkningstidspunktService(vilkårsresultatRepository, mockk(), mockk(), mockk()),
+            unleashGateway = unleashGateway,
         )
 
     /**

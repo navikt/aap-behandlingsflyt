@@ -10,18 +10,23 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingRepository
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
+import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.lookup.repository.RepositoryProvider
 import java.time.Instant
 
 class AvklarVedtakslengdeLøser(
     private val vedtakslengdeRepository: VedtakslengdeRepository,
-    private val behandlingRepository: BehandlingRepository
+    private val behandlingRepository: BehandlingRepository,
+    private val unleashGateway: UnleashGateway
 ) : AvklaringsbehovsLøser<AvklarVedtakslengdeLøsning> {
 
-    constructor(repositoryProvider: RepositoryProvider) : this(
+    constructor(repositoryProvider: RepositoryProvider, gatewayProvider: GatewayProvider) : this(
         vedtakslengdeRepository = repositoryProvider.provide(),
-        behandlingRepository = repositoryProvider.provide()
+        behandlingRepository = repositoryProvider.provide(),
+        unleashGateway = gatewayProvider.provide()
     )
 
     override fun løs(kontekst: AvklaringsbehovKontekst, løsning: AvklarVedtakslengdeLøsning): LøsningsResultat {
@@ -39,7 +44,8 @@ class AvklarVedtakslengdeLøser(
         }
 
         // Uten vurdering beholder saken sluttdatoen uten begrunnelse, og jobben ber om en ny vurdering neste dag
-        if (løsning.løsningerForPerioder.isEmpty() &&
+        if (unleashGateway.isEnabled(BehandlingsflytFeature.VedtakslengdeBeslutninger) &&
+            løsning.løsningerForPerioder.isEmpty() &&
             automatiskVurderingFraBehandlingen.isEmpty() &&
             jobbHarBedtOmManuellVurdering(kontekst.behandlingId())
         ) {

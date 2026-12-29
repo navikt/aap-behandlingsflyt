@@ -87,7 +87,7 @@ fun NormalOpenAPIRoute.fatteVedtakGrunnlagApi(
                             gatewayProvider,
                         ),
                         vurderinger = vurderinger,
-                        vurderteAvklaringsbehov = VilkårsoppsummeringService(repositoryProvider).utled(behandling)
+                        vurderteAvklaringsbehov = VilkårsoppsummeringService(repositoryProvider, gatewayProvider).utled(behandling)
                             .map { it.avklaringsbehovKode },
                         historikk = historikk,
                         besluttetAv = beslutter,

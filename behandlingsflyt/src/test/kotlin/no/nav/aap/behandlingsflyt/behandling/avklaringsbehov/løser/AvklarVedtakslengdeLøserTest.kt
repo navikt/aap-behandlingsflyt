@@ -19,6 +19,9 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryBehandlingRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.behandlingsflyt.test.juni
+import no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering.VedtakslengdeBeslutningerPåskrudd
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
@@ -28,7 +31,6 @@ import java.time.Instant
 import java.time.LocalDate
 
 class AvklarVedtakslengdeLøserTest {
-    private val løser = AvklarVedtakslengdeLøser(InMemoryVedtakslengdeRepository, InMemoryBehandlingRepository)
     private val vedtattSluttdato = 31 desember 2026
 
     @Test
@@ -74,7 +76,20 @@ class AvklarVedtakslengdeLøserTest {
         assertThat(historikk(behandling)).containsExactly(vedtattSluttdato to null)
     }
 
-    private fun løs(behandling: Behandling, vararg vurderinger: VedtakslengdeVurderingDto) = løser.løs(
+    @Test
+    fun `krever ikke vurdering når toggelen er av`() {
+        val behandling = revurdering(ÅrsakTilOpprettelse.UTVID_VEDTAKSLENGDE)
+
+        løs(behandling, unleashGateway = AlleAvskruddUnleash)
+
+        assertThat(historikk(behandling)).containsExactly(vedtattSluttdato to null)
+    }
+
+    private fun løs(
+        behandling: Behandling,
+        vararg vurderinger: VedtakslengdeVurderingDto,
+        unleashGateway: UnleashGateway = VedtakslengdeBeslutningerPåskrudd
+    ) = AvklarVedtakslengdeLøser(InMemoryVedtakslengdeRepository, InMemoryBehandlingRepository, unleashGateway).løs(
         AvklaringsbehovKontekst(Bruker("Z999999"), behandling.flytKontekst()),
         AvklarVedtakslengdeLøsning(vurderinger.toList())
     )

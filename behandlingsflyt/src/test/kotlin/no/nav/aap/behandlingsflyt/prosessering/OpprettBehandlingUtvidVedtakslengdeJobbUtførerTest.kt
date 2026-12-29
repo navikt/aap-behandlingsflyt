@@ -41,6 +41,7 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.sak.Sak
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
 import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.fixedClock
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Tid
 import no.nav.aap.motor.JobbInput
@@ -83,6 +84,7 @@ class OpprettBehandlingUtvidVedtakslengdeJobbUtførerTest {
                 stansOpphørRepository = stansOpphørRepository,
                 clock = clock,
                 virkningstidspunktService = VirkningstidspunktService(vilkårsresultatRepository, mockk(), mockk(), mockk()),
+                unleashGateway = AlleAvskruddUnleash,
             ),
         )
 

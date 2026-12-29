@@ -51,6 +51,7 @@ enum class BehandlingsflytFeature(
     OvergangUfoereBrevbygger,
     BackfillRedusertDagsats,
     VilkaarsoppsummeringForeslaaVedtak,
+    VedtakslengdeBeslutninger,
 
     // -- Forutgående medlemskap
     ForutgaaendeMedlemskapFraDelvurderinger,

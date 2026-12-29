@@ -14,8 +14,11 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedtakslengdeendringstype
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.miljo.Miljø.erProd
 import no.nav.aap.komponenter.type.Periode
@@ -35,6 +38,7 @@ class VedtakslengdeService(
     private val stansOpphørRepository: StansOpphørRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val virkningstidspunktService: VirkningstidspunktService,
+    private val unleashGateway: UnleashGateway,
 ) {
     companion object {
         const val ANTALL_DAGER_FØR_UTVIDELSE = 28L
@@ -50,6 +54,7 @@ class VedtakslengdeService(
         rettighetstypeService = RettighetstypeService(repositoryProvider, gatewayProvider),
         stansOpphørRepository = repositoryProvider.provide(),
         virkningstidspunktService = VirkningstidspunktService(repositoryProvider, gatewayProvider),
+        unleashGateway = gatewayProvider.provide(),
         clock = clock,
     )
 
@@ -73,7 +78,9 @@ class VedtakslengdeService(
             "Kan ikke utlede vedtatt sluttdato for behandling $forrigeBehandlingId, som trengs for å vurdere utvidelse av vedtakslengde for behandling $behandlingId"
         }
 
-        if (vedtakslengdeGrunnlag != null && harValgtÅIkkeUtvide(vedtakslengdeGrunnlag)) {
+        if (unleashGateway.isEnabled(BehandlingsflytFeature.VedtakslengdeBeslutninger) &&
+            vedtakslengdeGrunnlag != null && harValgtÅIkkeUtvide(vedtakslengdeGrunnlag)
+        ) {
             return VedtakslengdeUtvidelse.SluttdatoBeholdt(vedtattSluttdato)
         }
 
@@ -377,7 +384,7 @@ class VedtakslengdeService(
         val vurdertDato = vurdering.opprettet.atZone(ZoneId.of("Europe/Oslo")).toLocalDate()
 
         return vurdering.vurdertManuelt &&
-                sisteEndring.beholderSluttdato &&
+                sisteEndring.type == Vedtakslengdeendringstype.BEHOLDT &&
                 vurdertDato >= vurdering.sluttdato.minusDays(ANTALL_DAGER_FØR_UTVIDELSE)
     }
 

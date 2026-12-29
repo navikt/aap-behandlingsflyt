@@ -407,7 +407,9 @@ fun NormalOpenAPIRoute.driftApi(
                     val startdato = virkningstidspunktService.finnVirkningstidspunkt(behandling)
                         ?: sakRepository.hent(behandling.sakId).rettighetsperiode.fom
 
-                    grunnlag?.historikk().orEmpty().map { it.tilDriftsinfoDto(behandling.id, startdato) }
+                    grunnlag?.gjeldendeVurderinger(startdato)
+                        ?.segmenter()
+                        ?.map { it.tilDriftsinfoDto(behandling.id) } ?: emptyList()
                 }
 
                 krevDtoErUtenFødselsnummer(vurderinger)

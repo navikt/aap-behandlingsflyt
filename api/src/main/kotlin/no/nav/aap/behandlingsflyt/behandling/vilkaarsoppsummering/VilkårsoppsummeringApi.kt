@@ -39,7 +39,7 @@ fun NormalOpenAPIRoute.vilkaarsoppsummeringApi(
                 val repositoryProvider = repositoryRegistry.provider(connection)
                 val behandling = BehandlingReferanseService(repositoryProvider.provide<BehandlingRepository>())
                     .behandling(behandlingReferanse)
-                val avklaringsbehovene = VilkårsoppsummeringService(repositoryProvider).utled(behandling)
+                val avklaringsbehovene = VilkårsoppsummeringService(repositoryProvider, gatewayProvider).utled(behandling)
                 avklaringsbehovene to VilkårsoppsummeringAvklaringsbehovGrunnlag.hent(avklaringsbehovene, behandling, repositoryProvider, gatewayProvider)
             }
 

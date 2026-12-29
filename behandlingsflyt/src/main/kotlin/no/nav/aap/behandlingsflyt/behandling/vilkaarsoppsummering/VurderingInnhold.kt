@@ -19,6 +19,7 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.overgangufore.Ufø
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.ArbeidsevneNedsattValg
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.sykdom.SykepengerGrunn
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedtakslengdeendringstype
 import no.nav.aap.meldeplikt.MeldepliktOverstyringStatus
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -168,10 +169,12 @@ data class EtableringEgenVirksomhetInnhold(
 data class VedtakslengdeInnhold(
     val begrunnelse: String,
     val sluttdato: LocalDate,
-    /** Sluttdatoen som gjaldt før vurderingen. Lik [sluttdato] når vurderingen beholder den, null for den første. */
-    val forrigeSluttdato: LocalDate?,
     val årsaker: List<VedtakslengdeÅrsak>,
     val vurdertManuelt: Boolean,
+    /** Null når toggelen VedtakslengdeBeslutninger er av. */
+    val endring: Vedtakslengdeendringstype? = null,
+    /** Sluttdatoen som gjaldt før vurderingen. Null for den første, og når toggelen er av. */
+    val forrigeSluttdato: LocalDate? = null,
 ) : VurderingInnhold {
     override fun toString() = "VedtakslengdeInnhold"
 }
