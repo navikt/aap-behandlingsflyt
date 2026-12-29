@@ -60,6 +60,9 @@ class OpprettBehandlingUtvidVedtakslengdeJobbUtfører(
                 is VedtakslengdeUtvidelse.IngenFremtidigBistandsbehovRettighet -> {
                     log.info("Sak med id $sakId har ingen fremtidig bistandsbehovrettighet, ingen behandling opprettes")
                 }
+                is VedtakslengdeUtvidelse.SluttdatoBeholdt -> {
+                    log.info("Saksbehandler har valgt å beholde sluttdatoen ($vedtakslengdeUtvidelse) for sak $sakId, ingen behandling opprettes")
+                }
             }
         } else {
             log.info("Sak med id $sakId har ingen gjeldende behandlinger, ingen behandling opprettes")

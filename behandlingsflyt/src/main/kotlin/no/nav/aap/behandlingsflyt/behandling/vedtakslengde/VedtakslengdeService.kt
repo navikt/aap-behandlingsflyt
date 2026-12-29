@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 class VedtakslengdeService(
@@ -70,6 +71,10 @@ class VedtakslengdeService(
             forrigeBehandlingId?.let { vedtakslengdeRepository.hentHvisEksisterer(forrigeBehandlingId) }
         val vedtattSluttdato = requireNotNull(hentVedtattSluttdato(forrigeBehandlingId, vedtakslengdeGrunnlag)) {
             "Kan ikke utlede vedtatt sluttdato for behandling $forrigeBehandlingId, som trengs for å vurdere utvidelse av vedtakslengde for behandling $behandlingId"
+        }
+
+        if (vedtakslengdeGrunnlag != null && harValgtÅIkkeUtvide(vedtakslengdeGrunnlag)) {
+            return VedtakslengdeUtvidelse.SluttdatoBeholdt(vedtattSluttdato)
         }
 
         val nesteÅrligeUtvidelse = hentNesteÅrligeUtvidelse(vedtakslengdeGrunnlag?.gjeldendeVurdering())
@@ -355,6 +360,25 @@ class VedtakslengdeService(
         val sluttdatoSisteVedtatteVedtakslengdeVurdering = vedtakslengdeGrunnlag?.gjeldendeVurdering()?.sluttdato
 
         return listOfNotNull(sluttdatoSisteVedtatteUnderveis, sluttdatoSisteVedtatteVedtakslengdeVurdering).maxOrNull()
+    }
+
+    /**
+     * Sann når saksbehandler beholdt sluttdatoen etter at saken var klar for utvidelse, altså de siste
+     * [ANTALL_DAGER_FØR_UTVIDELSE] dagene før sluttdato eller senere.
+     *
+     * Det avgjørende er når vurderingen ble gjort, ikke når sjekken kjøres. En sluttdato som ble beholdt tidligere, er
+     * ikke et svar på om vedtaket skal utvides. Valget gjelder bare denne sluttdatoen: får saken en ny sluttdato, er det
+     * ikke lenger den siste vurderingen. Endres rettigheten, krever [vedtakslengdeNærmerSegSluttOgRettighetGårLenger] en
+     * ny manuell vurdering i revurderingen.
+     */
+    private fun harValgtÅIkkeUtvide(vedtakslengdeGrunnlag: VedtakslengdeGrunnlag): Boolean {
+        val sisteEndring = vedtakslengdeGrunnlag.historikk().lastOrNull() ?: return false
+        val vurdering = sisteEndring.vurdering
+        val vurdertDato = vurdering.opprettet.atZone(ZoneId.of("Europe/Oslo")).toLocalDate()
+
+        return vurdering.vurdertManuelt &&
+                sisteEndring.beholderSluttdato &&
+                vurdertDato >= vurdering.sluttdato.minusDays(ANTALL_DAGER_FØR_UTVIDELSE)
     }
 
     private fun hentNesteÅrligeUtvidelse(forrigeUtvidelse: VedtakslengdeVurdering?): ÅrMedHverdager =

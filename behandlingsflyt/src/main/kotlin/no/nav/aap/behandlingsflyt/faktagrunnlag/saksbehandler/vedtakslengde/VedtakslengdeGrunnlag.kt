@@ -44,6 +44,8 @@ data class Vedtakslengdeendring(
     val vurdering: VedtakslengdeVurdering,
     val forrigeSluttdato: LocalDate?,
 ) {
+    val beholderSluttdato: Boolean get() = vurdering.sluttdato == forrigeSluttdato
+
     /** Dagene vurderingen la til, eller null hvis den ikke la til noen. Første vurdering gjelder fra [startdato]. */
     fun utvidelse(startdato: LocalDate): Periode? =
         Periode.orNull(forrigeSluttdato?.plusDays(1) ?: startdato, vurdering.sluttdato)

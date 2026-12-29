@@ -52,7 +52,8 @@ class OpprettJobbUtvidVedtakslengdeJobbUtfører(
             }
     }
 
-    // TODO: Må filtrere vekk de som allerede har blitt kjørt, men ikke kvalifiserte til reell utvidelse av vedtakslengde
+    // TODO: Må filtrere vekk saker der saksbehandler bekreftet steget uten å legge inn en vurdering.
+    //  De har ingen beholdt sluttdato, og er derfor fortsatt kandidater.
     private fun hentKandidaterForUtvidelseAvVedtakslengde(datoForUtvidelse: LocalDate): Set<SakId> {
         val alleSaker = vedtakslengdeService.hentSakerAktuelleForUtvidelseAvVedtakslengde(datoForUtvidelse)
         val (sakerMedÅpenUtvidelse, sakerUtenÅpenUtvidelse) = alleSaker.partition { harÅpenUtvidVedtakslengdeBehandling(it) }
@@ -69,6 +70,7 @@ class OpprettJobbUtvidVedtakslengdeJobbUtfører(
                     is VedtakslengdeUtvidelse.Automatisk -> acc.copy(automatiske = acc.automatiske + sakId)
                     is VedtakslengdeUtvidelse.Manuell -> acc.copy(manuelle = acc.manuelle + sakId)
                     is VedtakslengdeUtvidelse.IngenFremtidigBistandsbehovRettighet -> acc.copy(ingenRettighet = acc.ingenRettighet + sakId)
+                    is VedtakslengdeUtvidelse.SluttdatoBeholdt -> acc.copy(sluttdatoBeholdt = acc.sluttdatoBeholdt + sakId)
                     null -> acc.copy(ingenBehandling = acc.ingenBehandling + sakId)
                 }
             }
@@ -78,6 +80,9 @@ class OpprettJobbUtvidVedtakslengdeJobbUtfører(
         }
         if (kandidater.ingenRettighet.isNotEmpty()) {
             log.info("Følgende saker har ingen fremtidig bistandsbehovrettighet. Saker: ${kandidater.ingenRettighet}")
+        }
+        if (kandidater.sluttdatoBeholdt.isNotEmpty()) {
+            log.info("I følgende saker har saksbehandler valgt å beholde sluttdatoen. Saker: ${kandidater.sluttdatoBeholdt}")
         }
         if (kandidater.manuelle.isNotEmpty()) {
             log.info("Følgende saker trenger manuell utvidelse av vedtakslengde. Saker: ${kandidater.manuelle}")
@@ -112,6 +117,7 @@ class OpprettJobbUtvidVedtakslengdeJobbUtfører(
         val automatiske: Set<SakId> = emptySet(),
         val manuelle: Set<SakId> = emptySet(),
         val ingenRettighet: Set<SakId> = emptySet(),
+        val sluttdatoBeholdt: Set<SakId> = emptySet(),
         val ingenBehandling: Set<SakId> = emptySet(),
     )
 

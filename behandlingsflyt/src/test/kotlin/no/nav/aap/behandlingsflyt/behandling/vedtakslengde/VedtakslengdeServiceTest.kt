@@ -46,6 +46,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.api.util.RestoreSystemProperties
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicLong
 
 // Unike id-er siden InMemoryVedtakslengdeRepository er delt i hele JVM-en
@@ -648,6 +649,79 @@ class VedtakslengdeServiceTest {
             every { rettighetstypeService.rettighetstypeTidslinjeBakoverkompatibel(behandlingId) } returns
                     Tidslinje(segmenter.toList())
         }
+    }
+
+    @Nested
+    inner class SluttdatoBeholdt {
+        private val sluttdato = 1 desember 2025
+
+        @Test
+        fun `utvider ikke når saksbehandler beholdt sluttdatoen mens saken var kandidat`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(10))
+            assertThat(nesteUtvidelse()).isEqualTo(VedtakslengdeUtvidelse.SluttdatoBeholdt(sluttdato))
+        }
+
+        @Test
+        fun `utvider ikke når sluttdatoen ble beholdt nøyaktig 28 dager før`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(28))
+            assertThat(nesteUtvidelse()).isEqualTo(VedtakslengdeUtvidelse.SluttdatoBeholdt(sluttdato))
+        }
+
+        @Test
+        fun `utvider ikke når sluttdatoen ble beholdt etter at den var passert`() {
+            setupManuellVurdering(vurdertDato = sluttdato.plusDays(5))
+            assertThat(nesteUtvidelse()).isEqualTo(VedtakslengdeUtvidelse.SluttdatoBeholdt(sluttdato))
+        }
+
+        @Test
+        fun `utvider når sluttdatoen ble beholdt før saken var kandidat`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(29))
+            assertThat(nesteUtvidelse()).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
+        }
+
+        @Test
+        fun `utvider når saksbehandler forlenget vedtaket`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(10), forrigeSluttdato = sluttdato.minusMonths(1))
+            assertThat(nesteUtvidelse()).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
+        }
+
+        @Test
+        fun `utvider igjen når saken har fått ny sluttdato etter at den ble beholdt`() {
+            val nySluttdato = sluttdato.plusYears(1)
+            val beholdt = manuell(sluttdato, sluttdato.minusDays(10))
+            val forlenget = manuell(nySluttdato, sluttdato.plusDays(30)).copy(vurdertIBehandling = BehandlingId(12L))
+            setupVurderinger(listOf(førsteVurdering(sluttdato), beholdt, forlenget), nySluttdato)
+
+            assertThat(nesteUtvidelse()).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
+        }
+
+        private fun nesteUtvidelse() = vedtakslengdeService().hentNesteVedtakslengdeUtvidelse(
+            behandlingId = behandlingId,
+            forrigeBehandlingId = forrigeBehandlingId
+        )
+
+        private fun setupManuellVurdering(vurdertDato: LocalDate, forrigeSluttdato: LocalDate = sluttdato) =
+            setupVurderinger(listOf(førsteVurdering(forrigeSluttdato), manuell(sluttdato, vurdertDato)), sluttdato)
+
+        private fun setupVurderinger(vurderinger: List<VedtakslengdeVurdering>, vedtattSluttdato: LocalDate) {
+            setupForrigeBehandling(vedtattSluttdato)
+            every { vedtakslengdeRepository.hentHvisEksisterer(forrigeBehandlingId) } returns
+                    VedtakslengdeGrunnlag(vurderinger)
+            setupRettighetstypeTidslinje(
+                listOf(Segment(Periode(1 januar 2025, Tid.MAKS), RettighetsType.BISTANDSBEHOV))
+            )
+        }
+
+        private fun førsteVurdering(sluttdato: LocalDate) = vedtakslengdeVurdering(sluttdato).copy(
+            vurdertIBehandling = BehandlingId(10L),
+            opprettet = Instant.parse("2025-01-01T12:00:00Z")
+        )
+
+        private fun manuell(sluttdato: LocalDate, vurdertDato: LocalDate) = vedtakslengdeVurdering(sluttdato).copy(
+            vurdertAv = Bruker("Z999999"),
+            vurdertIBehandling = BehandlingId(11L),
+            opprettet = vurdertDato.atStartOfDay(ZoneId.of("Europe/Oslo")).toInstant()
+        )
     }
 
     // -- Hjelpefunksjoner --
