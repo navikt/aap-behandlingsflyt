@@ -126,7 +126,9 @@ object InMemoryBehandlingRepository : BehandlingRepository {
     }
 
     override fun hentVurderingsbehovOgÅrsaker(behandlingId: BehandlingId): List<VurderingsbehovOgÅrsak> {
-        return emptyList()
+        val behandling = hent(behandlingId)
+        val årsak = behandling.årsakTilOpprettelse ?: return emptyList()
+        return listOf(VurderingsbehovOgÅrsak(vurderingsbehov = behandling.vurderingsbehov(), årsak = årsak))
     }
 
     override fun hentSakId(referanse: BehandlingReferanse): SakId {

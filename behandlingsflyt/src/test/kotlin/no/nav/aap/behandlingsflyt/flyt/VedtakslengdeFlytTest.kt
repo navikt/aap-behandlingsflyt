@@ -46,12 +46,14 @@ import no.nav.aap.bistandsbehov.BistandLøsningDto
 import no.nav.aap.komponenter.dbconnect.DBConnection
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
+import no.nav.aap.komponenter.httpklient.exception.UgyldigForespørselException
 import no.nav.aap.motor.FlytJobbRepositoryImpl
 import no.nav.aap.motor.JobbInput
 import no.nav.aap.student.PeriodisertStudentDto
 import no.nav.aap.verdityper.dokument.JournalpostId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -1347,6 +1349,11 @@ class AvklarVedtakslengdeFlytTest : AbstraktFlytOrkestratorTest(AlleAvskruddUnle
         val manuellBehandling = sisteYtelsesbehandling(sak)
         assertThat(manuellBehandling.vurderingsbehov().map { it.type })
             .containsExactly(no.nav.aap.behandlingsflyt.sakogbehandling.flyt.Vurderingsbehov.VEDTAKSLENGDE_MANUELT)
+
+        // Saksbehandler kan ikke bekrefte steget uten å ta stilling til vedtakslengden
+        assertThrows<UgyldigForespørselException> {
+            manuellBehandling.løsAvklaringsBehov(AvklarVedtakslengdeLøsning(løsningerForPerioder = emptyList()))
+        }
 
         manuellBehandling
             .løsAvklaringsBehov(

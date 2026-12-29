@@ -52,8 +52,6 @@ class OpprettJobbUtvidVedtakslengdeJobbUtfører(
             }
     }
 
-    // TODO: Må filtrere vekk saker der saksbehandler bekreftet steget uten å legge inn en vurdering.
-    //  De har ingen beholdt sluttdato, og er derfor fortsatt kandidater.
     private fun hentKandidaterForUtvidelseAvVedtakslengde(datoForUtvidelse: LocalDate): Set<SakId> {
         val alleSaker = vedtakslengdeService.hentSakerAktuelleForUtvidelseAvVedtakslengde(datoForUtvidelse)
         val (sakerMedÅpenUtvidelse, sakerUtenÅpenUtvidelse) = alleSaker.partition { harÅpenUtvidVedtakslengdeBehandling(it) }
