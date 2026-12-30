@@ -14,8 +14,11 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedt
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedtakslengdeendringstype
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakId
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.miljo.Miljø.erProd
 import no.nav.aap.komponenter.type.Periode
@@ -25,6 +28,7 @@ import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 class VedtakslengdeService(
@@ -34,6 +38,7 @@ class VedtakslengdeService(
     private val stansOpphørRepository: StansOpphørRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val virkningstidspunktService: VirkningstidspunktService,
+    private val unleashGateway: UnleashGateway,
 ) {
     companion object {
         const val ANTALL_DAGER_FØR_UTVIDELSE = 28L
@@ -49,6 +54,7 @@ class VedtakslengdeService(
         rettighetstypeService = RettighetstypeService(repositoryProvider, gatewayProvider),
         stansOpphørRepository = repositoryProvider.provide(),
         virkningstidspunktService = VirkningstidspunktService(repositoryProvider, gatewayProvider),
+        unleashGateway = gatewayProvider.provide(),
         clock = clock,
     )
 
@@ -70,6 +76,12 @@ class VedtakslengdeService(
             forrigeBehandlingId?.let { vedtakslengdeRepository.hentHvisEksisterer(forrigeBehandlingId) }
         val vedtattSluttdato = requireNotNull(hentVedtattSluttdato(forrigeBehandlingId, vedtakslengdeGrunnlag)) {
             "Kan ikke utlede vedtatt sluttdato for behandling $forrigeBehandlingId, som trengs for å vurdere utvidelse av vedtakslengde for behandling $behandlingId"
+        }
+
+        if (unleashGateway.isEnabled(BehandlingsflytFeature.VedtakslengdeBeslutninger) &&
+            vedtakslengdeGrunnlag != null && harValgtÅIkkeUtvide(vedtakslengdeGrunnlag)
+        ) {
+            return VedtakslengdeUtvidelse.SluttdatoBeholdt(vedtattSluttdato)
         }
 
         val nesteÅrligeUtvidelse = hentNesteÅrligeUtvidelse(vedtakslengdeGrunnlag?.gjeldendeVurdering())
@@ -355,6 +367,25 @@ class VedtakslengdeService(
         val sluttdatoSisteVedtatteVedtakslengdeVurdering = vedtakslengdeGrunnlag?.gjeldendeVurdering()?.sluttdato
 
         return listOfNotNull(sluttdatoSisteVedtatteUnderveis, sluttdatoSisteVedtatteVedtakslengdeVurdering).maxOrNull()
+    }
+
+    /**
+     * Sann når saksbehandler beholdt sluttdatoen etter at saken var klar for utvidelse, altså de siste
+     * [ANTALL_DAGER_FØR_UTVIDELSE] dagene før sluttdato eller senere.
+     *
+     * Det avgjørende er når vurderingen ble gjort, ikke når sjekken kjøres. En sluttdato som ble beholdt tidligere, er
+     * ikke et svar på om vedtaket skal utvides. Valget gjelder bare denne sluttdatoen: får saken en ny sluttdato, er det
+     * ikke lenger den siste vurderingen. Endres rettigheten, krever [vedtakslengdeNærmerSegSluttOgRettighetGårLenger] en
+     * ny manuell vurdering i revurderingen.
+     */
+    private fun harValgtÅIkkeUtvide(vedtakslengdeGrunnlag: VedtakslengdeGrunnlag): Boolean {
+        val sisteEndring = vedtakslengdeGrunnlag.historikk().lastOrNull() ?: return false
+        val vurdering = sisteEndring.vurdering
+        val vurdertDato = vurdering.opprettet.atZone(ZoneId.of("Europe/Oslo")).toLocalDate()
+
+        return vurdering.vurdertManuelt &&
+                sisteEndring.type == Vedtakslengdeendringstype.BEHOLDT &&
+                vurdertDato >= vurdering.sluttdato.minusDays(ANTALL_DAGER_FØR_UTVIDELSE)
     }
 
     private fun hentNesteÅrligeUtvidelse(forrigeUtvidelse: VedtakslengdeVurdering?): ÅrMedHverdager =

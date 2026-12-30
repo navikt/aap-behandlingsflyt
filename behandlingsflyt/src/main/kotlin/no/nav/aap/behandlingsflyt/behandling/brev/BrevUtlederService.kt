@@ -355,6 +355,8 @@ class BrevUtlederService(
             behandling.årsakTilOpprettelse == ÅrsakTilOpprettelse.UTVID_VEDTAKSLENGDE &&
             vurderingsbehov == setOf(Vurderingsbehov.VEDTAKSLENGDE_MANUELT)
         ) {
+            // TODO: Avklar med fag hvilket brev som skal sendes når saksbehandler beholder sluttdatoen.
+            //  Da er ingenting forlenget, men det sendes likevel et vanlig endringsbrev.
             brevBehovManuellForlengelseVedAnnenFullYtelse(behandling)?.let { return it }
         }
 

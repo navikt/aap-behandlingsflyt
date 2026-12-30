@@ -16,5 +16,8 @@ sealed class VedtakslengdeUtvidelse {
     ) : VedtakslengdeUtvidelse()
 
     data object IngenFremtidigBistandsbehovRettighet : VedtakslengdeUtvidelse()
+
+    /** Saksbehandler har vurdert utvidelse før [sluttdato] og valgt å beholde den. */
+    data class SluttdatoBeholdt(val sluttdato: LocalDate) : VedtakslengdeUtvidelse()
 }
 

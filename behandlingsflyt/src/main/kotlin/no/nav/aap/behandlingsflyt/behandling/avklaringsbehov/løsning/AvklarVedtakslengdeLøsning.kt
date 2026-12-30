@@ -25,7 +25,7 @@ class AvklarVedtakslengdeLøsning(
         kontekst: AvklaringsbehovKontekst,
         gatewayProvider: GatewayProvider
     ): LøsningsResultat {
-        return AvklarVedtakslengdeLøser(repositoryProvider).løs(kontekst, this)
+        return AvklarVedtakslengdeLøser(repositoryProvider, gatewayProvider).løs(kontekst, this)
     }
 }
 

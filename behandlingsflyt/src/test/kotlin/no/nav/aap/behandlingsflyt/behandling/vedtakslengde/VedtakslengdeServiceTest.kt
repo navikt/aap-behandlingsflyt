@@ -31,6 +31,9 @@ import no.nav.aap.behandlingsflyt.test.juni
 import no.nav.aap.behandlingsflyt.test.mars
 import no.nav.aap.behandlingsflyt.test.november
 import no.nav.aap.behandlingsflyt.test.september
+import no.nav.aap.behandlingsflyt.behandling.vilkaarsoppsummering.VedtakslengdeBeslutningerPåskrudd
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.komponenter.tidslinje.Segment
@@ -46,6 +49,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.api.util.RestoreSystemProperties
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicLong
 
 // Unike id-er siden InMemoryVedtakslengdeRepository er delt i hele JVM-en
@@ -465,6 +469,7 @@ class VedtakslengdeServiceTest {
                 stansOpphørRepository = stansOpphørRepository,
                 clock = clock,
                 virkningstidspunktService = virkningstidspunktService,
+                unleashGateway = AlleAvskruddUnleash,
             )
             return service.lagreAutomatiskVedtakslengde(nåværendeId, forrigeBehandlingId, rettighetsperiode)
         }
@@ -650,9 +655,89 @@ class VedtakslengdeServiceTest {
         }
     }
 
+    @Nested
+    inner class SluttdatoBeholdt {
+        private val sluttdato = 1 desember 2025
+
+        @Test
+        fun `utvider ikke når saksbehandler beholdt sluttdatoen mens saken var kandidat`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(10))
+            assertThat(nesteUtvidelse()).isEqualTo(VedtakslengdeUtvidelse.SluttdatoBeholdt(sluttdato))
+        }
+
+        @Test
+        fun `utvider ikke når sluttdatoen ble beholdt nøyaktig 28 dager før`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(28))
+            assertThat(nesteUtvidelse()).isEqualTo(VedtakslengdeUtvidelse.SluttdatoBeholdt(sluttdato))
+        }
+
+        @Test
+        fun `utvider ikke når sluttdatoen ble beholdt etter at den var passert`() {
+            setupManuellVurdering(vurdertDato = sluttdato.plusDays(5))
+            assertThat(nesteUtvidelse()).isEqualTo(VedtakslengdeUtvidelse.SluttdatoBeholdt(sluttdato))
+        }
+
+        @Test
+        fun `utvider når sluttdatoen ble beholdt før saken var kandidat`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(29))
+            assertThat(nesteUtvidelse()).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
+        }
+
+        @Test
+        fun `utvider når saksbehandler forlenget vedtaket`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(10), forrigeSluttdato = sluttdato.minusMonths(1))
+            assertThat(nesteUtvidelse()).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
+        }
+
+        @Test
+        fun `utvider igjen når saken har fått ny sluttdato etter at den ble beholdt`() {
+            val nySluttdato = sluttdato.plusYears(1)
+            val beholdt = manuell(sluttdato, sluttdato.minusDays(10))
+            val forlenget = manuell(nySluttdato, sluttdato.plusDays(30)).copy(vurdertIBehandling = BehandlingId(12L))
+            setupVurderinger(listOf(førsteVurdering(sluttdato), beholdt, forlenget), nySluttdato)
+
+            assertThat(nesteUtvidelse()).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
+        }
+
+        @Test
+        fun `utvider som før når toggelen er av`() {
+            setupManuellVurdering(vurdertDato = sluttdato.minusDays(10))
+            assertThat(nesteUtvidelse(AlleAvskruddUnleash)).isInstanceOf(VedtakslengdeUtvidelse.Automatisk::class.java)
+        }
+
+        private fun nesteUtvidelse(unleashGateway: UnleashGateway = VedtakslengdeBeslutningerPåskrudd) =
+            vedtakslengdeService(unleashGateway).hentNesteVedtakslengdeUtvidelse(
+                behandlingId = behandlingId,
+                forrigeBehandlingId = forrigeBehandlingId
+            )
+
+        private fun setupManuellVurdering(vurdertDato: LocalDate, forrigeSluttdato: LocalDate = sluttdato) =
+            setupVurderinger(listOf(førsteVurdering(forrigeSluttdato), manuell(sluttdato, vurdertDato)), sluttdato)
+
+        private fun setupVurderinger(vurderinger: List<VedtakslengdeVurdering>, vedtattSluttdato: LocalDate) {
+            setupForrigeBehandling(vedtattSluttdato)
+            every { vedtakslengdeRepository.hentHvisEksisterer(forrigeBehandlingId) } returns
+                    VedtakslengdeGrunnlag(vurderinger)
+            setupRettighetstypeTidslinje(
+                listOf(Segment(Periode(1 januar 2025, Tid.MAKS), RettighetsType.BISTANDSBEHOV))
+            )
+        }
+
+        private fun førsteVurdering(sluttdato: LocalDate) = vedtakslengdeVurdering(sluttdato).copy(
+            vurdertIBehandling = BehandlingId(10L),
+            opprettet = Instant.parse("2025-01-01T12:00:00Z")
+        )
+
+        private fun manuell(sluttdato: LocalDate, vurdertDato: LocalDate) = vedtakslengdeVurdering(sluttdato).copy(
+            vurdertAv = Bruker("Z999999"),
+            vurdertIBehandling = BehandlingId(11L),
+            opprettet = vurdertDato.atStartOfDay(ZoneId.of("Europe/Oslo")).toInstant()
+        )
+    }
+
     // -- Hjelpefunksjoner --
 
-    private fun vedtakslengdeService() =
+    private fun vedtakslengdeService(unleashGateway: UnleashGateway = AlleAvskruddUnleash) =
         VedtakslengdeService(
             vedtakslengdeRepository = vedtakslengdeRepository,
             underveisRepository = underveisRepository,
@@ -660,6 +745,7 @@ class VedtakslengdeServiceTest {
             stansOpphørRepository = stansOpphørRepository,
             clock = clock,
             virkningstidspunktService = VirkningstidspunktService(vilkårsresultatRepository, mockk(), mockk(), mockk()),
+            unleashGateway = unleashGateway,
         )
 
     /**

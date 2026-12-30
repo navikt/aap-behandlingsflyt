@@ -95,6 +95,18 @@ class OpprettJobbUtvidVedtakslengdeJobbUtførerTest {
     }
 
     @Test
+    fun `skal ikke opprette jobber hvis saksbehandler har valgt å beholde sluttdatoen`() {
+        every { vedtakslengdeService.hentSakerAktuelleForUtvidelseAvVedtakslengde(any()) } returns setOf(sakId)
+        every { behandlingService.finnSisteGjeldendeEllerÅpneYtelsesbehandling(sakId) } returns null
+        every { vedtakslengdeService.hentNesteVedtakslengdeUtvidelse(behandlingId, behandlingId) } returns VedtakslengdeUtvidelse.SluttdatoBeholdt(dagensDato)
+        every { behandlingService.finnBehandlingMedSisteFattedeVedtak(sakId) } returns behandlingMedVedtak()
+
+        opprettJobbUtfører().utfør(jobbInput)
+
+        verify(exactly = 0) { flytJobbRepository.leggTil(any()) }
+    }
+
+    @Test
     fun `skal opprette jobb hvis hentNesteVedtakslengdeUtvidelse gir Manuell`() {
         val jobbInputSak = JobbInput(OpprettBehandlingUtvidVedtakslengdeJobbUtfører).forSak(sakId.id).medPrioritet(Prioritet.BAKGRUNN)
 
