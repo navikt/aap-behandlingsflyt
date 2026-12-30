@@ -24,7 +24,9 @@ import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.refusjo
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.samordning.refusjonskrav.TjenestepensjonRefusjonskravVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeVurdering
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.VedtakslengdeÅrsak
+import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde.Vedtakslengdeendringstype
 import no.nav.aap.behandlingsflyt.help.opprettInMemorySak
+import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
 import no.nav.aap.behandlingsflyt.kontrakt.avklaringsbehov.Definisjon
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.Status
 import no.nav.aap.behandlingsflyt.kontrakt.behandling.TypeBehandling
@@ -33,6 +35,8 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.institusjon.Soningsvurdering
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
+import no.nav.aap.behandlingsflyt.test.FakeUnleashBaseWithDefaultDisabled
 import no.nav.aap.behandlingsflyt.test.desember
 import no.nav.aap.behandlingsflyt.test.januar
 import no.nav.aap.behandlingsflyt.test.november
@@ -49,6 +53,7 @@ import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemorySykdomsvurderingForBrevRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryVedtakslengdeRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.inMemoryRepositoryProvider
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
 import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
 import no.nav.aap.komponenter.verdityper.Tid
@@ -60,7 +65,12 @@ import java.time.Instant
 import java.time.LocalDateTime
 
 class VilkårsoppsummeringServiceTest {
-    private val service = VilkårsoppsummeringService(inMemoryRepositoryProvider)
+    private val service = VilkårsoppsummeringService(
+        inMemoryRepositoryProvider, createGatewayProvider { register<AlleAvskruddUnleash>() }
+    )
+    private val serviceMedVedtakslengdeBeslutninger = VilkårsoppsummeringService(
+        inMemoryRepositoryProvider, createGatewayProvider { register<VedtakslengdeBeslutningerPåskrudd>() }
+    )
     private val saksbehandler = Bruker("Z123456")
     private val tidspunkt = Instant.parse("2026-01-02T10:00:00Z")
 
@@ -286,7 +296,7 @@ class VilkårsoppsummeringServiceTest {
         )
         forventninger.forEach { (vurdering, status) ->
             InMemorySykdomRepository.lagre(behandling.id, listOf(vurdering))
-            val resultat = Vilkårsvurderinger(inMemoryRepositoryProvider, Definisjon.AVKLAR_SYKDOM).hent(behandling)
+            val resultat = Vilkårsvurderinger(inMemoryRepositoryProvider, Definisjon.AVKLAR_SYKDOM, visVedtakslengdeBeslutninger = false).hent(behandling)
             assertThat(resultat.single().status).isEqualTo(status)
         }
     }
@@ -379,6 +389,86 @@ class VilkårsoppsummeringServiceTest {
         assertThat(periode.innhold.tekst()).isEqualTo("Vedtak til og med 30.06.2026.\n\nManuell vedtakslengde")
         assertThat(periode.fom).isEqualTo(1 januar 2026)
         assertThat(periode.tom).isEqualTo(30 juni 2026)
+    }
+
+    @Test
+    fun `vedtakslengde viser alle vurderinger som beholder sluttdatoen når toggelen er på`() {
+        val første = nyBehandling()
+        val andre = nyBehandling(første)
+        val tredje = nyBehandling(andre)
+        val fjerde = nyBehandling(tredje)
+        val automatisk = VedtakslengdeVurdering(
+            sluttdato = 31 desember 2026,
+            utvidetMed = ÅrMedHverdager.FØRSTE_ÅR,
+            årsaker = listOf(VedtakslengdeÅrsak.AUTOMATISK),
+            vurdertAv = SYSTEMBRUKER,
+            vurdertIBehandling = første.id,
+            opprettet = tidspunkt,
+            begrunnelse = "Automatisk"
+        )
+        val beholdt = automatisk.copy(
+            vurdertAv = saksbehandler, vurdertIBehandling = andre.id, opprettet = tidspunkt.plusSeconds(60)
+        )
+        val beholdtIgjen = beholdt.copy(vurdertIBehandling = tredje.id, opprettet = tidspunkt.plusSeconds(120))
+        val forlenget = beholdt.copy(
+            sluttdato = 30 juni 2027, vurdertIBehandling = fjerde.id, opprettet = tidspunkt.plusSeconds(180)
+        )
+        InMemoryVedtakslengdeRepository.lagre(andre.id, listOf(automatisk, beholdt))
+        InMemoryVedtakslengdeRepository.lagre(fjerde.id, listOf(automatisk, beholdt, beholdtIgjen, forlenget))
+        opprettBehov(andre, Definisjon.AVKLAR_VEDTAKSLENGDE)
+        opprettBehov(fjerde, Definisjon.AVKLAR_VEDTAKSLENGDE)
+
+        // Med toggelen av skal en beholdt sluttdato fortsatt kunne vises hos beslutter
+        val medToggleAv = service.utled(andre).single().vurderinger.single()
+        assertThat((medToggleAv.innhold as VedtakslengdeInnhold).endring).isNull()
+
+        val iAndre = serviceMedVedtakslengdeBeslutninger.utled(andre).single().vurderinger.single()
+        assertThat(iAndre.fom).isNull()
+        assertThat(iAndre.vurdertIDenneBehandlingen).isTrue()
+        assertThat((iAndre.innhold as VedtakslengdeInnhold).endring).isEqualTo(Vedtakslengdeendringstype.BEHOLDT)
+
+        val iFjerde = serviceMedVedtakslengdeBeslutninger.utled(fjerde).single().vurderinger
+        assertThat(iFjerde.map { it.innhold as VedtakslengdeInnhold }.map { it.endring to it.forrigeSluttdato })
+            .containsExactly(
+                Vedtakslengdeendringstype.BEHOLDT to (31 desember 2026),
+                Vedtakslengdeendringstype.BEHOLDT to (31 desember 2026),
+                Vedtakslengdeendringstype.FORLENGET to (31 desember 2026)
+            )
+        assertThat(iFjerde.last().fom).isEqualTo(1 januar 2027)
+    }
+
+    @Test
+    fun `vedtakslengde er som før når toggelen er av, og like perioder med toggelen på`() {
+        val første = nyBehandling()
+        val andre = nyBehandling(første)
+        val manuell = VedtakslengdeVurdering(
+            sluttdato = 31 desember 2026,
+            utvidetMed = ÅrMedHverdager.FØRSTE_ÅR,
+            årsaker = listOf(VedtakslengdeÅrsak.MAKS_ETT_ÅR),
+            vurdertAv = saksbehandler,
+            vurdertIBehandling = første.id,
+            opprettet = tidspunkt,
+            begrunnelse = "Første"
+        )
+        val forlenget = manuell.copy(
+            sluttdato = 30 juni 2027, vurdertIBehandling = andre.id, opprettet = tidspunkt.plusSeconds(60)
+        )
+        InMemoryVedtakslengdeRepository.lagre(første.id, listOf(manuell))
+        InMemoryVedtakslengdeRepository.lagre(andre.id, listOf(manuell, forlenget))
+        opprettBehov(andre, Definisjon.AVKLAR_VEDTAKSLENGDE)
+
+        val av = service.utled(andre).single().vurderinger
+        val på = serviceMedVedtakslengdeBeslutninger.utled(andre).single().vurderinger
+
+        assertThat(av.map { it.innhold as VedtakslengdeInnhold })
+            .allMatch { it.endring == null && it.forrigeSluttdato == null }
+        assertThat(av.map { it.fom to it.tom }).containsExactly(
+            (1 januar 2026) to (31 desember 2026), (1 januar 2027) to (30 juni 2027)
+        )
+        val påUtenNyeFelter = på.map {
+            it.copy(innhold = (it.innhold as VedtakslengdeInnhold).copy(endring = null, forrigeSluttdato = null))
+        }
+        assertThat(påUtenNyeFelter).isEqualTo(av)
     }
 
     @Test
@@ -735,6 +825,9 @@ class VilkårsoppsummeringServiceTest {
         opprettet = tidspunkt
     )
 }
+
+object VedtakslengdeBeslutningerPåskrudd :
+    FakeUnleashBaseWithDefaultDisabled(listOf(BehandlingsflytFeature.VedtakslengdeBeslutninger))
 
 private fun VurderingInnhold.tekst(): String = when (this) {
     is TekstInnhold -> begrunnelse

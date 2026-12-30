@@ -14,6 +14,8 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.flate.BehandlingRef
 import no.nav.aap.behandlingsflyt.sakogbehandling.sak.SakRepository
 import no.nav.aap.behandlingsflyt.tilgang.kanSaksbehandle
 import no.nav.aap.behandlingsflyt.tilgang.relevanteIdenterForBehandlingResolver
+import no.nav.aap.behandlingsflyt.unleash.BehandlingsflytFeature
+import no.nav.aap.behandlingsflyt.unleash.UnleashGateway
 import no.nav.aap.komponenter.dbconnect.transaction
 import no.nav.aap.komponenter.gateway.GatewayProvider
 import no.nav.aap.komponenter.repository.RepositoryRegistry
@@ -28,6 +30,8 @@ fun NormalOpenAPIRoute.vedtakslengdeGrunnlagApi(
     repositoryRegistry: RepositoryRegistry,
     gatewayProvider: GatewayProvider
 ) {
+    val unleashGateway = gatewayProvider.provide<UnleashGateway>()
+
     route("/api/behandling/{referanse}/grunnlag/vedtakslengde") {
         getGrunnlag<BehandlingReferanse, VedtakslengdeGrunnlagResponse>(
             relevanteIdenterResolver = relevanteIdenterForBehandlingResolver(repositoryRegistry, dataSource),
@@ -73,6 +77,9 @@ fun NormalOpenAPIRoute.vedtakslengdeGrunnlagApi(
                             ?.map { it.verdi.toResponse(vurdertAvService, it.periode) }
                             ?: emptyList(),
                         ikkeRelevantePerioder = emptyList(),
+                        beslutninger = if (unleashGateway.isEnabled(BehandlingsflytFeature.VedtakslengdeBeslutninger))
+                            utledBeslutninger(vedtattGrunnlag, nyeVurderinger, vurdertAvService)
+                        else null,
                     )
                 }
 

@@ -3,6 +3,7 @@ package no.nav.aap.behandlingsflyt.faktagrunnlag.saksbehandler.vedtakslengde
 import no.nav.aap.behandlingsflyt.SYSTEMBRUKER
 import no.nav.aap.behandlingsflyt.behandling.underveis.regler.ÅrMedHverdager
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.BehandlingId
+import no.nav.aap.komponenter.type.Periode
 import no.nav.aap.komponenter.verdityper.Bruker
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Nested
@@ -351,5 +352,140 @@ class VedtakslengdeGrunnlagTest {
             assertThat(segmenter[1].fom()).isEqualTo(manuellBehandling1.sluttdato.plusDays(1))
             assertThat(segmenter[1].tom()).isEqualTo(automatiskBehandling2.sluttdato)
         }
+    }
+
+    @Nested
+    inner class HistorikkTest {
+
+        private val behandling3 = BehandlingId(3)
+        private val a = LocalDate.of(2025, 1, 1)
+        private val b = LocalDate.of(2026, 1, 1)
+        private val dag1 = Instant.parse("2024-01-01T12:00:00Z")
+        private val dag2 = Instant.parse("2024-02-01T12:00:00Z")
+        private val dag3 = Instant.parse("2024-03-01T12:00:00Z")
+
+        @Test
+        fun `er tom når det ikke finnes vurderinger`() {
+            assertThat(VedtakslengdeGrunnlag(emptyList()).historikk()).isEmpty()
+        }
+
+        @Test
+        fun `første vurdering har ingen forrige sluttdato`() {
+            assertThat(sluttdatoer(automatiskVurdering(a))).containsExactly(a to null)
+        }
+
+        @Test
+        fun `forlenget sluttdato`() {
+            assertThat(
+                sluttdatoer(automatiskVurdering(a, behandling1, dag1), automatiskVurdering(b, behandling2, dag2))
+            ).containsExactly(a to null, b to a)
+        }
+
+        @Test
+        fun `beholdt sluttdato er en egen beslutning`() {
+            assertThat(
+                sluttdatoer(automatiskVurdering(a, behandling1, dag1), manuellVurdering(a, behandling2, dag2))
+            ).containsExactly(a to null, a to a)
+        }
+
+        @Test
+        fun `beholdt og så forlenget`() {
+            assertThat(
+                sluttdatoer(
+                    automatiskVurdering(a, behandling1, dag1),
+                    manuellVurdering(a, behandling2, dag2),
+                    automatiskVurdering(b, behandling3, dag3)
+                )
+            ).containsExactly(a to null, a to a, b to a)
+        }
+
+        @Test
+        fun `beholdt to ganger`() {
+            assertThat(
+                sluttdatoer(
+                    automatiskVurdering(a, behandling1, dag1),
+                    manuellVurdering(a, behandling2, dag2),
+                    manuellVurdering(a, behandling3, dag3)
+                )
+            ).containsExactly(a to null, a to a, a to a)
+        }
+
+        @Test
+        fun `tåler en tidligere sluttdato`() {
+            assertThat(
+                sluttdatoer(automatiskVurdering(b, behandling1, dag1), manuellVurdering(a, behandling2, dag2))
+            ).containsExactly(b to null, a to b)
+        }
+
+        @Test
+        fun `tar bare med den manuelle når behandlingen også har en automatisk vurdering`() {
+            assertThat(
+                sluttdatoer(automatiskVurdering(b, behandling1, dag2), manuellVurdering(a, behandling1, dag1))
+            ).containsExactly(a to null)
+        }
+
+        @Test
+        fun `rekkefølgen følger opprettet og ikke rekkefølgen i listen`() {
+            assertThat(
+                sluttdatoer(automatiskVurdering(b, behandling2, dag2), automatiskVurdering(a, behandling1, dag1))
+            ).containsExactly(a to null, b to a)
+        }
+
+        @Test
+        fun `utvidelse er dagene vurderingen la til`() {
+            val startdato = LocalDate.of(2024, 1, 1)
+            val historikk = VedtakslengdeGrunnlag(
+                listOf(
+                    automatiskVurdering(a, behandling1, dag1),
+                    manuellVurdering(a, behandling2, dag2),
+                    automatiskVurdering(b, behandling3, dag3)
+                )
+            ).historikk()
+
+            assertThat(historikk.map { it.utvidelse(startdato) })
+                .containsExactly(Periode(startdato, a), null, Periode(a.plusDays(1), b))
+        }
+
+        @Test
+        fun `utvidelse er null når startdatoen er etter sluttdatoen`() {
+            val endring = VedtakslengdeGrunnlag(listOf(automatiskVurdering(a))).historikk().single()
+            assertThat(endring.utvidelse(a.plusDays(1))).isNull()
+        }
+
+        @Test
+        fun `typen viser hva vurderingen gjorde med sluttdatoen`() {
+            val behandling4 = BehandlingId(4)
+            val historikk = VedtakslengdeGrunnlag(
+                listOf(
+                    automatiskVurdering(a, behandling1, dag1),
+                    manuellVurdering(a, behandling2, dag2),
+                    automatiskVurdering(b, behandling3, dag3),
+                    manuellVurdering(a, behandling4, dag3.plusSeconds(1))
+                )
+            ).historikk()
+
+            assertThat(historikk.map { it.type }).containsExactly(
+                Vedtakslengdeendringstype.FØRSTE,
+                Vedtakslengdeendringstype.BEHOLDT,
+                Vedtakslengdeendringstype.FORLENGET,
+                Vedtakslengdeendringstype.FORKORTET
+            )
+        }
+
+        @Test
+        fun `siste i historikken er gjeldende vurdering`() {
+            val grunnlag = VedtakslengdeGrunnlag(
+                listOf(
+                    automatiskVurdering(a, behandling1, dag1),
+                    manuellVurdering(a, behandling2, dag2),
+                    automatiskVurdering(b, behandling2, dag3)
+                )
+            )
+            assertThat(grunnlag.historikk().last().vurdering).isEqualTo(grunnlag.gjeldendeVurdering())
+        }
+
+        private fun sluttdatoer(vararg vurderinger: VedtakslengdeVurdering) =
+            VedtakslengdeGrunnlag(vurderinger.toList()).historikk()
+                .map { it.vurdering.sluttdato to it.forrigeSluttdato }
     }
 }

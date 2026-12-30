@@ -17,6 +17,8 @@ import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.Behandling
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.VurderingsbehovOgÅrsak
 import no.nav.aap.behandlingsflyt.sakogbehandling.behandling.ÅrsakTilOpprettelse
 import no.nav.aap.behandlingsflyt.test.februar
+import no.nav.aap.behandlingsflyt.integrasjon.createGatewayProvider
+import no.nav.aap.behandlingsflyt.test.AlleAvskruddUnleash
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.ImMemoryKlagebehandlingNayRepository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAktivitetsplikt11_7Repository
 import no.nav.aap.behandlingsflyt.test.inmemoryrepo.InMemoryAktivitetsplikt11_9Repository
@@ -34,7 +36,9 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 
 class VilkårsoppsummeringKlageOgAktivitetspliktTest {
-    private val service = VilkårsoppsummeringService(inMemoryRepositoryProvider)
+    private val service = VilkårsoppsummeringService(
+        inMemoryRepositoryProvider, createGatewayProvider { register<AlleAvskruddUnleash>() }
+    )
     private val saksbehandler = Bruker("Z123456")
     private val tidspunkt = Instant.parse("2026-01-02T10:00:00Z")
 
