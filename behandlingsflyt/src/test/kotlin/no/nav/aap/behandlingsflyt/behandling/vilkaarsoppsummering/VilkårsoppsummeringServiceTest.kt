@@ -418,6 +418,10 @@ class VilkårsoppsummeringServiceTest {
         opprettBehov(andre, Definisjon.AVKLAR_VEDTAKSLENGDE)
         opprettBehov(fjerde, Definisjon.AVKLAR_VEDTAKSLENGDE)
 
+        // Med toggelen av skal en beholdt sluttdato fortsatt kunne vises hos beslutter
+        val medToggleAv = service.utled(andre).single().vurderinger.single()
+        assertThat((medToggleAv.innhold as VedtakslengdeInnhold).endring).isNull()
+
         val iAndre = serviceMedVedtakslengdeBeslutninger.utled(andre).single().vurderinger.single()
         assertThat(iAndre.fom).isNull()
         assertThat(iAndre.vurdertIDenneBehandlingen).isTrue()

@@ -66,9 +66,11 @@ fun NormalOpenAPIRoute.vedtakslengdeGrunnlagApi(
                         harTilgangTilÅSaksbehandle = kanSaksbehandle(),
                         kanVurderes = listOf(Periode(vedtakslengdeStartdato, Tid.MAKS)),
                         behøverVurderinger = emptyList(),
-                        nyeVurderinger = nyeVurderinger.map { it.toResponse(vurdertAvService,
-                            Periode(startdatoNyeVurderinger, it.sluttdato)
-                        ) },
+                        nyeVurderinger = nyeVurderinger.map {
+                            // Vis vurderingen på sluttdatoen hvis den ikke dekker en ny periode.
+                            val fom = startdatoNyeVurderinger.coerceAtMost(it.sluttdato)
+                            it.toResponse(vurdertAvService, Periode(fom, it.sluttdato))
+                        },
                         sisteVedtatteVurderinger = vedtattGrunnlag
                             ?.gjeldendeVurderinger(vedtakslengdeStartdato)
                             ?.segmenter()
