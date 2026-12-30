@@ -41,7 +41,7 @@ jobs:
       - name: Bygg & test
         run: ./gradlew check :app:shadowJar --continue --stacktrace
 
-      - uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
+      - uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3.3.3
         if: success() || failure()
         with:
           name: test
@@ -63,7 +63,7 @@ jobs:
                 **/build/reports/
                 **/build/test-results
 
-      - uses: nais/docker-build-push@3e42fae6ac1ea2bd479af6e343f711cc0a47f6ef # v1.0.1
+      - uses: nais/docker-build-push@2cbd64fdee88210aa12d6e871b4672f036a55ee7 # v1.0.2
         id: docker-push
         with:
             team: aap # required
@@ -94,7 +94,7 @@ jobs:
         run: |
           ./gradlew dokkaGenerate
       - name: upload-artifact for docs
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: './docs/build/dokka/html'
 
@@ -160,7 +160,7 @@ jobs:
                 GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
             run: |
                 ./gradlew -Pversion=${{ steps.tag.outputs.version }} publish
-          - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+          - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
             if: ${{ steps.tag.outputs.version_type != 'none' }}
             id: create_release
             env:

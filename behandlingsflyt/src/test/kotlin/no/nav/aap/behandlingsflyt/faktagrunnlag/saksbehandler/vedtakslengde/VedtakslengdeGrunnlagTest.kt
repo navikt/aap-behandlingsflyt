@@ -188,6 +188,25 @@ class VedtakslengdeGrunnlagTest {
         }
 
         @Test
+        fun `uendret sluttdato gir ikke et nytt segment`() {
+            val sluttdato = LocalDate.of(2025, 1, 1)
+            val vedtatt = automatiskVurdering(sluttdato)
+            val manuell = manuellVurdering(
+                sluttdato = sluttdato,
+                behandlingId = behandling2,
+                opprettet = vedtatt.opprettet.plusSeconds(1)
+            )
+            val grunnlag = VedtakslengdeGrunnlag(listOf(vedtatt, manuell))
+
+            val segment = grunnlag.gjeldendeVurderinger(fraDato).segmenter().single()
+
+            assertThat(segment.fom()).isEqualTo(fraDato)
+            assertThat(segment.tom()).isEqualTo(sluttdato)
+            assertThat(segment.verdi).isEqualTo(vedtatt)
+            assertThat(grunnlag.gjeldendeVurdering()).isEqualTo(manuell)
+        }
+
+        @Test
         fun `tar kun siste vurdering per behandling`() {
             val førsteVurdering = automatiskVurdering(
                 sluttdato = LocalDate.of(2025, 1, 1),
